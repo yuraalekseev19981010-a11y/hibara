@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.52</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.53</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -465,7 +465,8 @@ function memNow() {   // МБ: холсты, готовые картинки, з
   GMEM.cv = GMEM.cv.filter(w => { const e = w.deref(); if (!e) return false; const p = e.width * e.height; if (p) { c += p; by[e.__tg] = (by[e.__tg] || 0) + p; } return true; });
   GMEM.bm = GMEM.bm.filter(w => { const e = w.deref(); if (!e || !e.width) return false; const p = e.width * e.height; b += p; const k = 'картинки ' + e.__tg; by[k] = (by[k] || 0) + p; return true; });
   if (typeof MTN !== 'undefined') for (const k in MTN.img) { const o = MTN.img[k]; if (o.ok && o.im && o.im.naturalWidth) { const p = o.im.naturalWidth * o.im.naturalHeight; b += p; by['горы'] = (by['горы'] || 0) + p; } }   // плитки горы картинками (не через createImageBitmap)
-  const mb = v => v * 4 / 1048576, gl = typeof TER !== 'undefined' ? mb((TER.tw || 0) * (TER.th || 0)) : 0;
+  if (GLR.mem > 0) by['картинки в видеопамяти'] = GLR.mem / 4;
+  const mb = v => v * 4 / 1048576, gl = (typeof TER !== 'undefined' ? mb((TER.tw || 0) * (TER.th || 0)) : 0) + GLR.mem / 1048576;
   return { cv: mb(c), bm: mb(b), gl, all: mb(c + b) + gl, top: Object.entries(by).sort((p, q) => q[1] - p[1]).slice(0, 6).map(([k, v]) => k + ' ' + Math.round(mb(v))) };
 }
 const $ = id => document.getElementById(id);
@@ -479,7 +480,10 @@ function fbm(x, y) { return vnoise(x, y) * .55 + vnoise(x * 2.03 + 17.1, y * 2.0
 function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 // ================= холст =================
-const cv = $('c'); let cx = cv.getContext('2d', { alpha: false }); const cxMain = cx;
+const cv = $('c'); let cx = cv.getContext('2d', { alpha: true }); const cxMain = cx;   // прозрачный: в новом рендере под ним холст WebGL с землёй
+// новый рендер (см. модуль GLR): want — включён в меню, live — номер кадра, который рисуется по-новому
+const GLR = { want: false, fail: '', live: -1, dom: 0, css: null, add: '', glEl: null, glOn: false, gl: null, gen: 0, n: 0, cap: 0, qf: null, texs: new Set(), mem: 0, lmF: -1, lmOn: 0, gwOn: 0, vcol: '', lmk: '', bmpPm: 1, bmpK: 0, bmpT: 0, dc: 0, last: 0, ups: 0 };
+try { GLR.want = localStorage.getItem('hibara_r2') === '1' || !!window.__glrOn; } catch (e) {}
 const dk = $('lc'), dx = dk.getContext('2d');   // свет и сумерки: отдельный слой, растягивает видеокарта
 const oc = $('oc'), ox = oc.getContext('2d');
 const clc = $('cl'), clx = clc.getContext('2d');   // тени облаков: крошечный слой, растягивает видеокарта   // стрелки у краёв и всплывающие числа поверх темноты
@@ -499,7 +503,7 @@ function resize() {
   DPR = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight; RS_MAX = Math.min(3, Math.max(1, DPR));
   if (QMODE !== 'auto' || !resize.done) RS = rsTop(); else RS = Math.min(RS, RS_MAX);
   resize.done = true; applyRS();
-  for (const c of [cv, dk, oc, clc]) { c.style.width = W + 'px'; c.style.height = H + 'px'; }
+  for (const c of [cv, dk, oc, clc]) { c.style.width = W + 'px'; c.style.height = H + 'px'; } glrResize();
   BASE_TS = clamp(Math.min(W, H) / 15, 22, 40); TS = BASE_TS * zoomK;
 }
 function applyRS() {
@@ -4168,6 +4172,11 @@ function drawGround() {
 function drawBarrier() {
   const r0 = Math.hypot(cam.x, cam.y); if (r0 < R - 40) return;
   const X = sx(0), Y = sy(0), r = R * TS;
+  if (GLR.live === FRAME) {   // новый рендер: барьер рисует видеокарта — под горой (слой 5), как и раньше; только видимый кусок окружности
+    const a0 = Math.atan2(cam.y, cam.x), sp = Math.min(Math.PI, (Math.hypot(W, H) * .6 + TS * 4) / r), t = glrWhite();
+    if (t) { glrArc(X, Y, r, a0 - sp, a0 + sp, TS * 2.4, glrCol(140, 205, 255, .25), 5, 0, 0); glrArc(X, Y, r - TS * .4, a0 - sp, a0 + sp, 12, glrCol(143, 208, 255, .22), 5, 0, 0); glrArc(X, Y, r - TS * .4, a0 - sp, a0 + sp, 2.5, glrCol(200, 235, 255, .75), 5, 0, 0);
+      for (let k = -30; k <= 30; k++) { const a = a0 + k * .006, fl = .5 + .5 * Math.sin(simTime * 2 + k * 1.7), ca = Math.cos(a), sa = Math.sin(a); glrLine(X + ca * (r - TS * 1.2), Y + sa * (r - TS * 1.2), X + ca * (r + TS * 1.2), Y + sa * (r + TS * 1.2), 1.5, glrCol(190, 230, 255, .15 + .3 * fl), 5, 0, 0); } }
+    return; }
   cx.save(); cx.strokeStyle = 'rgba(140,205,255,.25)'; cx.lineWidth = TS * 2.4; cx.beginPath(); cx.arc(X, Y, r, 0, TAU); cx.stroke();
   cx.strokeStyle = 'rgba(143,208,255,.22)'; cx.lineWidth = 12; cx.beginPath(); cx.arc(X, Y, r - TS * .4, 0, TAU); cx.stroke(); cx.strokeStyle = 'rgba(200,235,255,.75)'; cx.lineWidth = 2.5; cx.stroke();
   const a0 = Math.atan2(cam.y, cam.x);
@@ -4684,6 +4693,180 @@ function drawMerchant() {
 }
 
 // ---------- твари ----------
+// >>> GLR
+// ================= новый рендер (GLR): мир рисует видеокарта =================
+// Экран — холст WebGL2 (тот же, что у объёмной земли): земля ложится прямо на экран, без копии в 2D-холст.
+// Прежний 2D-холст лежит поверх прозрачным слоем — на нём всё, что ещё не перенесено. Картинки — пачками (glrImg), по слоям и глубине.
+// Свет (умножение), дымка и свечение — отдельными слоями страницы, их складывает видеокарта. Состояние — в GLR (объявлен в начале игры).
+function glrSetup() {   // слои страницы: один раз
+  if (GLR.dom) return; GLR.dom = 1;
+  const st = (el, css) => { el.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;display:none;' + css; return el; };
+  GLR.css = typeof CSS !== 'undefined' && !!CSS.supports && CSS.supports('mix-blend-mode', 'multiply');
+  GLR.add = GLR.css && CSS.supports('mix-blend-mode', 'plus-lighter') ? 'plus-lighter' : 'screen';
+  LM.cv.id = 'lm'; st(LM.cv, 'mix-blend-mode:multiply');
+  GLR.vl = st(document.createElement('div'), ''); GLR.vl.id = 'vl';
+  GLR.gw = st(document.createElement('canvas'), 'mix-blend-mode:' + GLR.add); GLR.gw.id = 'gw'; GLR.gg = GLR.gw.getContext('2d');
+  for (const el of [LM.cv, GLR.vl, GLR.gw]) document.body.insertBefore(el, oc);
+  glrResize();
+}
+function glrResize() {
+  if (!GLR.dom) return; GLR.lmk = '';
+  for (const el of [GLR.vl, GLR.gw, GLR.glEl]) if (el) { el.style.width = W + 'px'; el.style.height = H + 'px'; }
+}
+function glrAttach(c) {   // холст WebGL — под 2D-холстом; после сброса контекста холст новый, старый убираем
+  if (GLR.glEl && GLR.glEl !== c && GLR.glEl.parentNode) GLR.glEl.parentNode.removeChild(GLR.glEl);
+  GLR.glEl = c; c.id = 'g3'; c.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;display:none;width:' + W + 'px;height:' + H + 'px';
+  document.body.insertBefore(c, cv); GLR.glOn = false;
+}
+function glrLive() {   // рисуем ли этот кадр по-новому
+  if (!GLR.want || GLR.fail || !TER.v2 || !TER.gl) return false;
+  if (!GLR.dom) glrSetup(); if (!GLR.css) { GLR.fail = 'браузер не умеет складывать слои (mix-blend-mode)'; jrEv('новый рендер недоступен: ' + GLR.fail); return false; }
+  if (GLR.glEl !== TER.cv) glrAttach(TER.cv);
+  return true;
+}
+function glrBegin(Wd, Hd) {   // кадр нового рендера: землю показывает сам холст WebGL, 2D-слой над ним очищается
+  cxMain.setTransform(1, 0, 0, 1, 0, 0); cxMain.clearRect(0, 0, Wd, Hd); cxMain.setTransform(RS, 0, 0, RS, 0, 0); GLR.live = FRAME;
+}
+function glrEnd() {   // конец кадра: картинки — в видеокарту, слои — показать или спрятать
+  const live = GLR.live === FRAME;
+  if (live) { try { glrFlush(); } catch (e) { GLR.n = 0; GLR.fail = String(e && e.message || e); jrEv('новый рендер выключен: ' + GLR.fail); } } else GLR.n = 0;
+  if (GLR.glEl && GLR.glOn !== live) { GLR.glOn = live; GLR.glEl.style.display = live ? 'block' : 'none'; }
+  if (GLR.dom && GLR.lmF !== FRAME && (GLR.lmOn || GLR.gwOn || GLR.vcol)) glrLightOff();
+}
+// ---- свет слоями ----
+function glrLightOn(w, hh) {   // карта света — слоем с умножением; растянута на экран так же, как раньше рисовалась (кайма в 1 точку — за краем)
+  GLR.lmF = FRAME; const key = w + '|' + hh + '|' + W + '|' + H;
+  if (GLR.lmk !== key) { GLR.lmk = key; const s = LM.cv.style, kx = W / (w - 2), ky = H / (hh - 2); s.left = -kx + 'px'; s.top = -ky + 'px'; s.width = w * kx + 'px'; s.height = hh * ky + 'px'; }
+  if (!GLR.lmOn) { GLR.lmOn = 1; LM.cv.style.display = 'block'; }
+}
+function glrVeil(col) { if (GLR.vcol !== col) { GLR.vcol = col; GLR.vl.style.background = col || 'none'; GLR.vl.style.display = col ? 'block' : 'none'; } }
+function glrGlow(dark) {   // слой свечения (прибавляется к картинке): пламя и огни ночью не темнеют; не чётче 2× — свечение мягкое
+  const g = GLR.gg, c = GLR.gw;
+  if (!dark) { if (GLR.gwOn) { GLR.gwOn = 0; c.style.display = 'none'; } return g; }
+  const gs = Math.min(RS, 2), w = Math.ceil(W * gs), h = Math.ceil(H * gs);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); }
+  g.setTransform(gs, 0, 0, gs, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = true;
+  if (!GLR.gwOn) { GLR.gwOn = 1; c.style.display = 'block'; }
+  return g;
+}
+function glrLightOff() { if (GLR.lmOn) { GLR.lmOn = 0; LM.cv.style.display = 'none'; } glrVeil(''); if (GLR.gwOn) { GLR.gwOn = 0; GLR.gw.style.display = 'none'; } }
+// ---- пачки картинок ----
+function glrInit() {   // шейдер и буферы под нынешний контекст (после сброса WebGL — заново)
+  const gl = TER.gl; if (!gl || !TER.v2) return false; if (GLR.gl === gl) return true;
+  const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 aP;attribute vec2 aT;attribute vec4 aC;uniform vec2 uV;varying vec2 vT;varying vec4 vC;void main(){vT=aT;vC=aC;gl_Position=vec4(aP.x/uV.x*2.0-1.0,1.0-aP.y/uV.y*2.0,0.0,1.0);}'));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D uS;uniform float uPm;varying vec2 vT;varying vec4 vC;void main(){vec4 c=texture2D(uS,vT);c.rgb*=mix(c.a,1.0,uPm);gl_FragColor=c*vC;}'));   // uPm=0: картинка пришла без умножения на прозрачность — умножаем здесь
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  GLR.p = p; GLR.uV = gl.getUniformLocation(p, 'uV'); GLR.uS = gl.getUniformLocation(p, 'uS'); GLR.uPm = gl.getUniformLocation(p, 'uPm');
+  GLR.vao = gl.createVertexArray(); gl.bindVertexArray(GLR.vao);
+  GLR.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, GLR.vb);
+  const aP = gl.getAttribLocation(p, 'aP'), aT = gl.getAttribLocation(p, 'aT'), aC = gl.getAttribLocation(p, 'aC');
+  gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 20, 0);
+  gl.enableVertexAttribArray(aT); gl.vertexAttribPointer(aT, 2, gl.FLOAT, false, 20, 8);
+  gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 4, gl.UNSIGNED_BYTE, true, 20, 16);
+  GLR.ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, GLR.ib); GLR.icap = 0;
+  gl.bindVertexArray(null);
+  GLR.gl = gl; GLR.gen++; GLR.texs = new Set(); GLR.mem = 0; GLR.bmpT = 0; GLR.bmpK = 0; glrCap(GLR.cap || 2048); glrBmpTest();
+  return true;
+}
+function glrCap(n) {   // место под n картинок за кадр (очередь, вершины, индексы)
+  if (!GLR.qf || GLR.cap < n) { const o = { qf: GLR.qf, qc: GLR.qc, q2: GLR.q2, ql: GLR.ql, qd: GLR.qd, qb: GLR.qb, qt: GLR.qt };
+    GLR.cap = n; GLR.qf = new Float32Array(n * 12); GLR.qc = new Uint32Array(n); GLR.q2 = new Uint32Array(n); GLR.ql = new Uint8Array(n); GLR.qd = new Float32Array(n); GLR.qb = new Uint8Array(n); GLR.qt = new Array(n); GLR.qi = new Uint32Array(n);
+    if (o.qf) { GLR.qf.set(o.qf); GLR.qc.set(o.qc); GLR.q2.set(o.q2); GLR.ql.set(o.ql); GLR.qd.set(o.qd); GLR.qb.set(o.qb); for (let i = 0; i < o.qt.length; i++) GLR.qt[i] = o.qt[i]; }
+    const buf = new ArrayBuffer(n * 80); GLR.vf = new Float32Array(buf); GLR.vu = new Uint32Array(buf); }
+  if (GLR.gl && GLR.icap < GLR.cap) { const gl = GLR.gl, I = new Uint32Array(GLR.cap * 6); for (let i = 0, k = 0; i < GLR.cap; i++) { const a = i * 4; I[k++] = a; I[k++] = a + 1; I[k++] = a + 2; I[k++] = a; I[k++] = a + 2; I[k++] = a + 3; }
+    gl.bindVertexArray(GLR.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, GLR.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); gl.bindVertexArray(null); GLR.icap = GLR.cap; }
+}
+function glrBmpTest() {   // как браузер отдаёт готовые картинки (ImageBitmap) в видеопамять — с умноженной прозрачностью или без: проверяем один раз на точке
+  if (GLR.bmpT) return; GLR.bmpT = 1; const gen = GLR.gen, done = pm => { if (GLR.gen === gen) { GLR.bmpPm = pm; GLR.bmpK = 1; } };
+  try { if (typeof createImageBitmap !== 'function') return done(1);
+    const c = document.createElement('canvas'); c.width = c.height = 2; const g = c.getContext('2d'); g.fillStyle = 'rgba(255,0,0,0.5)'; g.fillRect(0, 0, 2, 2);
+    c.toBlob(b => { if (!b) return done(1); createImageBitmap(b).then(bm => { if (GLR.gen !== gen || !GLR.gl || GLR.gl.isContextLost()) return;
+      try { const gl = GLR.gl, t = gl.createTexture(), fb = gl.createFramebuffer(), px = new Uint8Array(4); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bm);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(t); gl.bindTexture(gl.TEXTURE_2D, TER.tex); if (bm.close) bm.close();
+        done(px[3] > 250 ? 1 : px[0] > 200 ? 0 : 1); } catch (e) { done(1); } }, () => done(1)); }, 'image/png');
+  } catch (e) { done(1); }
+}
+function glrTex(src, now) {   // картинка → текстура (одна на источник). Тяжёлая загрузка — не больше ~1,3 млн точек за кадр (кроме now); пока не загружена — null
+  let t = src.__glr; if (t && t.gen === GLR.gen && !t.dead) { t.u = FRAME; return t; }
+  if (!glrInit()) return null;
+  const bmp = typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap; if (bmp && !GLR.bmpK) return null;
+  const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height; if (!w || !h) return null;
+  if (GLR.upF !== FRAME) { GLR.upF = FRAME; GLR.upA = 0; }
+  if (!now && GLR.upA > 0 && GLR.upA + w * h > 1.3e6) return null; GLR.upA += w * h;
+  const gl = GLR.gl, tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx);
+  if (!bmp) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+  gl.bindTexture(gl.TEXTURE_2D, TER.tex);
+  t = { t: tx, gen: GLR.gen, w, h, pm: bmp ? GLR.bmpPm : 1, u: FRAME, bytes: w * h * 4, dead: 0 }; try { src.__glr = t; } catch (e) { }
+  GLR.texs.add(t); GLR.mem += t.bytes; GLR.ups = (GLR.ups || 0) + 1; return t;
+}
+function glrTexFree(t) { if (!t || t.dead) return; t.dead = 1; if (t.gen === GLR.gen && GLR.gl && !GLR.gl.isContextLost()) GLR.gl.deleteTexture(t.t); if (GLR.texs.delete(t)) GLR.mem -= t.bytes; }
+function glrQuad(t, x0, y0, x1, y1, x2, y2, x3, y3, u0, v0, u1, v1, col, layer, depth, blend, col2) {   // четыре угла (по часовой от левого верхнего), в точках экрана как у 2D-холста; col2 — цвет двух последних углов (переход)
+  const n = GLR.n; if (!GLR.qf || n >= GLR.cap) glrCap(GLR.qf ? GLR.cap * 2 : 2048);
+  const q = n * 12, F = GLR.qf; F[q] = x0; F[q + 1] = y0; F[q + 2] = x1; F[q + 3] = y1; F[q + 4] = x2; F[q + 5] = y2; F[q + 6] = x3; F[q + 7] = y3; F[q + 8] = u0; F[q + 9] = v0; F[q + 10] = u1; F[q + 11] = v1;
+  GLR.qc[n] = col; GLR.q2[n] = col2 === undefined ? col : col2; GLR.ql[n] = layer; GLR.qd[n] = depth; GLR.qb[n] = blend; GLR.qt[n] = t; GLR.n = n + 1;
+}
+function glrImg(t, dx, dy, dw, dh, a, layer, depth, blend, sx0, sy0, sw, sh) {   // как drawImage: прямоугольник, прозрачность a; blend 0 — обычное, 1 — прибавление, 2 — умножение
+  const A = Math.round(clamp(a === undefined ? 1 : a, 0, 1) * 255); if (!A) return;
+  let u0 = 0, v0 = 0, u1 = 1, v1 = 1; if (sw) { u0 = sx0 / t.w; v0 = sy0 / t.h; u1 = (sx0 + sw) / t.w; v1 = (sy0 + sh) / t.h; }
+  glrQuad(t, dx, dy, dx + dw, dy, dx + dw, dy + dh, dx, dy + dh, u0, v0, u1, v1, (A | A << 8 | A << 16 | A << 24) >>> 0, layer | 0, depth || 0, blend | 0);
+}
+function glrWhite() {   // белая точка: заливки и линии без картинки
+  let t = GLR.wt; if (t && t.gen === GLR.gen && !t.dead) return t; if (!glrInit()) return null;
+  const gl = GLR.gl, tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.bindTexture(gl.TEXTURE_2D, TER.tex);
+  return GLR.wt = { t: tx, gen: GLR.gen, w: 1, h: 1, pm: 1, u: FRAME, bytes: 4, dead: 0 };
+}
+function glrCol(r, g, b, a) { const A = clamp(a, 0, 1); return (Math.round(r * A) | Math.round(g * A) << 8 | Math.round(b * A) << 16 | Math.round(A * 255) << 24) >>> 0; }   // цвет с прозрачностью — как его ждёт шейдер (умноженный)
+function glrLine(x0, y0, x1, y1, w, col, layer, depth, blend) {   // отрезок толщиной w со сглаженными краями (кайма в одну точку экрана)
+  const t = glrWhite(); if (!t) return; const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy); if (L < 1e-4) return;
+  const f = 1 / RS, h0 = Math.max(0, w / 2 - f / 2), h1 = w / 2 + f / 2, nx = -dy / L, ny = dx / L;
+  glrQuad(t, x0 + nx * h1, y0 + ny * h1, x1 + nx * h1, y1 + ny * h1, x1 + nx * h0, y1 + ny * h0, x0 + nx * h0, y0 + ny * h0, 0, 0, 1, 1, 0, layer, depth, blend, col);
+  if (h0 > 0) glrQuad(t, x0 + nx * h0, y0 + ny * h0, x1 + nx * h0, y1 + ny * h0, x1 - nx * h0, y1 - ny * h0, x0 - nx * h0, y0 - ny * h0, 0, 0, 1, 1, col, layer, depth, blend);
+  glrQuad(t, x0 - nx * h0, y0 - ny * h0, x1 - nx * h0, y1 - ny * h0, x1 - nx * h1, y1 - ny * h1, x0 - nx * h1, y0 - ny * h1, 0, 0, 1, 1, col, layer, depth, blend, 0);
+}
+function glrArc(X, Y, r, a0, a1, w, col, layer, depth, blend) {   // дуга толщиной w (кольцо между r−w/2 и r+w/2), края сглажены; кусками не длиннее ~24 точек
+  const t = glrWhite(); if (!t || a1 <= a0) return; const n = Math.max(2, Math.ceil((a1 - a0) * r / 24)), f = 1 / RS, h0 = Math.max(0, w / 2 - f / 2), h1 = w / 2 + f / 2, da = (a1 - a0) / n;
+  let c0 = Math.cos(a0), s0 = Math.sin(a0);
+  for (let i = 1; i <= n; i++) { const a = a0 + da * i, c1 = Math.cos(a), s1 = Math.sin(a), ro = r + h1, ri = r + h0, qi = r - h0, qo = r - h1;
+    glrQuad(t, X + c0 * ro, Y + s0 * ro, X + c1 * ro, Y + s1 * ro, X + c1 * ri, Y + s1 * ri, X + c0 * ri, Y + s0 * ri, 0, 0, 1, 1, 0, layer, depth, blend, col);
+    if (h0 > 0) glrQuad(t, X + c0 * ri, Y + s0 * ri, X + c1 * ri, Y + s1 * ri, X + c1 * qi, Y + s1 * qi, X + c0 * qi, Y + s0 * qi, 0, 0, 1, 1, col, layer, depth, blend);
+    glrQuad(t, X + c0 * qi, Y + s0 * qi, X + c1 * qi, Y + s1 * qi, X + c1 * qo, Y + s1 * qo, X + c0 * qo, Y + s0 * qo, 0, 0, 1, 1, col, layer, depth, blend, 0);
+    c0 = c1; s0 = s1; }
+}
+function glrFlush() {   // всё накопленное за кадр — в видеокарту: по слоям и глубине, пачками по текстуре
+  const n = GLR.n; GLR.n = 0; GLR.last = n; if (!n || !glrInit()) return;
+  const gl = GLR.gl, QI = GLR.qi, QL = GLR.ql, QD = GLR.qd, QT = GLR.qt, QB = GLR.qb, QF = GLR.qf, QC = GLR.qc, Q2 = GLR.q2, F = GLR.vf, U = GLR.vu;
+  let sorted = true; for (let i = 0; i < n; i++) { QI[i] = i; if (i && (QL[i] < QL[i - 1] || (QL[i] === QL[i - 1] && QD[i] < QD[i - 1]))) sorted = false; }
+  if (!sorted) QI.subarray(0, n).sort((a, b) => QL[a] - QL[b] || QD[a] - QD[b] || a - b);
+  let o = 0;
+  for (let k = 0; k < n; k++) { const i = QI[k], q = i * 12, c = QC[i], c2 = Q2[i], u0 = QF[q + 8], v0 = QF[q + 9], u1 = QF[q + 10], v1 = QF[q + 11];
+    F[o] = QF[q]; F[o + 1] = QF[q + 1]; F[o + 2] = u0; F[o + 3] = v0; U[o + 4] = c; o += 5;
+    F[o] = QF[q + 2]; F[o + 1] = QF[q + 3]; F[o + 2] = u1; F[o + 3] = v0; U[o + 4] = c; o += 5;
+    F[o] = QF[q + 4]; F[o + 1] = QF[q + 5]; F[o + 2] = u1; F[o + 3] = v1; U[o + 4] = c2; o += 5;
+    F[o] = QF[q + 6]; F[o + 1] = QF[q + 7]; F[o + 2] = u0; F[o + 3] = v1; U[o + 4] = c2; o += 5; }
+  gl.bindVertexArray(GLR.vao); gl.bindBuffer(gl.ARRAY_BUFFER, GLR.vb); gl.bufferData(gl.ARRAY_BUFFER, F.subarray(0, o), gl.STREAM_DRAW);
+  gl.useProgram(GLR.p); gl.uniform2f(GLR.uV, W, H); gl.uniform1i(GLR.uS, 0); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.BLEND);
+  let k0 = 0, tex = null, bl = -1, pm = -1, dc = 0;
+  for (let k = 0; k <= n; k++) { const i = k < n ? QI[k] : 0, t = k < n ? QT[i] : null, b = k < n ? QB[i] : -2;
+    if (t !== tex || b !== bl) {
+      if (k > k0) { gl.drawElements(gl.TRIANGLES, (k - k0) * 6, gl.UNSIGNED_INT, k0 * 24); dc++; } k0 = k; if (k === n) break;
+      if (t !== tex) { tex = t; gl.bindTexture(gl.TEXTURE_2D, t.t); if (t.pm !== pm) { pm = t.pm; gl.uniform1f(GLR.uPm, pm); } }
+      if (b !== bl) { bl = b; if (b === 1) gl.blendFunc(gl.ONE, gl.ONE); else if (b === 2) gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } } }
+  gl.disable(gl.BLEND); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, TER.tex); GLR.dc = dc;
+  for (let i = 0; i < n; i++) QT[i] = null;
+}
+function glrSet(on) {   // переключатель «Рендер: новый / старый»
+  GLR.want = !!on; GLR.fail = ''; try { localStorage.setItem('hibara_r2', on ? '1' : '0'); } catch (e) { }
+}
+function glrName() { return !GLR.want ? 'старый' : GLR.fail ? 'старый (новый не запустился)' : 'новый (проба)'; }
+// <<< GLR
+
 // >>> GFXMON
 // ---- звери: походка, изгиб тела по следу, дыхание, насторожённость, замах и выпад, смерть ----
 let FDT = .016, FRAME = 0, LX = -.6, LY = -.8, LAF = 0;
@@ -6262,13 +6445,22 @@ function mtnMini() {   // на мини-карту и в подложку зем
   const im = new Image(); im.onload = () => { const s = GR / MTN.res; gctx.save(); gctx.globalAlpha = 1; gctx.drawImage(im, (MTN.x0 + OFF) * GR, (MTN.y0 + OFF) * GR, im.width * s, im.height * s); gctx.restore(); if (typeof GC !== 'undefined') { GC.ok = false; GC.lin = false; } }; im.src = 'mtn/top.png';
 }
 // плитки: подгружаются, когда видны; давно не нужные — отпускаются
-function mtnTile(L, rc) { const key = L + '/' + rc; let o = MTN.img[key]; if (!o) { const H = MTN.has[L]; if (!H || !H.has(rc)) return null; const path = 'mtn/' + L + '/' + rc + '.webp'; o = MTN.img[key] = { im: null, ok: false, t: 0 };
+function mtnDrop(key) { const o = MTN.img[key]; if (!o) return; if (o.im) { if (o.im.close) o.im.close(); else { o.im.onload = null; o.im.src = ''; } } if (o.tx) glrTexFree(o.tx); delete MTN.img[key]; }
+function mtnTx(L, rc) {   // новый рендер: плитка горы — текстурой в видеопамяти; картинка после этого не нужна, освобождаем (памяти вдвое меньше)
+  const key = L + '/' + rc; let o = MTN.img[key];
+  if (o && o.tx) { if (o.tx.gen === GLR.gen && !o.tx.dead) { o.t = simTime; return o.tx; } mtnDrop(key); }
+  const im = mtnTile(L, rc); if (!im) return null; o = MTN.img[key];
+  const t = glrTex(im); if (!t) return null;
+  o.tx = t; if (im.close) im.close(); else { im.onload = null; im.src = ''; } o.im = null; return t;
+}
+function mtnTile(L, rc) { const key = L + '/' + rc; let o = MTN.img[key]; if (o && o.ok && !o.im) { mtnDrop(key); o = null; }   // картинка ушла в видеопамять, а нужна снова (старый рендер) — грузим заново
+  if (!o) { const H = MTN.has[L]; if (!H || !H.has(rc)) return null; const path = 'mtn/' + L + '/' + rc + '.webp'; o = MTN.img[key] = { im: null, ok: false, t: 0 };
   const b = typeof PRE !== 'undefined' && PRE.blob[path];   // уже скачано заранее — расшифровываем вне кадра, без сети
   if (b && typeof createImageBitmap === 'function') createImageBitmap(b).then(bm => { if (MTN.img[key] === o) { o.im = bm; o.ok = true; } else if (bm.close) bm.close(); }, () => mtnImg(o, path)); else mtnImg(o, path); }
   o.t = simTime; return o.ok ? o.im : null; }
 function mtnImg(o, path) { const im = new Image(); o.im = im; im.onload = () => { if (im.decode) im.decode().then(() => { o.ok = true; }, () => { o.ok = true; }); else o.ok = true; }; im.onerror = () => { o.bad = 1; }; im.src = (typeof PRE !== 'undefined' && PRE.url[path]) || path; }   // расшифровка до первого рисунка — без рывка
 function mtnNext() { const t = clamp(S.t, 0, 599.9); for (let i = 0; i < MTN_SUN.length - 1; i++) if (t >= MTN_SUN[i][0] && t < MTN_SUN[i + 1][0]) return MTN_SUN[Math.min(MTN_SUN.length - 1, i + 2)][1]; return 'dawn'; }   // слой после следующего — его готовим заранее
-function mtnGC() { const nk = Object.keys(MTN.img).length; if (simTime - MTN.gc < 1 && nk <= 14) return; MTN.gc = simTime; const ttl = nk > 14 ? .5 : 4;  if (MTN.lakeIm && Math.hypot(cam.x - MTN_LAKE.x, cam.y - MTN_LAKE.y + 9) > 60) { MTN.lakeIm.src = ''; MTN.lakeIm = null; } for (const k in MTN.img) { const o = MTN.img[k]; if (simTime - o.t > ttl) { if (o.im) { if (o.im.close) o.im.close(); else { o.im.onload = null; o.im.src = ''; } } delete MTN.img[k]; } } }   // плитка 1024² — 4 МБ: ненужную держим не дольше 4 с   // GC: плиток больше 14 (56 МБ) — ненужные прочь сразу
+function mtnGC() { const nk = Object.keys(MTN.img).length; if (simTime - MTN.gc < 1 && nk <= 14) return; MTN.gc = simTime; const ttl = nk > 14 ? .5 : 4;  if (MTN.lakeIm && Math.hypot(cam.x - MTN_LAKE.x, cam.y - MTN_LAKE.y + 9) > 60) { if (MTN.lakeIm.__glr) glrTexFree(MTN.lakeIm.__glr); MTN.lakeIm.src = ''; MTN.lakeIm = null; } for (const k in MTN.img) { const o = MTN.img[k]; if (simTime - o.t > ttl) mtnDrop(k); } }   // плитка 1024² — 4 МБ: ненужную держим не дольше 4 с   // GC: плиток больше 14 (56 МБ) — ненужные прочь сразу
 const MTN_SUN = [[0, 'dawn'], [55, 'morning'], [120, 'forenoon'], [185, 'noon'], [245, 'afternoon'], [300, 'evening'], [348, 'moon'], [570, 'moon'], [600, 'dawn']];
 function mtnLight() { const t = clamp(S.t, 0, 599.9); for (let i = 0; i < MTN_SUN.length - 1; i++) { const [a, A] = MTN_SUN[i], [b, Bn] = MTN_SUN[i + 1]; if (t >= a && t < b) return [A, Bn, (t - a) / (b - a)]; } return ['dawn', 'dawn', 0]; }
 function drawMountain() {
@@ -6276,12 +6468,17 @@ function drawMountain() {
   const vx0 = VC.x - (W / 2 + shX) / k, vx1 = VC.x + (W / 2 - shX) / k, vy0 = VC.y - (H / 2 + shY) / k, vy1 = VC.y + (H / 2 - shY) / k;
   if (vx1 < m.x0 || vx0 > m.x0 + m.w / m.D || vy1 < m.s0 || vy0 > m.s0 + m.h / m.D) return;
   const [A, Bn, f] = mtnLight(), night = clamp((S.t - EVENING) / 50, 0, 1) * (S.t < DAY - 20 ? 1 : 0);
-  const lay = (L, al, op) => { if (al < .01) return; for (let r = 0; r < m.rows; r++) for (let c = 0; c < m.cols; c++) { const tx = m.x0 + c * cw, ty = m.s0 + r * cw; if (tx > vx1 || tx + cw < vx0 || ty > vy1 || ty + cw < vy0) continue; const im = mtnTile(L, 'r' + r + 'c' + c); if (!im) continue; cx.globalAlpha = al; if (op) cx.globalCompositeOperation = op; cx.drawImage(im, sx(tx), sy(ty), im.width / m.D * k + .6, im.height / m.D * k + .6); if (op) cx.globalCompositeOperation = 'source-over'; if (L === A) MTN.drawn = true; } };
+  const live = GLR.live === FRAME;   // новый рендер: плитки горы рисует видеокарта (слой 10 — сразу над землёй)
+  const lay = (L, al, op) => { if (al < .01) return; for (let r = 0; r < m.rows; r++) for (let c = 0; c < m.cols; c++) { const tx = m.x0 + c * cw, ty = m.s0 + r * cw; if (tx > vx1 || tx + cw < vx0 || ty > vy1 || ty + cw < vy0) continue;
+    if (live) { if (!MTN.has[L] || !MTN.has[L].has('r' + r + 'c' + c)) continue; const t = mtnTx(L, 'r' + r + 'c' + c); if (!t) continue; glrImg(t, sx(tx), sy(ty), t.w / m.D * k + .6, t.h / m.D * k + .6, al, 10, 0, op ? 1 : 0); if (L === A) MTN.drawn = true; continue; }
+    const im = mtnTile(L, 'r' + r + 'c' + c); if (!im) continue; cx.globalAlpha = al; if (op) cx.globalCompositeOperation = op; cx.drawImage(im, sx(tx), sy(ty), im.width / m.D * k + .6, im.height / m.D * k + .6); if (op) cx.globalCompositeOperation = 'source-over'; if (L === A) MTN.drawn = true; } };
   const fe = clamp((f - .4) / .2, 0, 1);   // смена света — короткой перетечкой посреди отрезка: почти всё время в памяти один слой, а не два (−24 МБ)
   if (fe < .99) lay(A, 1); if (Bn !== A && fe > .01) lay(Bn, fe < .99 ? fe : 1);
-  if (Bn !== A && f > .3 && fe <= .01) for (let r = 0; r < m.rows; r++) for (let c = 0; c < m.cols; c++) { const tx = m.x0 + c * cw, ty = m.s0 + r * cw; if (tx > vx1 || tx + cw < vx0 || ty > vy1 || ty + cw < vy0) continue; mtnTile(Bn, 'r' + r + 'c' + c); }   // следующий слой — заранее, только видимые плитки
+  if (Bn !== A && f > .3 && fe <= .01) for (let r = 0; r < m.rows; r++) for (let c = 0; c < m.cols; c++) { const tx = m.x0 + c * cw, ty = m.s0 + r * cw; if (tx > vx1 || tx + cw < vx0 || ty > vy1 || ty + cw < vy0) continue; if (live) mtnTx(Bn, 'r' + r + 'c' + c); else mtnTile(Bn, 'r' + r + 'c' + c); }   // следующий слой — заранее, только видимые плитки
   lay('wet', MTN.wet * .9); lay('snow', MTN.snowF);
-  if (m.lake && S.t < EVENING - 10 && Math.hypot(cam.x - MTN_LAKE.x, cam.y - MTN_LAKE.y + 9) < 40) { const L = MTN.lakeIm || (MTN.lakeIm = Object.assign(new Image(), { src: (typeof PRE !== 'undefined' && PRE.url['mtn/lake.webp']) || 'mtn/lake.webp' })); if (L.complete && L.naturalWidth) { const fr = Math.floor(simTime * 5) % m.lake.n; cx.globalAlpha = .9 * (1 - night); cx.drawImage(L, fr * m.lake.fw, 0, m.lake.fw, m.lake.fh, sx(m.lake.x0), sy(m.lake.sy0), m.lake.w * k, m.lake.h * k); } }
+  if (m.lake && S.t < EVENING - 10 && Math.hypot(cam.x - MTN_LAKE.x, cam.y - MTN_LAKE.y + 9) < 40) { const L = MTN.lakeIm || (MTN.lakeIm = Object.assign(new Image(), { src: (typeof PRE !== 'undefined' && PRE.url['mtn/lake.webp']) || 'mtn/lake.webp' })); if (L.complete && L.naturalWidth) { const fr = Math.floor(simTime * 5) % m.lake.n;
+      if (live) { const t = glrTex(L); if (t) glrImg(t, sx(m.lake.x0), sy(m.lake.sy0), m.lake.w * k, m.lake.h * k, .9 * (1 - night), 10, 1, 0, fr * m.lake.fw, 0, m.lake.fw, m.lake.fh); }
+      else { cx.globalAlpha = .9 * (1 - night); cx.drawImage(L, fr * m.lake.fw, 0, m.lake.fw, m.lake.fh, sx(m.lake.x0), sy(m.lake.sy0), m.lake.w * k, m.lake.h * k); } } }
   cx.globalAlpha = 1;
   if (S.gate && MTN.drawn) { const X = sx(0), Y0 = sy(-173.4 - 6.4), Y1 = sy(-173.4), t = simTime, gr = cx.createRadialGradient(X, (Y0 + Y1) / 2, 2, X, (Y0 + Y1) / 2, k * 3.4); gr.addColorStop(0, `rgba(220,245,255,${(.8 + .2 * Math.sin(t * 4)).toFixed(2)})`); gr.addColorStop(1, 'rgba(60,140,220,0)'); cx.fillStyle = gr; cx.fillRect(X - k * 2.6, Y0, k * 5.2, Y1 - Y0);   // открытые Врата: в проёме вихрь света
     cx.save(); cx.globalCompositeOperation = 'lighter'; cx.strokeStyle = 'rgba(160,220,255,.35)'; cx.lineWidth = 2; for (let i = 0; i < 6; i++) { const a = t * 1.5 + i * 1.05; cx.beginPath(); cx.ellipse(X, (Y0 + Y1) / 2, k * (1 + i * .25), k * (1.5 + i * .3), 0, a, a + 1.6); cx.stroke(); } cx.restore(); }
@@ -6618,6 +6815,7 @@ function terMesh(tsd) {
   gl.uniform2f(U.uO, gmod(GC.vx, GC.cv.width), gmod(GC.vy, GC.cv.height)); gl.uniform2f(U.uR, GC.cv.width, GC.cv.height);
   gl.uniform1f(U.uT, simTime % 1000); gl.uniform3f(U.uL, Lx / (ce || 1), Ly / (ce || 1), Lz); gl.uniform1f(U.uWet, MTN.wet || 0); gl.uniform1f(U.uSnow, MTN.snowF || 0); gl.uniform1f(U.uNight, night); gl.uniform1f(U.uMist, mist); gl.uniform1f(U.uGl, clamp((SUN.k || 1) * (1 - (WX.rain || 0)), 0, 1)); gl.uniform1f(U.uQ, hiQ ? 1 : 0); TER.pud = (TER.pud || 0) + ((WX.rain > .2 ? 1 : 0) - (TER.pud || 0)) * Math.min(1, Math.max(0, FDT) * (WX.rain > .2 ? .025 : .0035)); gl.uniform1f(U.uPud, S.zone === 'pocket' ? TER.pud * (WX.snow > .3 ? 0 : 1) * (1 - SEA.w) : 0); gl.uniform3f(U.uSea, SEA.a, SEA.w, SEA.s); gl.uniform1f(U.uRain, WX.rain || 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, TER.ib); gl.drawElements(gl.TRIANGLES, w.ni, w.u32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);   // ряды с севера на юг: ближний склон ложится поверх дальнего
+  if (glrLive()) { glrBegin(Wd, Hd); return; }   // новый рендер: холст WebGL сам на экране — копировать землю в 2D-холст не нужно
   cx.setTransform(1, 0, 0, 1, 0, 0); if (TK < 1) { const sm = cx.imageSmoothingEnabled; cx.imageSmoothingEnabled = true; cx.drawImage(tc, 0, 0, Wd, Hd); cx.imageSmoothingEnabled = sm; } else cx.drawImage(tc, 0, 0); cx.setTransform(RS, 0, 0, RS, 0, 0);
 }
 const TER_AT = ['aW', 'aG', 'aX', 'aY'];
@@ -7268,9 +7466,12 @@ function drawLight(dt) {
     if (Math.hypot(h.x, h.y) > R - 26) for (const [lw, a] of [[7, .1], [3.6, .16], [1.4, .24]]) { g.globalAlpha = 1; g.strokeStyle = `rgba(196,220,255,${a})`; g.lineWidth = lw * k; g.beginPath(); g.arc(X0, Y0, (R - 6.5) * k, 0, TAU); g.stroke(); }
   }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  const c0 = cxMain; c0.save(); c0.setTransform(RS, 0, 0, RS, 0, 0); c0.imageSmoothingEnabled = true; c0.globalAlpha = 1;
-  c0.globalCompositeOperation = 'multiply'; c0.drawImage(LM.cv, 1, 1, w - 2, hh - 2, 0, 0, W, H); c0.globalCompositeOperation = 'source-over';
-  if (veil > .01) { c0.fillStyle = `rgba(${LMG.vr},${LMG.vg},${LMG.vb},${(veil * (1 - night * .6)).toFixed(3)})`; c0.fillRect(0, 0, W, H); }   // дымка места
+  const live = GLR.live === FRAME, vcol = veil > .01 ? `rgba(${LMG.vr},${LMG.vg},${LMG.vb},${(veil * (1 - night * .6)).toFixed(3)})` : '';
+  const c0 = live ? glrGlow(dark) : cxMain; c0.save();
+  if (live) { glrLightOn(w, hh); glrVeil(vcol); }   // новый рендер: карта света, дымка и свечение — слоями поверх земли (WebGL) и 2D-слоя; складывает их видеокарта
+  else { c0.setTransform(RS, 0, 0, RS, 0, 0); c0.imageSmoothingEnabled = true; c0.globalAlpha = 1;
+    c0.globalCompositeOperation = 'multiply'; c0.drawImage(LM.cv, 1, 1, w - 2, hh - 2, 0, 0, W, H); c0.globalCompositeOperation = 'source-over';
+    if (vcol) { c0.fillStyle = vcol; c0.fillRect(0, 0, W, H); } }   // дымка места
   if (dark) {   // само пламя и свечение не темнеют: добавляются поверх
     c0.globalCompositeOperation = 'lighter'; if (typeof mtnGlowDraw === 'function') mtnGlowDraw(c0);
     if (pocket && S.lit) { const X = sx(HEARTH.x), Y = sy(HEARTH.y), Rr = fireR() * k; c0.globalAlpha = Math.min(1, night * 1.6); c0.drawImage(GLOW, X - Rr, Y - Rr, Rr * 2, Rr * 2); }
@@ -8300,11 +8501,12 @@ $('bMenu').onclick = () => {
   <button class="close" id="bSndT">Проверка звука</button>
   <button class="close" id="bVoice">Голос героя: ${voiceOn ? 'включён' : 'выключен'}</button>
   <button class="close" id="bQual">Графика: ${QN[QMODE]}</button>
+  <button class="close" id="bGlr">Рендер: ${glrName()}</button>
   <button class="close" id="bTer">Рельеф: ${TER.vis ? (QMODE === 'fast' ? 'объёмный (на «Быстрой» плоский)' : 'объёмный') : 'плоский'}</button>
   <button class="close" id="bSea">Времена года: ${SEA.on ? 'идут' : 'всегда лето'}</button>
   <button class="close" id="b3d">Постройки: ${M3S.off ? 'плоские' : M3.fail ? 'плоские (объём не поддержан)' : 'объёмные'}</button>
   <button class="close" id="bFps">Счётчик кадров: ${showFps ? 'показан' : 'скрыт'}</button>
-  <button class="close" id="bPt">Проверка скорости (40 с)</button>
+  <button class="close" id="bPt">Проверка скорости (45 с)</button>
   <button class="close" id="bJr">Рывки: журнал${JR.list.length ? ' (' + JR.list.filter(e => Date.now() - e.at < 60000).length + ' за минуту)' : ''}</button>
   ${IOS && PERF.best && PERF.best <= 66 ? `<div class="mini" style="line-height:1.45;margin:6px 0">Сейчас кадров не больше 60. Экран iPhone Pro умеет 120, но iOS по умолчанию даёт страницам 60. В Safari это снимается: Настройки → Приложения → Safari → Дополнительно → Feature Flags → выключить «Prefer Page Rendering Updates near 60fps». Внутри приложения Claude так не получится. ${CLOUD.ready ? 'Сохранения подтянутся из аккаунта сами.' : 'Сохранения у Safari свои — перенеси их кодом через «Сохранить или загрузить».'}</div>` : ''}
   <button class="close" id="bReset" style="background:#3a1a1a;border-color:#a0605a">Начать заново (всё стереть)</button>`);
@@ -8316,6 +8518,7 @@ $('bMenu').onclick = () => {
   $('bSea').onclick = () => { SEA.on = !SEA.on; try { localStorage.setItem('hibara_sea', SEA.on ? '1' : '0'); } catch (e) { } SEA.key = ''; $('bSea').textContent = 'Времена года: ' + (SEA.on ? 'идут' : 'всегда лето'); };
   $('b3d').onclick = () => { M3S.off = !M3S.off; try { localStorage.setItem('hibara_3d', M3S.off ? '0' : '1'); } catch (e) { } if (!M3S.off) m3Load(); $('b3d').textContent = 'Постройки: ' + (M3S.off ? 'плоские' : M3.fail ? 'плоские (объём не поддержан)' : 'объёмные'); };
   $('bJr').onclick = () => openJr(); $('bPt').onclick = () => ptStart();
+  $('bGlr').onclick = () => { glrSet(!GLR.want); $('bGlr').textContent = 'Рендер: ' + glrName(); };
   $('bFps').onclick = () => { showFps = !showFps; try { localStorage.setItem('hibara_fps', showFps ? '1' : '0'); } catch (e) { } $('fps').style.display = showFps ? 'block' : 'none'; $('bFps').textContent = 'Счётчик кадров: ' + (showFps ? 'показан' : 'скрыт'); };
   $('bMus').onclick = () => { auInit(); auToggle('m'); $('bMus').textContent = 'Музыка: ' + (AU.mOn ? 'включена' : 'выключена'); };
   $('bSfx').onclick = () => { auInit(); auToggle('s'); $('bSfx').textContent = 'Звуки: ' + (AU.sOn ? 'включены' : 'выключены'); };
@@ -10835,7 +11038,7 @@ function render(dt) {
   }
   cx.font = `bold ${Math.round(TS * .4)}px system-ui`; cx.textAlign = 'center';
   TLIFT = 1; drawFloats(); TLIFT = 0;
-  cx.globalAlpha = 1; ovEnd();
+  cx.globalAlpha = 1; ovEnd(); glrEnd();
 }
 function introThoughts() {
   think(null, 'Круг. Камень в трещинах. Я в середине. Как сюда попал — не помню.', true);
@@ -10966,14 +11169,17 @@ function jrText() {
   const now = Date.now(), min = JR.list.filter(e => now - e.at < 60000), ver = ($('ver') && $('ver').textContent) || '';
   let mem = ''; try { const m = memNow(); mem = `Память под картинки: ${Math.round(m.all)} МБ (холсты ${Math.round(m.cv)}, картинки ${Math.round(m.bm)}, земля в видеопамяти ${Math.round(m.gl)}), пик ${Math.round(Math.max(GMEM.peak, m.all))}. Больше всего: ${m.top.join(', ')}.`; } catch (e) { }
   const ago = at => { const a = Math.round((now - at) / 1000); return a < 90 ? a + ' с' : Math.round(a / 60) + ' мин'; };
+  const rd = `Рендер: ${glrName()}${GLR.live >= FRAME - 2 ? ` — земля напрямую, картинок в видеокарте за кадр ${GLR.last}, вызовов ${GLR.dc}` : GLR.want ? ' — сейчас кадр по-старому' + (GLR.fail ? ' (' + GLR.fail + ')' : '') : ''}.`;
   const gl = `Объём: земля ${TER.vis ? (TER.gl && !TER.gl.isContextLost() ? 'работает' : 'не работает') : 'выключена'} (сбросов WebGL ${TER.err || 0}), постройки ${M3S.off ? 'выключены' : M3.ok && !m3IsLost() ? 'работают' : 'не работают'}.`;
   const ev = JR.ev.length ? ['События графики:'].concat(JR.ev.slice(-20).map(e => `${e.t}${e.n > 1 ? ' ×' + e.n : ''} — ${e.w}, ${ago(e.at)} назад`)) : ['События графики: нет.'];
-  return [`${ver} · графика ${QN[QMODE]} · рельеф ${TER.vis ? 'объёмный' : 'плоский'} · ${PERF.fps} к/с`, gl, mem, `За минуту рывков: ${min.length} (кадр дольше 24 мс). Всего с запуска: ${JR.list.length}.`].concat(ev, ['Самые долгие:'], JR.top.map(jrLine)).join('\n');
+  return [`${ver} · графика ${QN[QMODE]} · рельеф ${TER.vis ? 'объёмный' : 'плоский'} · ${PERF.fps} к/с`, rd, gl, mem, `За минуту рывков: ${min.length} (кадр дольше 24 мс). Всего с запуска: ${JR.list.length}.`].concat(ev, ['Самые долгие:'], JR.top.map(jrLine)).join('\n');
 }
 // ---- проверка скорости: 9 режимов по ~2,6 с — сколько кадров в каждом. Показывает, что тормозит именно на этом устройстве
 const PT = { on: false, i: 0, t: 0, fr: [], js: [], res: [], keep: null, el: null, noDeco: false, noMonDraw: false, noMonAI: false };
 const PT_STEPS = [
   ['всё как есть', () => {}],
+  ['рендер: новый', () => { GLR.want = true; GLR.fail = ''; }],
+  ['рендер: старый', () => { GLR.want = false; }],
   ['без объёмной земли', () => { TER.vis = false; GC.ok = false; GC.lin = false; }],
   ['без ночного света и затемнения', () => { window.drawLight = () => {}; window.drawVign = () => {}; }],
   ['без погоды и облаков', () => { window.drawWeather = () => {}; window.drawClouds = () => {}; }],
@@ -10992,18 +11198,19 @@ function ptCrowd() {   // 100 временных тварей вокруг ге�
   for (let i = 0; i < 100; i++) { const a = i * 2.39996, r = 2.5 + (i % 7) * 1.1; let m = null; try { m = makeMon(K[i % K.length], h.x + Math.cos(a) * r, h.y + Math.sin(a) * r * 1.4, 3); } catch (e) { } if (!m) continue; m.ptT = 1; m.maxhp = m.hp = 1e9; mons.push(m); }
 }
 function ptStart() {
-  if (PT.on) return; closeModal(); PT.keep = { vis: TER.vis, RS, tk: TER.tk, m3: M3S.off, cool: PERF.cool, f: {} };
+  if (PT.on) return; closeModal(); PT.glrN = 0; PT.glrWhy = ''; PT.keep = { vis: TER.vis, RS, tk: TER.tk, m3: M3S.off, cool: PERF.cool, glr: GLR.want, f: {} };
   for (const k of ['drawLight', 'drawVign', 'drawWeather', 'drawClouds']) PT.keep.f[k] = window[k];
   PT.on = true; PT.i = -1; PT.res = []; PT.el = PT.el || Object.assign(document.createElement('div'), { style: 'position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:60;background:rgba(8,12,16,.82);color:#dfe8ef;font:14px/1.4 sans-serif;padding:8px 12px;border-radius:8px;pointer-events:none;text-align:center' });
   document.body.appendChild(PT.el); ptNext();
 }
-function ptRestore() { const k = PT.keep; PT.noDeco = false; PT.noMonDraw = false; PT.noMonAI = false; MSC.on = true; for (const f in k.f) window[f] = k.f[f]; M3S.off = k.m3; TER.tk = k.tk; if (TER.vis !== k.vis) { TER.vis = k.vis; GC.ok = false; GC.lin = false; } if (RS !== k.RS) { RS = k.RS; applyRS(); } }
+function ptRestore() { const k = PT.keep; GLR.want = k.glr; PT.noDeco = false; PT.noMonDraw = false; PT.noMonAI = false; MSC.on = true; for (const f in k.f) window[f] = k.f[f]; M3S.off = k.m3; TER.tk = k.tk; if (TER.vis !== k.vis) { TER.vis = k.vis; GC.ok = false; GC.lin = false; } if (RS !== k.RS) { RS = k.RS; applyRS(); } }
 function ptNext() {
   PT.i++; if (PT.i > 0) ptRestore(); PERF.cool = 99;
   if (PT.i >= PT_STEPS.length) { PT.on = false; PERF.cool = 4; PT.el.remove(); for (let i = mons.length - 1; i >= 0; i--) if (mons[i].ptT) mons.splice(i, 1); openPt(); return; }
   PT_STEPS[PT.i][1](); PT.t = 0; PT.fr = []; PT.js = []; PT.el.textContent = `Проверка скорости ${PT.i + 1}/${PT_STEPS.length}: ${PT_STEPS[PT.i][0]}. Не трогайте экран.`;
 }
 function ptTick(gap, js) {
+  if (GLR.live === FRAME) PT.glrN = (PT.glrN || 0) + 1; else if (GLR.fail) PT.glrWhy = GLR.fail;
   for (const m of mons) if (m.ptT) { m.cd = 99; m.hp = m.maxhp; }   // толпа не бьёт и не гибнет
   PT.t += gap; if (PT.t < 800) return;   // первые 0,8 с — привыкание (перерисовка земли после смены)
   PT.fr.push(gap); PT.js.push(js); if (PT.t < 2600) return;
@@ -11013,7 +11220,7 @@ function ptTick(gap, js) {
 function ptText() {
   const ver = ($('ver') && $('ver').textContent) || '', ua = (navigator.userAgent.match(/(iPhone|iPad|Android)[^;)]*/) || [''])[0], h = S.hero;
   return [`${ver} · ${ua} · экран ${W}×${H} ×${DPR} · графика ${QN[QMODE]}, чёткость ${PT.keep ? +PT.keep.RS.toFixed(2) : RS}× · рельеф ${PT.keep && PT.keep.vis ? 'объёмный' : 'плоский'} · ${S.t >= NIGHT ? 'ночь' : S.t >= EVENING ? 'вечер' : 'день'} · построек ${Object.keys(S.bld).length}, людей ${S.allies.length}, тварей ${mons.length}`]
-    .concat(PT.res.map(r => `${r[0]}: ${r[1]} к/с (кадр ${r[2].toFixed(1)} мс, медленные ${r[3].toFixed(0)} мс; игра ${r[4].toFixed(1)} мс)`)).join('\n');
+    .concat(PT.res.map(r => `${r[0]}: ${r[1]} к/с (кадр ${r[2].toFixed(1)} мс, медленные ${r[3].toFixed(0)} мс; игра ${r[4].toFixed(1)} мс)`), [`Рендер в игре: ${PT.keep && PT.keep.glr ? 'новый' : 'старый'}. Новый во время проверки: ${PT.glrN ? 'работал (' + PT.glrN + ' кадров)' : 'не запустился' + (PT.glrWhy ? ' — ' + PT.glrWhy : '')}.`]).join('\n');
 }
 function openPt() {
   openModal(`<h3>Проверка скорости</h3><div class="mini" style="line-height:1.45">Чем больше к/с, тем плавнее. «Игра» — сколько кадра заняла сама игра, остальное — видеокарта и браузер. Нажмите «Скопировать» и пришлите текст в чат.</div>
