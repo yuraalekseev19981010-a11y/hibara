@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.64</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.65</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -4794,18 +4794,18 @@ function glrInit2(gl) {
   const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram();
   gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 aP;in float aZ;in vec2 aT;in vec4 aC;uniform vec2 uV;uniform float uF;out vec2 vT;out vec4 vC;flat out highp float vZ;void main(){vT=aT;vC=aC;vZ=aZ;gl_Position=vec4(aP.x/uV.x*2.0-1.0,(1.0-aP.y/uV.y*2.0)*uF,0.0,1.0);}'));
-  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float;uniform sampler2D uS;uniform float uPm;in vec2 vT;in vec4 vC;flat in highp float vZ;out vec4 oC;void main(){vec4 c=texture(uS,vT);c.rgb*=mix(c.a,1.0,uPm);oC=c*vC;gl_FragDepth=vZ;}'));   // uPm=0: картинка пришла без умножения на прозрачность — умножаем здесь; vZ — «номер фигуры»: глубина одна на всю фигуру
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float;uniform sampler2D uS;uniform float uPm;uniform float uSil;in vec2 vT;in vec4 vC;flat in highp float vZ;out vec4 oC;void main(){vec4 c=texture(uS,vT);c.rgb*=mix(c.a,1.0,uPm);oC=mix(c*vC,vC*c.a,uSil);gl_FragDepth=vZ;}'));   // uPm=0: картинка пришла без умножения на прозрачность — умножаем здесь; vZ — «номер фигуры»: глубина одна на всю фигуру
   const at = q => { gl.bindAttribLocation(q, 0, 'aP'); gl.bindAttribLocation(q, 1, 'aZ'); gl.bindAttribLocation(q, 2, 'aT'); gl.bindAttribLocation(q, 3, 'aC'); }; at(p);
   gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   const p0 = gl.createProgram();   // запасной шейдер без записи глубины (ступень пробы «без глубины»)
   gl.attachShader(p0, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 aP;in vec2 aT;in vec4 aC;uniform vec2 uV;uniform float uF;out vec2 vT;out vec4 vC;void main(){vT=aT;vC=aC;gl_Position=vec4(aP.x/uV.x*2.0-1.0,(1.0-aP.y/uV.y*2.0)*uF,0.0,1.0);}'));
-  gl.attachShader(p0, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision mediump float;uniform sampler2D uS;uniform float uPm;in vec2 vT;in vec4 vC;out vec4 oC;void main(){vec4 c=texture(uS,vT);c.rgb*=mix(c.a,1.0,uPm);oC=c*vC;}'));
+  gl.attachShader(p0, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision mediump float;uniform sampler2D uS;uniform float uPm;uniform float uSil;in vec2 vT;in vec4 vC;out vec4 oC;void main(){vec4 c=texture(uS,vT);c.rgb*=mix(c.a,1.0,uPm);oC=mix(c*vC,vC*c.a,uSil);}'));
   at(p0); gl.linkProgram(p0); if (!gl.getProgramParameter(p0, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p0));
   const p1 = gl.createProgram();   // глубина фигуры — прямо в положении вершины (обычный путь видеокарты); запись глубины из фрагмента (gl_FragDepth) роняла игру на iPhone
   gl.attachShader(p1, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 aP;in float aZ;in vec2 aT;in vec4 aC;uniform vec2 uV;uniform float uF;out vec2 vT;out vec4 vC;void main(){vT=aT;vC=aC;gl_Position=vec4(aP.x/uV.x*2.0-1.0,(1.0-aP.y/uV.y*2.0)*uF,aZ*2.0-1.0,1.0);}'));
-  gl.attachShader(p1, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision mediump float;uniform sampler2D uS;uniform float uPm;in vec2 vT;in vec4 vC;out vec4 oC;void main(){vec4 c=texture(uS,vT);c.rgb*=mix(c.a,1.0,uPm);oC=c*vC;}'));
+  gl.attachShader(p1, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision mediump float;uniform sampler2D uS;uniform float uPm;uniform float uSil;in vec2 vT;in vec4 vC;out vec4 oC;void main(){vec4 c=texture(uS,vT);c.rgb*=mix(c.a,1.0,uPm);oC=mix(c*vC,vC*c.a,uSil);}'));
   at(p1); gl.linkProgram(p1); if (!gl.getProgramParameter(p1, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p1));
-  GLR.pg = [p0, p1, p].map(q => ({ p: q, uV: gl.getUniformLocation(q, 'uV'), uF: gl.getUniformLocation(q, 'uF'), uS: gl.getUniformLocation(q, 'uS'), uPm: gl.getUniformLocation(q, 'uPm') }));   // по способу глубины: 0 — без неё, 1 — из вершины, 2 — из фрагмента
+  GLR.pg = [p0, p1, p].map(q => ({ p: q, uV: gl.getUniformLocation(q, 'uV'), uF: gl.getUniformLocation(q, 'uF'), uS: gl.getUniformLocation(q, 'uS'), uPm: gl.getUniformLocation(q, 'uPm'), uSil: gl.getUniformLocation(q, 'uSil') }));   // uSil = 1: картинка рисуется сплошным цветом по своей прозрачности (белая вспышка от удара)   // по способу глубины: 0 — без неё, 1 — из вершины, 2 — из фрагмента
   GLR.p = p; GLR.uV = gl.getUniformLocation(p, 'uV'); GLR.uS = gl.getUniformLocation(p, 'uS'); GLR.uPm = gl.getUniformLocation(p, 'uPm');
   GLR.vao = gl.createVertexArray(); gl.bindVertexArray(GLR.vao);
   GLR.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, GLR.vb);
@@ -5006,7 +5006,7 @@ function glxMake() {   // «холст» видеокарты: те же ком�
   let pT = null, pC = 0, pG = false, pua = 0, pub = 0, puc = .5, pva = 0, pvb = 0, pvc = .5, gA = 1;   // чем красим: текстура, цвет, раскладка перехода
   let sHi = 0, sHo = 0, sThick = false, sCap = 0, sJoin = 0;
   const stack = []; let sp = 0; const CC = new Map(), GRC = new Map(), TXC = new Map(); let nc = null, tg = null, tA = 1;
-  const X = { glx: 1, canvas: cv, globalAlpha: 1, fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', miterLimit: 10, lineDashOffset: 0, globalCompositeOperation: 'source-over', font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', imageSmoothingEnabled: true, imageSmoothingQuality: 'low', shadowBlur: 0, shadowColor: '', shadowOffsetX: 0, shadowOffsetY: 0, filter: 'none', miss: 0, over: 0, bk: 0, f: -1 };
+  const X = { glx: 1, canvas: cv, globalAlpha: 1, fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', miterLimit: 10, lineDashOffset: 0, globalCompositeOperation: 'source-over', font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', imageSmoothingEnabled: true, imageSmoothingQuality: 'low', shadowBlur: 0, shadowColor: '', shadowOffsetX: 0, shadowOffsetY: 0, filter: 'none', miss: 0, over: 0, bk: 0, f: -1, tint: null, sil: 0 };
   function need(nv, ni) {
     if (vn + nv > cap) { let n = Math.max(16384, cap); while (n < vn + nv) n *= 2; const buf = new ArrayBuffer(n * 24), F2 = new Float32Array(buf), U2 = new Uint32Array(buf); if (U) U2.set(U.subarray(0, vn * 6)); F = F2; U = U2; cap = n; }
     if (inn + ni > icap) { let n = Math.max(32768, icap); while (n < inn + ni) n *= 2; const I2 = new Uint32Array(n); if (I) I2.set(I.subarray(0, inn)); I = I2; icap = n; }
@@ -5016,7 +5016,7 @@ function glxMake() {   // «холст» видеокарты: те же ком�
   function run(t, bl, cmd) { RT[rn] = t; RB[rn] = bl; RI[rn] = inn; RV[rn] = vn; RC[rn] = cmd; RSC[rn] = sc; rn++; rt = t; rb = bl; scCh = false; }
   function st(t, bl) { if (t !== rt || bl !== rb || scCh) run(t, bl, 0); }
   function opn() { if (++op >= zmax) { run(null, 0, 3); rt = undefined; op = 1; } zc = op * zs; }
-  function bm() { const g = X.globalCompositeOperation; return g === 'lighter' ? 1 : g === 'multiply' ? 2 : 0; }
+  function bm() { const g = X.globalCompositeOperation; return (g === 'lighter' ? 1 : g === 'multiply' ? 2 : 0) | (X.sil ? 8 : 0); }   // +8 — силуэт
   function vx(x, y, c) { const o = vn * 6; F[o] = x; F[o + 1] = y; F[o + 2] = zc; if (pG) { F[o + 3] = pua * x + pub * y + puc; F[o + 4] = pva * x + pvb * y + pvc; } else { F[o + 3] = .5; F[o + 4] = .5; } U[o + 5] = c; return vn++; }
   function vq(x, y, u, v, c) { const o = vn * 6; F[o] = x; F[o + 1] = y; F[o + 2] = zc; F[o + 3] = u; F[o + 4] = v; U[o + 5] = c; return vn++; }
   function quadI(v) { I[inn++] = v; I[inn++] = v + 1; I[inn++] = v + 2; I[inn++] = v; I[inn++] = v + 2; I[inn++] = v + 3; }
@@ -5201,7 +5201,8 @@ function glxMake() {   // «холст» видеокарты: те же ком�
     if (at) { const ax = src.ax, ay = src.ay; dw = src.width; dh = src.height;
       if (p5 !== undefined) { u0 = (ax + p1) / t.w; v0 = (ay + p2) / t.h; u1 = (ax + p1 + p3) / t.w; v1 = (ay + p2 + p4) / t.h; dx = p5; dy = p6; dw = p7; dh = p8; } else { u0 = ax / t.w; v0 = ay / t.h; u1 = (ax + dw) / t.w; v1 = (ay + dh) / t.h; if (p3 !== undefined) { dw = p3; dh = p4; } } }
     else if (p5 !== undefined) { u0 = p1 / t.w; v0 = p2 / t.h; u1 = (p1 + p3) / t.w; v1 = (p2 + p4) / t.h; dx = p5; dy = p6; dw = p7; dh = p8; } else if (p3 !== undefined) { dw = p3; dh = p4; }
-    const al = Math.round(A * 255), c = (al | al << 8 | al << 16 | al << 24) >>> 0, x1 = dx + dw, y1 = dy + dh;
+    const al = Math.round(A * 255), x1 = dx + dw, y1 = dy + dh; let c = (al | al << 8 | al << 16 | al << 24) >>> 0;
+    if (X.tint) { const q = col(X.tint), k = A * ((q >>> 24) / 255); c = (Math.round((q & 255) * k) | Math.round((q >> 8 & 255) * k) << 8 | Math.round((q >> 16 & 255) * k) << 16 | al << 24) >>> 0; }   // X.tint — картинка умножается на цвет (как перекраска на отдельном холсте, но без него)
     opn(); st(t, bm()); need(4, 6); const v = vq(ma * dx + mc * dy + me, mb * dx + md * dy + mf, u0, v0, c); vq(ma * x1 + mc * dy + me, mb * x1 + md * dy + mf, u1, v0, c); vq(ma * x1 + mc * y1 + me, mb * x1 + md * y1 + mf, u1, v1, c); vq(ma * dx + mc * y1 + me, mb * dx + md * y1 + mf, u0, v1, c); quadI(v);
   };
   function textSpr(str, stroke) {   // надпись — картинкой (рисует сам браузер), потом как обычный спрайт
@@ -5276,18 +5277,18 @@ function glxMake() {   // «холст» видеокарты: те же ком�
     if (!(GLR.icapG >= nI)) { let c = 131072; while (c < nI) c *= 2; GLR.icapG = c; gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, c * 4, gl.DYNAMIC_DRAW); }
     if (nV) gl.bufferSubData(gl.ARRAY_BUFFER, 0, F.subarray(0, nV * 6)); if (nI) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, I.subarray(0, nI));
     const cc = gl.getParameter(gl.COLOR_CLEAR_VALUE), vp = gl.getParameter(gl.VIEWPORT);
-    gl.useProgram(PG.p); gl.uniform1i(PG.uS, 0); gl.uniform1f(PG.uF, -1); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.enable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0);
+    gl.useProgram(PG.p); gl.uniform1i(PG.uS, 0); gl.uniform1f(PG.uF, -1); gl.uniform1f(PG.uSil, 0); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.enable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0);
     let tex = null, bl = -1, pm = -1, pg = null, n = 0;
     for (let k = 0; k < nr; k++) { const i0 = RI[k], i1 = k + 1 < nr ? RI[k + 1] : nI, cmd = RC[k], s = RSC[k], t = RT[k]; RT[k] = null; RSC[k] = null;
       if (cmd === 4) { pg = t && t.fbo && t.tex.gen === GLR.gen ? t : null; if (pg) { gl.bindFramebuffer(gl.FRAMEBUFFER, pg.fbo); gl.viewport(0, 0, pg.tex.w, pg.tex.h); gl.uniform2f(PG.uV, pg.tex.w / RS, pg.tex.h / RS); gl.scissor(s[0], s[1], s[2], s[3]); gl.clear(gl.COLOR_BUFFER_BIT); n++; } continue; }
       if (!pg || cmd || i1 <= i0 || !t || t.dead || t.gen !== GLR.gen || !s) continue; gl.scissor(s[0], s[1], s[2], s[3]);
       if (t !== tex) { tex = t; gl.bindTexture(gl.TEXTURE_2D, t.t); if (t.pm !== pm) { pm = t.pm; gl.uniform1f(PG.uPm, pm); } }
-      const b = RB[k]; if (b !== bl) { bl = b; if (b === 1) gl.blendFunc(gl.ONE, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+      const b = RB[k]; if (b !== bl) { if ((b & 8) !== (bl & 8) || bl < 0) gl.uniform1f(PG.uSil, b & 8 ? 1 : 0); bl = b; if ((b & 7) === 1) gl.blendFunc(gl.ONE, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
       gl.drawElements(gl.TRIANGLES, i1 - i0, gl.UNSIGNED_INT, i0 * 4); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(vp[0], vp[1], vp[2], vp[3]); gl.clearColor(cc[0], cc[1], cc[2], cc[3]); gl.uniform1f(PG.uF, 1);
     gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, TER.tex); return n;
   };
-  X.reset = function () { X.over = 0; BW = W; BH = H; vn = 0; inn = 0; rn = 0; fn = 0; op = 0; zc = 0; rt = undefined; rb = -1; sc = null; scCh = false; clipD = false; sp = 0; ma = 1; mb = 0; mc = 0; md = 1; me = 0; mf = 0; dash = null; pn = 0; sn = 0; sb = 0; pend = false;
+  X.reset = function () { X.over = 0; X.tint = null; X.sil = 0; BW = W; BH = H; vn = 0; inn = 0; rn = 0; fn = 0; op = 0; zc = 0; rt = undefined; rb = -1; sc = null; scCh = false; clipD = false; sp = 0; ma = 1; mb = 0; mc = 0; md = 1; me = 0; mf = 0; dash = null; pn = 0; sn = 0; sb = 0; pend = false;
     X.globalAlpha = 1; X.fillStyle = '#000'; X.strokeStyle = '#000'; X.lineWidth = 1; X.lineCap = 'butt'; X.lineJoin = 'miter'; X.globalCompositeOperation = 'source-over'; X.lineDashOffset = 0; X.font = '10px sans-serif'; X.textAlign = 'start'; X.textBaseline = 'alphabetic';
     const db = GLR.dz | 0; if (db >= 24) { zs = 1 / 4194304; zmax = 4000000; } else { zs = 1 / 16384; zmax = 16000; } };
   X.count = function () { return inn; };
@@ -5307,7 +5308,7 @@ function glxMake() {   // «холст» видеокарты: те же ком�
       if (i1 <= i0 || !t || t.dead || t.gen !== GLR.gen) continue;
       if (t !== tex) { tex = t; gl.bindTexture(gl.TEXTURE_2D, t.t); if (t.pm !== pm) { pm = t.pm; gl.uniform1f(uPmL, pm); } }
       if (cmd) { if (dep) { gl.colorMask(false, false, false, false); gl.depthFunc(gl.ALWAYS); gl.drawElements(gl.TRIANGLES, i1 - i0, gl.UNSIGNED_INT, i0 * 4); gl.colorMask(true, true, true, true); gl.depthFunc(gl.GREATER); dc++; } continue; }
-      const b = RB[k]; if (b !== bl) { bl = b; if (b === 1) gl.blendFunc(gl.ONE, gl.ONE); else if (b === 2) gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+      const b = RB[k]; if (b !== bl) { if ((b & 8) !== (bl & 8) || bl < 0) gl.uniform1f(PG.uSil, b & 8 ? 1 : 0); bl = b; const e = b & 7; if (e === 1) gl.blendFunc(gl.ONE, gl.ONE); else if (e === 2) gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
       gl.drawElements(gl.TRIANGLES, i1 - i0, gl.UNSIGNED_INT, i0 * 4); dc++; }
     gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); if (dep) { gl.disable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.clearDepth(1); }
     gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, TER.tex); GLR.dc = dc; GLR.vtx = nV;
@@ -7342,7 +7343,10 @@ function crLoad() {
     const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
       CRT.D = m.D; CRT.spr = m.spr; CRT.im = im; CRT.wh = c; CRT.ok = true; toBm(im, b => { CRT.im = b; }); toBm(c, b => { CRT.wh = b; c.width = c.height = 0; }); }; im.src = 'obj/cr.webp'; }; x.send(); } catch (e) { }
 }
-function crPut(im, q, s) { cx.drawImage(im, q[0], q[1], q[2], q[3], -q[4] * s, -q[5] * s, q[2] * s, q[3] * s); }
+function crPut(im, q, s) {
+  if (cx.glx && im === CRT.wh && CRT.im) { cx.sil = 1; cx.drawImage(CRT.im, q[0], q[1], q[2], q[3], -q[4] * s, -q[5] * s, q[2] * s, q[3] * s); cx.sil = 0; return; }   // новый рендер: белая вспышка — сама картинка сплошным белым, без белой копии атласа
+  cx.drawImage(im, q[0], q[1], q[2], q[3], -q[4] * s, -q[5] * s, q[2] * s, q[3] * s);
+}
 function crDraw(m, G, k, an, fl) {
   if (!CRT.ok || !OBJ.vis) return false;
   { const K = m.kind, sp = CRT.spr, im = fl ? CRT.wh : CRT.im, s = k / CRT.D, mv = clamp(G.v * 1.5, 0, 1); let q = null;   // паук, жаба, ящер, слизень — по фазе
@@ -7395,8 +7399,8 @@ function crTint(n, col, q) {
   t.globalCompositeOperation = 'destination-in'; t.drawImage(CRT.im, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]); c.q = [0, 0, q[2], q[3], q[4], q[5]]; TNT.set(key, c); return c;
 }
 function manPut(g, n, col, s, fx, fy) {
-  const q0 = CRT.spr[n]; if (!q0) return false; let im = CRT.im, q = q0; if (col) { im = crTint(n, col, q0); q = im.q; }
-  const u = s / CRT.D; if (fx) { g.save(); g.scale(fx, fy); } g.drawImage(im, q[0], q[1], q[2], q[3], -q[4] * u, -q[5] * u, q[2] * u, q[3] * u); if (fx) g.restore(); return true;
+  const q0 = CRT.spr[n]; if (!q0) return false; let im = CRT.im, q = q0, tn = false; if (col) { if (g.glx) { g.tint = col; tn = true; } else { im = crTint(n, col, q0); q = im.q; } }   // новый рендер красит видеокартой: ни отдельного холста на цвет, ни заливки
+  const u = s / CRT.D; if (fx) { g.save(); g.scale(fx, fy); } g.drawImage(im, q[0], q[1], q[2], q[3], -q[4] * u, -q[5] * u, q[2] * u, q[3] * u); if (tn) g.tint = null; if (fx) g.restore(); return true;
 }
 // ---- толпа: готовые картинки человекоподобных тварей. Тело — по фазе шага (9) и наклону (3), голова — отдельно и поворачивается вживую; удар, вспышка от попадания и падение рисуются как раньше ----
 const MAI = { on: true, skip: 0 }, MCN = { f: -1, c: 0, n: 0 }, crowd = () => MCN.n >= 30 && MCN.f >= FRAME - 2;   // дальние твари думают реже; сколько тварей в кадре
@@ -7451,7 +7455,7 @@ function manCached(m, X, Y, k, a, o, sg) {   // sg — готовая подпи
 function crQuadP(key, L, Wd, tailL, ph, mv, la, bend, chase, wob, k, fl, col) {
   if (!manOn()) return false; const sp = CRT.spr, b0 = sp[key + '_b8']; if (!b0) return false;
   const f = mv > .15 ? Math.floor(((ph % TAU) + TAU) % TAU / TAU * 8) % 8 : 8, s = k / CRT.D, sway = Math.sin(ph) * Wd * .06 * mv * k;
-  const P = (n, q) => { const tq = col && !fl ? crTint(n, col, q) : null; crPut(tq || (fl ? CRT.wh : CRT.im), tq ? tq.q : q, s); };
+  const P = (n, q) => { if (cx.glx) { if (col && !fl) cx.tint = col; crPut(fl ? CRT.wh : CRT.im, q, s); cx.tint = null; return; } const tq = col && !fl ? crTint(n, col, q) : null; crPut(tq || (fl ? CRT.wh : CRT.im), tq ? tq.q : q, s); };
   const t = sp[key + '_t']; if (t) { const len = L * (.15 + tailL), tw = Math.sin(simTime * (chase ? 9 : 3.5) + wob) * Wd * (.22 + .2 * mv) - bend * Wd * .9; cx.save(); cx.translate(-L * .4 * k, -sway); cx.rotate(-Math.asin(clamp(tw / Math.max(.05, len), -.9, .9))); P(key + '_t', t); cx.restore(); }
   const bn = key + '_b' + f; P(sp[bn] ? bn : key + '_b8', sp[bn] || b0);
   const h = sp[key + '_h']; if (h) { cx.save(); cx.translate(L * .4 * k, sway); cx.rotate(la * .85 - Math.sin(ph) * .04 * mv); P(key + '_h', h); cx.restore(); }
