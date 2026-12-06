@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.62</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.63</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -8972,7 +8972,7 @@ $('bMenu').onclick = () => {
   <button class="close" id="bSea">Времена года: ${SEA.on ? 'идут' : 'всегда лето'}</button>
   <button class="close" id="b3d">Постройки: ${M3S.off ? 'плоские' : M3.fail ? 'плоские (объём не поддержан)' : 'объёмные'}</button>
   <button class="close" id="bFps">Счётчик кадров: ${showFps ? 'показан' : 'скрыт'}</button>
-  <button class="close" id="bPt">Проверка скорости (45 с)</button>
+  <button class="close" id="bPt">Проверка скорости (70 с)</button>
   <button class="close" id="bJr">Рывки: журнал${JR.list.length ? ' (' + JR.list.filter(e => Date.now() - e.at < 60000).length + ' за минуту)' : ''}</button>
   ${IOS && PERF.best && PERF.best <= 66 ? `<div class="mini" style="line-height:1.45;margin:6px 0">Сейчас кадров не больше 60. Экран iPhone Pro умеет 120, но iOS по умолчанию даёт страницам 60. В Safari это снимается: Настройки → Приложения → Safari → Дополнительно → Feature Flags → выключить «Prefer Page Rendering Updates near 60fps». Внутри приложения Claude так не получится. ${CLOUD.ready ? 'Сохранения подтянутся из аккаунта сами.' : 'Сохранения у Safari свои — перенеси их кодом через «Сохранить или загрузить».'}</div>` : ''}
   <button class="close" id="bReset" style="background:#3a1a1a;border-color:#a0605a">Начать заново (всё стереть)</button>`);
@@ -11673,20 +11673,21 @@ function ptCrowd() {   // 100 временных тварей вокруг ге�
 function ptStart() {
   if (PT.on) return; closeModal(); PT.glrN = 0; PT.glrWhy = ''; PT.keep = { vis: TER.vis, RS, tk: TER.tk, m3: M3S.off, cool: PERF.cool, glr: GLR.want, f: {} };
   for (const k of ['drawLight', 'drawVign', 'drawWeather', 'drawClouds']) PT.keep.f[k] = window[k];
-  PT.on = true; PT.i = -1; PT.res = []; PT.el = PT.el || Object.assign(document.createElement('div'), { style: 'position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:60;background:rgba(8,12,16,.82);color:#dfe8ef;font:14px/1.4 sans-serif;padding:8px 12px;border-radius:8px;pointer-events:none;text-align:center' });
+  PT.on = true; PT.i = -1; PT.res = []; try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { PT.wl = w; }, () => { }); } catch (e) { }   /* чтобы экран не гас посреди проверки */
+  PT.el = PT.el || Object.assign(document.createElement('div'), { style: 'position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:60;background:rgba(8,12,16,.82);color:#dfe8ef;font:14px/1.4 sans-serif;padding:8px 12px;border-radius:8px;pointer-events:none;text-align:center' });
   document.body.appendChild(PT.el); ptNext();
 }
 function ptRestore() { const k = PT.keep; GLR.want = k.glr; PT.noDeco = false; PT.noMonDraw = false; PT.noMonAI = false; MSC.on = true; for (const f in k.f) window[f] = k.f[f]; M3S.off = k.m3; TER.tk = k.tk; if (TER.vis !== k.vis) { TER.vis = k.vis; GC.ok = false; GC.lin = false; } if (RS !== k.RS) { RS = k.RS; applyRS(); } }
 function ptNext() {
   PT.i++; if (PT.i > 0) ptRestore(); PERF.cool = 99;
-  if (PT.i >= PT_STEPS.length) { PT.on = false; PERF.cool = 4; PT.el.remove(); for (let i = mons.length - 1; i >= 0; i--) if (mons[i].ptT) mons.splice(i, 1); openPt(); return; }
+  if (PT.i >= PT_STEPS.length) { PT.on = false; try { if (PT.wl) PT.wl.release(); } catch (e) { } PT.wl = null; PERF.cool = 4; PT.el.remove(); for (let i = mons.length - 1; i >= 0; i--) if (mons[i].ptT) mons.splice(i, 1); openPt(); return; }
   PT_STEPS[PT.i][1](); PT.t = 0; PT.fr = []; PT.js = []; glrLog('проверка скорости'); PT.el.textContent = `Проверка скорости ${PT.i + 1}/${PT_STEPS.length}: ${PT_STEPS[PT.i][0]}. Не трогайте экран.`;
 }
 function ptTick(gap, js) {
   if (GLR.live === FRAME) PT.glrN = (PT.glrN || 0) + 1; else if (GLR.fail) PT.glrWhy = GLR.fail;
   for (const m of mons) if (m.ptT) { m.cd = 99; m.hp = m.maxhp; }   // толпа не бьёт и не гибнет
-  PT.t += gap; if (PT.t < 800) return;   // первые 0,8 с — привыкание (перерисовка земли после смены)
-  PT.fr.push(gap); PT.js.push(js); if (PT.t < 2600) return;
+  PT.t += gap; if (PT.t < 2200) return;   // первые 2,2 с — привыкание: после смены рендера или чёткости картинки заливаются заново, это не должно попадать в замер
+  PT.fr.push(gap); PT.js.push(js); if (PT.t < 4000) return;
   const f = PT.fr.slice().sort((a, b) => a - b), n = f.length, avg = f.reduce((a, b) => a + b, 0) / n, ja = PT.js.reduce((a, b) => a + b, 0) / n;
   PT.res.push([PT_STEPS[PT.i][0], Math.round(1000 / avg), avg, f[Math.floor(n * .95)] || avg, ja]); ptNext();
 }
