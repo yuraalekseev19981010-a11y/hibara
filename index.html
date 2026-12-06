@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.67</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.68</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -4762,7 +4762,7 @@ function glrEnd() {   // конец кадра: картинки — в виде
     if (GLR.x && GLR.x.over) glrFault('больше 1,5 млн вершин за кадр', 'слишком много фигур');
     if (GLR.pr && !GLR.fail) { GLR.pr.t += FDT; if (GLR.pr.t > GLR.pr.sec) { glrProbeDone(GLR.pr.id); if (glrProbeSteps().length) glrProbeSet(0); else { glrProbeSet(-1); glrLog('проба пройдена'); toast('[Проба пройдена: новый рендер работает полностью]'); } } }   /* пройденная ступень запоминается: после вылета проба продолжится со следующей, а не с начала */
     if (gap > 700 && gap < 20000 && !window.__glrOn && !PT.on && !paused) { if ((GLR.slow = (GLR.slow || 0) + 1) >= 8) glrFault('кадр дольше 0,7 с восемь раз подряд', 'слишком медленно'); } else GLR.slow = 0; }
-  else { GLR.tPrev = 0; if (FRAME - (GLR.liveF || 0) > 90) {   /* новый рендер полторы секунды не рисует (и во время проверки скорости тоже) — его картинки отпускаем */ if (GLR.texs && GLR.texs.size) for (const t of GLR.texs) if (!t.pin) glrTexFree(t); if (GLR.at && GLR.at.length) glrAtFree(); } }   // новый рендер не работает полторы секунды — его картинки в видеопамяти не нужны
+  else { GLR.tPrev = 0; if (GLR.liveF && FRAME - GLR.liveF > 90 && !LOADG.on) {   /* новый рендер рисовал, а теперь полторы секунды не рисует (переключили на старый, плоская земля, проверка скорости) — его картинки отпускаем; на загрузке не трогаем: там прогрев */ if (GLR.texs && GLR.texs.size) for (const t of GLR.texs) if (!t.pin && !(t.u > FRAME)) glrTexFree(t); if (GLR.at && GLR.at.length) glrAtFree(); } }   // новый рендер не работает полторы секунды — его картинки в видеопамяти не нужны
   if (live && FRAME - (GLR.swF || 0) > (GLR.mem > 90e6 ? 20 : 120)) glrSweep();
   if (GLR.glEl && GLR.glOn !== live) { GLR.glOn = live; GLR.glEl.style.display = live ? 'block' : 'none'; }
   if (GLR.dom && GLR.lmF !== FRAME && (GLR.lmOn || GLR.gwOn || GLR.vcol)) glrLightOff();
@@ -7466,9 +7466,9 @@ function manCached(m, X, Y, k, a, o, sg) {   // sg — готовая подпи
   let cb, ch;
   if (glrAtOn()) {   // новый рендер: позы лежат на листах атласа в видеопамяти
     const Q = E.g || (E.g = { b: new Array(27).fill(null), h: null }); cb = Q.b[bx]; ch = Q.h; if (cb && !glrAtLive(cb)) cb = Q.b[bx] = null; if (ch && !glrAtLive(ch)) ch = Q.h = null;
-    if (!cb || !ch) { if (MSC.nb >= 8) return false;   /* не больше 8 новых поз за кадр: при появлении толпы выпечка растягивается на полсекунды, а не валится разом */ if (!cb) { MSC.nb++; cb = Q.b[bx] = mscBakeGl(o, k, sb, 'body', si / 4, li / 4); } if (!ch) { MSC.nb++; ch = Q.h = mscBakeGl(o, k, sb, 'head', 0, 0); } if (!cb || !ch) return false; }
+    if (!cb || !ch) { if (MSC.nb >= (LOADG.on ? 40 : 8)) return false;   /* не больше 8 новых поз за кадр: при появлении толпы выпечка растягивается на полсекунды, а не валится разом */ if (!cb) { MSC.nb++; cb = Q.b[bx] = mscBakeGl(o, k, sb, 'body', si / 4, li / 4); } if (!ch) { MSC.nb++; ch = Q.h = mscBakeGl(o, k, sb, 'head', 0, 0); } if (!cb || !ch) return false; }
   } else { cb = E.b[bx]; ch = E.h;
-    if (!cb || !ch) { if (MSC.nb >= 6) return false; if (!cb) { MSC.nb++; E.b[bx] = cb = mscBake(o, k, sb, 'body', si / 4, li / 4); } if (!ch) { MSC.nb++; E.h = ch = mscBake(o, k, sb, 'head', 0, 0); } }
+    if (!cb || !ch) { if (MSC.nb >= (LOADG.on ? 24 : 6)) return false;   /* под экраном загрузки поз печём больше — игрок всё равно ждёт */ if (!cb) { MSC.nb++; E.b[bx] = cb = mscBake(o, k, sb, 'body', si / 4, li / 4); } if (!ch) { MSC.nb++; E.h = ch = mscBake(o, k, sb, 'head', 0, 0); } }
     cb.u = ch.u = FRAME; }
   MSC.hit++;
   const q = s / sb, ln = li / 4;
@@ -11580,10 +11580,25 @@ function boot() {
 }
 // ---- экран загрузки: всё, что рисуется заранее, готовится до начала игры; не дольше 30 секунд ----
 const LOADG = { on: false, t0: 0, okf: 0, n0: 0, p: 0, after: null, tap: false, wait: false, sec: 0, why: '' }, LOAD_WARM = 30, loadMax = () => QMODE === 'max' ? 150 : 45;   // «Максимальная» ждёт, пока готово всё
+// ---- прогрев на экране загрузки: общие картинки (деревья, камни, постройки, существа, пятна света) распаковываются и — в новом рендере — сразу заливаются в видеопамять, чтобы в игре не было заминки при первом показе ----
+const WARM = { q: null, i: 0, n: 0, c: null, up: 0, ms: 0 };
+function warmList() {
+  const L = []; for (const k in OBJ.img) if (OBJ.img[k]) L.push(OBJ.img[k]);
+  if (CRT.ok && CRT.im) L.push(CRT.im); if (CRT.ok && CRT.wh) L.push(CRT.wh);
+  for (const k in LCOL) L.push(lightSpr(k)); L.push(SHAD, GLOW); return L;
+}
+function warmStep(ms) {   // true — прогрев окончен (или нечего греть)
+  const Q = WARM; if (!Q.q) { Q.q = warmList(); Q.i = 0; Q.n = Q.q.length; Q.up = 0; Q.ms = 0; if (!Q.c) { Q.c = document.createElement('canvas'); Q.c.width = Q.c.height = 4; } }
+  const t0 = performance.now(), g = Q.c.getContext('2d'); let gl = false; try { gl = GLR.want && !GLR.fail && glrInit(); } catch (e) { }
+  while (Q.i < Q.n && performance.now() - t0 < ms) { const src = Q.q[Q.i++]; if (!src || !(src.width || src.naturalWidth)) continue;
+    try { g.drawImage(src, 0, 0, 4, 4); } catch (e) { }   // картинка распакована, страница её уже держит у себя
+    if (gl && src !== CRT.wh) { try { const t = glrTex(src, true); if (t) { t.u = FRAME + 3600; Q.up++; } } catch (e) { } } }   // новый рендер: сразу в видеопамять, с запасом, чтобы чистка не убрала до первого показа (белая копия существ ему не нужна)
+  Q.ms += performance.now() - t0; return Q.i >= Q.n;
+}
 const LOAD_SWEEP = [[0, 0], [.8, 0], [.8, .8], [0, .8], [-.8, .8], [-.8, 0], [-.8, -.8], [0, -.8], [.8, -.8], [0, 0]];
 function loadGate(after, tap) {
   if ((window.__instantBuild || window.__noLoad) && !window.__withLoad) { running = true; after && after(); return; }
-  const L = LOADG; L.on = true; L.t0 = performance.now(); L.okf = 0; L.n0 = M3.made; L.p = 0; L.after = after || null; L.tap = !!tap; L.wait = false; L.why = '';
+  const L = LOADG; L.on = true; L.t0 = performance.now(); L.okf = 0; L.n0 = M3.made; L.p = 0; L.warm = 0; WARM.q = null; L.after = after || null; L.tap = !!tap; L.wait = false; L.why = '';
   if (!M3S.off) { m3Load(); M3S.ready = false; M3.primed = false; }
   $('loadBar').style.width = '0%'; $('loadPct').textContent = '0%'; $('loadTxt').textContent = ''; $('loadGo').style.opacity = 0; $('load').style.display = 'flex';
   running = true; paused = true; cam.x = S.hero.x; cam.y = S.hero.y;
@@ -11597,6 +11612,7 @@ function loadStep() {
   let p, txt;
   if (want3 && !M3.ok && el < (QMODE === 'max' ? 25 : 12)) { p = .1 * Math.min(1, el / 4); txt = 'Объём построек…'; }
   else if (want3 && M3.ok && !M3S.ready) { const made = M3.made - L.n0; p = .1 + .72 * made / (made + M3.q.length + 1); txt = 'Дом, стены, постройки…'; }
+  else if (!L.warm && el < loadMax()) { if (warmStep(12)) { L.warm = 1; jrEv(`прогрев: ${WARM.n} картинок, в видеопамять ${WARM.up}, ${Math.round(WARM.ms)} мс`); } p = .78 + .04 * WARM.i / Math.max(1, WARM.n); txt = 'Прогрев картинок…'; }
   else { L.okf++; p = .82 + .18 * Math.min(1, L.okf / LOAD_WARM); txt = 'Земля, деревья, свет…'; }
   L.p = Math.max(L.p, p); const pc = Math.round(L.p * 100); $('loadBar').style.width = pc + '%'; $('loadPct').textContent = pc + '%'; $('loadTxt').textContent = txt;
   if (L.okf >= LOAD_WARM || el >= loadMax()) { L.sec = el; L.why = L.okf >= LOAD_WARM ? 'готово' : 'время вышло'; loadReady(); }
