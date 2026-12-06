@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.61</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.62</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -4849,7 +4849,7 @@ function glrAtOn() { return !GLR.noAt && !GLR.atBad && GLR.live === FRAME && !!c
 function glrAtPage() {   // новый лист атласа: картинка 2048×2048 в видеопамяти, в которую можно рисовать
   const gl = GLR.gl, N = 2048; if (!gl) return null; const A = GLR.at || (GLR.at = []);
   for (let i = A.length - 1; i >= 0; i--) if (A[i].tex.gen !== GLR.gen) A.splice(i, 1);   // листы прежнего контекста пропали вместе с ним
-  if (A.length >= 4) return null;
+  if (A.length >= 2) return null;   // два листа (32 МБ): на iPhone при «максимальной» графике память и так на пределе; не поместилось — фигура рисуется по-старому
   try { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
@@ -4879,7 +4879,7 @@ function glrBake(s) {   // начать запись в рамку s: вернё
   b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = 'source-over'; b.setLineDash([]); b.slot(s.__at, s.ax, s.ay, s.width, s.height); GLR.bakes++; return b;
 }
 function glrSweep() {   // картинки, которые давно не рисовались, — из видеопамяти вон (понадобятся — загрузятся снова); закреплённые (плитки гор) живут по своим правилам
-  GLR.swF = FRAME; const age = GLR.mem > 160e6 ? 150 : 900;
+  GLR.swF = FRAME; const age = GLR.mem > 110e6 ? 120 : 600;
   for (const t of GLR.texs) if (!t.pin && t.u < FRAME - age) glrTexFree(t);
 }
 function glrTexFree(t) { if (!t || t.dead) return; t.dead = 1; if (t.gen === GLR.gen && GLR.gl && !GLR.gl.isContextLost()) GLR.gl.deleteTexture(t.t); if (GLR.texs.delete(t)) GLR.mem -= t.bytes; }
@@ -7431,7 +7431,7 @@ function manCached(m, X, Y, k, a, o, sg) {   // sg — готовая подпи
   let cb, ch;
   if (glrAtOn()) {   // новый рендер: позы лежат на листах атласа в видеопамяти
     const Q = E.g || (E.g = { b: new Array(27).fill(null), h: null }); cb = Q.b[bx]; ch = Q.h; if (cb && !glrAtLive(cb)) cb = Q.b[bx] = null; if (ch && !glrAtLive(ch)) ch = Q.h = null;
-    if (!cb || !ch) { if (MSC.nb >= 24) return false; if (!cb) { MSC.nb++; cb = Q.b[bx] = mscBakeGl(o, k, sb, 'body', si / 4, li / 4); } if (!ch) { MSC.nb++; ch = Q.h = mscBakeGl(o, k, sb, 'head', 0, 0); } if (!cb || !ch) return false; }
+    if (!cb || !ch) { if (MSC.nb >= 8) return false;   /* не больше 8 новых поз за кадр: при появлении толпы выпечка растягивается на полсекунды, а не валится разом */ if (!cb) { MSC.nb++; cb = Q.b[bx] = mscBakeGl(o, k, sb, 'body', si / 4, li / 4); } if (!ch) { MSC.nb++; ch = Q.h = mscBakeGl(o, k, sb, 'head', 0, 0); } if (!cb || !ch) return false; }
   } else { cb = E.b[bx]; ch = E.h;
     if (!cb || !ch) { if (MSC.nb >= 6) return false; if (!cb) { MSC.nb++; E.b[bx] = cb = mscBake(o, k, sb, 'body', si / 4, li / 4); } if (!ch) { MSC.nb++; E.h = ch = mscBake(o, k, sb, 'head', 0, 0); } }
     cb.u = ch.u = FRAME; }
