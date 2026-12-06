@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.60</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.61</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -4762,7 +4762,7 @@ function glrEnd() {   // конец кадра: картинки — в виде
     if (GLR.x && GLR.x.over) glrFault('больше 1,5 млн вершин за кадр', 'слишком много фигур');
     if (GLR.pr && !GLR.fail) { GLR.pr.t += FDT; if (GLR.pr.t > GLR.pr.sec) { glrProbeDone(GLR.pr.id); if (glrProbeSteps().length) glrProbeSet(0); else { glrProbeSet(-1); glrLog('проба пройдена'); toast('[Проба пройдена: новый рендер работает полностью]'); } } }   /* пройденная ступень запоминается: после вылета проба продолжится со следующей, а не с начала */
     if (gap > 700 && gap < 20000 && !window.__glrOn && !PT.on && !paused) { if ((GLR.slow = (GLR.slow || 0) + 1) >= 8) glrFault('кадр дольше 0,7 с восемь раз подряд', 'слишком медленно'); } else GLR.slow = 0; }
-  else { GLR.tPrev = 0; if (FRAME - (GLR.liveF || 0) > 90) { if (GLR.texs && GLR.texs.size) for (const t of GLR.texs) if (!t.pin) glrTexFree(t); if (GLR.at && GLR.at.length) glrAtFree(); } }   // новый рендер не работает полторы секунды — его картинки в видеопамяти не нужны
+  else { GLR.tPrev = 0; if (FRAME - (GLR.liveF || 0) > 90 && !PT.on) {   /* во время проверки скорости рендеры чередуются — ничего не освобождаем и не создаём заново */ if (GLR.texs && GLR.texs.size) for (const t of GLR.texs) if (!t.pin) glrTexFree(t); if (GLR.at && GLR.at.length) glrAtFree(); } }   // новый рендер не работает полторы секунды — его картинки в видеопамяти не нужны
   if (live && FRAME - (GLR.swF || 0) > 120) glrSweep();
   if (GLR.glEl && GLR.glOn !== live) { GLR.glOn = live; GLR.glEl.style.display = live ? 'block' : 'none'; }
   if (GLR.dom && GLR.lmF !== FRAME && (GLR.lmOn || GLR.gwOn || GLR.vcol)) glrLightOff();
@@ -4916,14 +4916,14 @@ function glrArc(X, Y, r, a0, a1, w, col, layer, depth, blend) {   // дуга т
 }
 function glrFlush() { if (GLR.x) GLR.x.flush(); }
 function glrGuard(on) {   // метка «идёт игра с новым рендером»: ставится на первом кадре, снимается, когда игру сворачивают или рендер выключают. Осталась к следующему запуску — значит, игру выбросило
-  if (window.__glrOn || PT.on) return; try { if (on) localStorage.setItem('hibara_r3g', '1'); else localStorage.removeItem('hibara_r3g'); } catch (e) { }
+  if (window.__glrOn) return; try { if (on) localStorage.setItem('hibara_r3g', '1'); else localStorage.removeItem('hibara_r3g'); } catch (e) { }
 }
 function glrLog(step) {   // «чёрный ящик»: последнее состояние нового рендера; после вылета покажется в журнале и под кнопкой «Рендер»
-  if (window.__glrOn || PT.on) return;
-  try { const m = memNow(); localStorage.setItem('hibara_r3log', JSON.stringify({ step, f: GLR.gN | 0, s: GLR.g0 > 0 ? Math.round((performance.now() - GLR.g0) / 100) / 10 : 0, tri: GLR.last | 0, vtx: GLR.vtx | 0, dc: GLR.dc | 0, tex: GLR.texs ? GLR.texs.size : 0, vm: Math.round((GLR.mem || 0) / 1048576), mem: Math.round(m.all), fps: PERF.fps, rs: RS, q: QMODE, p: paused ? 1 : 0, st: GLR.pr ? GLR.pr.i + 1 : 0, ps: GLR.pr ? Math.round(GLR.pr.t * 10) / 10 : 0, sid: GLR.pr ? GLR.pr.id : '', sn: GLR.pr ? GLR.pr.nm : '', zm: GLR.zm | 0, upm: GLR.upm | 0, at: GLR.noAt || GLR.atBad ? 0 : 1 })); } catch (e) { }
+  if (window.__glrOn) return;
+  try { const m = memNow(); localStorage.setItem('hibara_r3log', JSON.stringify({ step, f: GLR.gN | 0, s: GLR.g0 > 0 ? Math.round((performance.now() - GLR.g0) / 100) / 10 : 0, tri: GLR.last | 0, vtx: GLR.vtx | 0, dc: GLR.dc | 0, tex: GLR.texs ? GLR.texs.size : 0, vm: Math.round((GLR.mem || 0) / 1048576), mem: Math.round(m.all), fps: PERF.fps, rs: RS, q: QMODE, p: paused ? 1 : 0, st: GLR.pr ? GLR.pr.i + 1 : 0, ps: GLR.pr ? Math.round(GLR.pr.t * 10) / 10 : 0, sid: GLR.pr ? GLR.pr.id : '', sn: GLR.pr ? GLR.pr.nm : '', zm: GLR.zm | 0, upm: GLR.upm | 0, at: GLR.noAt || GLR.atBad ? 0 : 1, pt: PT.on && PT_STEPS[PT.i] ? (PT.i + 1) + '. ' + PT_STEPS[PT.i][0] : '', live: GLR.live >= FRAME - 1 ? 1 : 0, pg: GLR.at ? GLR.at.length : 0 })); } catch (e) { }
 }
 function glrLogText(js) {   // запись «чёрного ящика» словами
-  try { const o = JSON.parse(js); return `последняя запись: «${o.step}», кадр ${o.f}, ${o.s} с после включения, треугольников ${o.tri}, вызовов ${o.dc}, картинок ${o.tex} (${o.vm} МБ), память игры ${o.mem} МБ, ${o.fps} к/с, чёткость ${o.rs}×, графика ${o.q}${o.p ? ', меню открыто' : ''}${o.st ? ', ступень пробы ' + o.st + ' («' + (o.sn || '') + '», ' + o.ps + ' с)' : ''}${o.zm !== undefined ? ', глубина ' + ['нет', 'из вершины', 'из фрагмента'][o.zm] : ''}`; } catch (e) { return ''; }
+  try { const o = JSON.parse(js); return `последняя запись: «${o.step}», кадр ${o.f}, ${o.s} с после включения, треугольников ${o.tri}, вызовов ${o.dc}, картинок ${o.tex} (${o.vm} МБ), память игры ${o.mem} МБ, ${o.fps} к/с, чёткость ${o.rs}×, графика ${o.q}${o.p ? ', меню открыто' : ''}${o.st ? ', ступень пробы ' + o.st + ' («' + (o.sn || '') + '», ' + o.ps + ' с)' : ''}${o.zm !== undefined ? ', глубина ' + ['нет', 'из вершины', 'из фрагмента'][o.zm] : ''}${o.at !== undefined ? ', позы в видеопамяти: ' + (o.at ? 'да, листов ' + (o.pg | 0) : 'нет') : ''}${o.pt ? ', шла проверка скорости, шаг «' + o.pt + '», рендер в этот миг ' + (o.live ? 'новый' : 'старый') : ''}`; } catch (e) { return ''; }
 }
 function glrCfg() {   // что этот телефон выдерживает (выясняется пробой и запоминается): способ глубины, способ обновления картинок, атлас поз в видеопамяти
   let z = 1, up = 1, at = 1; try { const a = localStorage.getItem('hibara_r3z'), b = localStorage.getItem('hibara_r3up'); if (a === '0') z = 0; else if (a === '2') z = 2; if (b === '2') up = 2; if (localStorage.getItem('hibara_r3at') === '0') at = 0; } catch (e) { }
@@ -4951,7 +4951,8 @@ function glrProbeSet(i) {   // включить ступень i из остав
 }
 function glrProbeDone(id) { try { const P = glrProbePassed(); P.add(id); localStorage.setItem('hibara_r3p', [...P].join(',')); } catch (e) { } }
 function glrCrashNote(js) {   // запуск после вылета: по записи «чёрного ящика» решаем, чем заменить сбойную часть. Возвращает пояснение игроку
-  let o = null; try { o = JSON.parse(js); } catch (e) { } if (!o || !o.sid) return 'в прошлый раз игру с новым рендером выбросило — включён старый';
+  let o = null; try { o = JSON.parse(js); } catch (e) { } if (o && o.pt) return 'в прошлый раз игру выбросило во время проверки скорости — включён старый рендер';
+  if (!o || !o.sid) return 'в прошлый раз игру с новым рендером выбросило — включён старый';
   try { if (o.sid === 'z1' || o.sid === 'z2') { localStorage.setItem('hibara_r3z', '0'); return 'в прошлый раз игру выбросило на ступени «глубина» — она отключена. Включите новый рендер ещё раз: он пойдёт без неё'; }
     if (o.sid === 'up1') { localStorage.setItem('hibara_r3up', '2'); return 'в прошлый раз игру выбросило на ступени «обновление картинок» — выбран запасной способ. Включите новый рендер ещё раз'; }
     if (o.sid === 'at1') { localStorage.setItem('hibara_r3at', '0'); return 'в прошлый раз игру выбросило на ступени «позы в видеопамяти» — она отключена. Включите новый рендер ещё раз: он пойдёт без неё'; } } catch (e) { }
@@ -11679,7 +11680,7 @@ function ptRestore() { const k = PT.keep; GLR.want = k.glr; PT.noDeco = false; P
 function ptNext() {
   PT.i++; if (PT.i > 0) ptRestore(); PERF.cool = 99;
   if (PT.i >= PT_STEPS.length) { PT.on = false; PERF.cool = 4; PT.el.remove(); for (let i = mons.length - 1; i >= 0; i--) if (mons[i].ptT) mons.splice(i, 1); openPt(); return; }
-  PT_STEPS[PT.i][1](); PT.t = 0; PT.fr = []; PT.js = []; PT.el.textContent = `Проверка скорости ${PT.i + 1}/${PT_STEPS.length}: ${PT_STEPS[PT.i][0]}. Не трогайте экран.`;
+  PT_STEPS[PT.i][1](); PT.t = 0; PT.fr = []; PT.js = []; glrLog('проверка скорости'); PT.el.textContent = `Проверка скорости ${PT.i + 1}/${PT_STEPS.length}: ${PT_STEPS[PT.i][0]}. Не трогайте экран.`;
 }
 function ptTick(gap, js) {
   if (GLR.live === FRAME) PT.glrN = (PT.glrN || 0) + 1; else if (GLR.fail) PT.glrWhy = GLR.fail;
