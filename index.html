@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.66</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.67</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -4301,7 +4301,7 @@ function drawPlaceDecor(d3) {
     for (let i = 0; i < 16; i++) { const a = i * TAU / 16; cx.beginPath(); cx.moveTo(X + Math.cos(a) * k * 2.3, Y + Math.sin(a) * k * 2.3); cx.lineTo(X + Math.cos(a + .12) * k * 2.75, Y + Math.sin(a + .12) * k * 2.75); cx.lineTo(X + Math.cos(a + .2) * k * 2.45, Y + Math.sin(a + .2) * k * 2.45); cx.stroke(); }
     if (S.circleLv < 1) { cx.strokeStyle = '#1d1f22'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(X - k * 2.9, Y - k); cx.lineTo(X - k * .8, Y - k * .3); cx.lineTo(X + k * .4, Y + k * .9); cx.lineTo(X + k * 2.6, Y + k * 1.7); cx.stroke(); }
     else { cx.strokeStyle = 'rgba(150,215,255,.55)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(X, Y, k * 1.6, 0, TAU); cx.stroke(); }
-    if (S.ess.w + S.ess.o > 0) { const pl = .5 + .5 * Math.sin(simTime * 3); cx.fillStyle = `rgba(170,225,255,${.18 + .2 * pl})`; circ(X, Y, k * (1 + .2 * pl)); cx.fill(); cx.fillStyle = `rgba(230,250,255,${.6 + .3 * pl})`; circ(X, Y - k * .2, k * .18); cx.fill(); if (Math.random() < .2) parts.push({ x: CIRCLE.x + rnd(-1, 1), y: CIRCLE.y + rnd(-1, 1), vx: 0, vy: -.6, life: 1, max: 1, col: '#bfe8ff', size: .05, g: 0, glow: 1 }); }
+    if (S.ess.w + S.ess.o > 0) { const pl = .5 + .5 * Math.sin(simTime * 3); cx.fillStyle = `rgba(170,225,255,${.18 + .2 * pl})`; circ(X, Y, k * (1 + .2 * pl)); cx.fill(); cx.fillStyle = `rgba(230,250,255,${.6 + .3 * pl})`; circ(X, Y - k * .2, k * .18); cx.fill(); if (pfr(.2)) parts.push({ x: CIRCLE.x + rnd(-1, 1), y: CIRCLE.y + rnd(-1, 1), vx: 0, vy: -.6, life: 1, max: 1, col: '#bfe8ff', size: .05, g: 0, glow: 1 }); }
     cx.restore();
   }
   // колодец
@@ -4412,7 +4412,7 @@ function drawHutBase(inside) {
   if (S.lit) {
     const f = Math.sin(simTime * 13) * .04 + Math.sin(simTime * 7.3) * .03, q = .6 + .4 * Math.min(1, S.fuel / 120);
     cx.fillStyle = '#7a2a12'; circ(HX, HY, k * (.2 + f) * q); cx.fill(); cx.fillStyle = '#e8702a'; circ(HX, HY, k * (.12 + f) * q); cx.fill(); drawFlame(HX, HY + k * .06, k * .62 * q, 1);   // угли и пламя
-    if (Math.random() < .3) parts.push({ x: HEARTH.x + rnd(-.1, .1), y: HEARTH.y, vx: rnd(-.3, .3), vy: -rnd(.5, 1.2), life: .8, max: .8, col: '#ffb050', size: .04, g: 0, glow: 1 });
+    if (pfr(.3)) parts.push({ x: HEARTH.x + rnd(-.1, .1), y: HEARTH.y, vx: rnd(-.3, .3), vy: -rnd(.5, 1.2), life: .8, max: .8, col: '#ffb050', size: .04, g: 0, glow: 1 });
   }
 }
 // крыша хибары: дранка с прожилками, мох, конёк, печная труба — заготовка, пересобирается только при смене вида
@@ -4455,7 +4455,7 @@ function drawHutRoof(inside) {
   if (ROOF.tsd === tsd) cx.drawImage(ROOF.cv, Math.round(X * RS), Math.round(Y * RS)); else cx.drawImage(ROOF.cv, X * RS, Y * RS, s * RS, s * RS);
   cx.restore();
   if (S.heart >= 4) { const ax = sx(1.5), ay = sy(-1.2), aw = k * 1.75, ah = k * 2.75; softRect(ax + k * .15, ay + k * .2, aw, ah, .35); cx.fillStyle = '#6c5436'; cx.fillRect(ax, ay, aw, ah); cx.fillStyle = '#5a4128'; cx.fillRect(ax + aw / 2 - 1.5, ay, 3, ah); litRect(ax, ay, aw, ah); }
-  if (S.lit && Math.random() < .12) parts.push({ x: -HUT + .4, y: -HUT + .35, vx: rnd(.1, .3), vy: -rnd(.3, .6), life: 2.5, max: 2.5, col: 'rgba(160,160,165,.45)', size: .2, g: 0, smoke: 1 });
+  if (S.lit && pfr(.12)) parts.push({ x: -HUT + .4, y: -HUT + .35, vx: rnd(.1, .3), vy: -rnd(.3, .6), life: 2.5, max: 2.5, col: 'rgba(160,160,165,.45)', size: .2, g: 0, smoke: 1 });
   if (S.t < EVENING + 30 && hutOpen()) {
     const bx = sx(.2), by = sy(HUT + .05) + Math.sin(simTime * 2) * 1.2;
     cx.fillStyle = '#5a4a30'; ell(bx, by + 2, TS * .18, TS * .08); cx.fill();
@@ -4495,7 +4495,7 @@ function drawBldFlat(b, q, X, Y, k, L) {   // одна постройка пло
         cx.fillStyle = L >= 2 ? '#7a5e3c' : '#6b5236'; cx.beginPath(); cx.moveTo(X - k * .85, Y - k * .65); cx.lineTo(X, Y - k * .95); cx.lineTo(X + k * .85, Y - k * .65); cx.lineTo(X + k * .85, Y + k * .65); cx.lineTo(X - k * .85, Y + k * .65); cx.fill();
         cx.strokeStyle = '#3a2b1a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(X, Y - k * .95); cx.lineTo(X, Y + k * .65); cx.stroke();
         for (let r = 0; r < 4; r++) { cx.strokeStyle = 'rgba(0,0,0,.2)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(X - k * .85, Y - k * .4 + r * k * .28); cx.lineTo(X + k * .85, Y - k * .4 + r * k * .28); cx.stroke(); }
-        if (L >= 2) { cx.fillStyle = '#6a6660'; cx.fillRect(X + k * .3, Y - k * .5, k * .22, k * .22); if (S.t >= EVENING && Math.random() < .05) parts.push({ x: q.x + .4, y: q.y - .4, vx: .2, vy: -.4, life: 2, max: 2, col: 'rgba(160,160,165,.4)', size: .15, g: 0, smoke: 1 }); }
+        if (L >= 2) { cx.fillStyle = '#6a6660'; cx.fillRect(X + k * .3, Y - k * .5, k * .22, k * .22); if (S.t >= EVENING && pfr(.05)) parts.push({ x: q.x + .4, y: q.y - .4, vx: .2, vy: -.4, life: 2, max: 2, col: 'rgba(160,160,165,.4)', size: .15, g: 0, smoke: 1 }); }
         litRect(X - k * .85, Y - k * .65, k * 1.7, k * 1.3);
         if (S.t >= EVENING) { cx.fillStyle = 'rgba(255,200,110,.85)'; cx.fillRect(X - k * .2, Y + k * .58, k * .4, k * .08); }
         break;
@@ -4593,7 +4593,7 @@ function drawCamp() {
   for (let i = 0; i < 4; i++) { const a = c.seed * .3 + i * TAU / 4, tx = X + Math.cos(a) * k * 2.4, ty = Y + Math.sin(a) * k * 2.4; cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.moveTo(tx + 4, ty - k * .6 + 5); cx.lineTo(tx + k * .65 + 4, ty + k * .45 + 5); cx.lineTo(tx - k * .65 + 4, ty + k * .45 + 5); cx.fill(); cx.fillStyle = i % 2 ? '#6a5236' : '#7a6040'; cx.beginPath(); cx.moveTo(tx, ty - k * .6); cx.lineTo(tx + k * .65, ty + k * .45); cx.lineTo(tx - k * .65, ty + k * .45); cx.fill(); cx.strokeStyle = '#3a2a1a'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(tx, ty - k * .6); cx.lineTo(tx, ty + k * .45); cx.stroke(); }
   for (let i = 0; i < 7; i++) { const a = i * TAU / 7; cx.fillStyle = '#5e5e5a'; circ(X + Math.cos(a) * k * .45, Y + Math.sin(a) * k * .45, k * .1); cx.fill(); }
   cx.fillStyle = '#e06a28'; circ(X, Y, k * .16); cx.fill(); drawFlame(X, Y + k * .08, k * .95, c.seed);
-  if (Math.random() < .2) parts.push({ x: c.x + rnd(-.2, .2), y: c.y, vx: rnd(-.2, .2), vy: -rnd(.6, 1.2), life: .8, max: .8, col: '#ffb050', size: .04, g: 0, glow: 1 });
+  if (pfr(.2)) parts.push({ x: c.x + rnd(-.2, .2), y: c.y, vx: rnd(-.2, .2), vy: -rnd(.6, 1.2), life: .8, max: .8, col: '#ffb050', size: .04, g: 0, glow: 1 });
   const tX = X + k * 1.3, tY = Y - k * 1.2; if (c.truce) { cx.fillStyle = '#e8e4d8'; cx.beginPath(); cx.moveTo(tX, tY - k * .25); cx.lineTo(tX + k * .45 + Math.sin(simTime * 4) * k * .05, tY - k * .15); cx.lineTo(tX, tY); cx.fill(); }
   cx.strokeStyle = '#d8d0b8'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(tX, tY + k * .5); cx.lineTo(tX, tY - k * .3); cx.stroke(); cx.fillStyle = '#e8e0cc'; circ(tX, tY - k * .35, k * .16); cx.fill(); cx.fillStyle = '#1a1a1a'; circ(tX - 2, tY - k * .37, 1.6); cx.fill(); circ(tX + 2, tY - k * .37, 1.6); cx.fill();
   if (age >= 2) { const h = S.hero; campSnares(c).forEach((q, i) => { if (!c.snares[i] || Math.hypot(h.x - q.x, h.y - q.y) > 3.2) return; cx.strokeStyle = 'rgba(160,130,80,.8)'; cx.lineWidth = 1.4; circ(sx(q.x), sy(q.y), k * .22); cx.stroke(); }); }
@@ -5348,6 +5348,7 @@ function glxMake() {   // «холст» видеокарты: те же ком�
 // >>> GFXMON
 // ---- звери: походка, изгиб тела по следу, дыхание, насторожённость, замах и выпад, смерть ----
 let FDT = .016, FRAME = 0, LX = -.6, LY = -.8, LAF = 0;
+const pfr = p => Math.random() < p * Math.min(3, FDT * 60);   // случайное «раз в кадр» (искры, дым, брызги) — с поправкой на длину кадра: при 120 к/с не вдвое гуще, на паузе не копится
 const RFH = { catfish: 2.1, tino: 2.4, golem: 2, tiger: 1.8, bear: 1.7, vine: 2.3 }, corpses = [], OUTL = 'rgba(24,14,8,.6)', PAWS = { rabbit: .45, jackal: .55, wolf: .65, hound: .75, boar: .8, lizard: .5, toad: .55, tiger: 1, bear: 1.25, golem: 1.9 };
 const angD = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;
 function monG(m) {   // состояние анимации зверя; живёт, пока он в кадре
@@ -5482,7 +5483,7 @@ function drawMon(m) {
     if (!(typeof crDraw === 'function' && crDraw(m, G, k, an, fl))) switch (m.kind) {
       case 'hound': {
         quad({ L: 1.15, Wd: .5, col: fl ? '#fff' : '#1a1414', back: '#2a1a16', hr: .22, snout: '#2a1e1a', ears: .8, leg: '#140e0e', tail: .12, tailL: .35, eye: '#ff5020', anim: an }, G, m);
-        if (Math.random() < .25) parts.push({ x: m.x + Math.cos(G.ba) * .7, y: m.y + Math.sin(G.ba) * .7, vx: rnd(-.3, .3), vy: -rnd(.3, .8), life: .6, max: .6, col: '#ff7a30', size: .05, g: 0, glow: 1 });
+        if (pfr(.25)) parts.push({ x: m.x + Math.cos(G.ba) * .7, y: m.y + Math.sin(G.ba) * .7, vx: rnd(-.3, .3), vy: -rnd(.3, .8), life: .6, max: .6, col: '#ff7a30', size: .05, g: 0, glow: 1 });
         break;
       }
       case 'rabbit': quad({ L: .55, Wd: .34, col: fl ? '#fff' : '#8a7a62', back: '#7a6a52', head: '#8f7f66', hr: .14, ears: 1.6, earc: '#a08a70', horn: 1, leg: '#6a5a46', tail: .25, tailL: .05, tailc: '#f2eee6', anim: an }, G, m); break;
@@ -6357,8 +6358,8 @@ function drawFlow() {
   for (const w of WSTONE) { if (!inView(w[0], w[1], 20)) continue; const X = sx(w[0]), Y = sy(w[1]), f = flowAt(w[0], w[1]), a = f ? f[0] : Math.PI / 2; cx.strokeStyle = 'rgba(236,246,250,.5)'; cx.lineWidth = Math.max(1, k * .03); cx.beginPath(); const r = w[2] * k * (1.3 + .15 * Math.sin(t * 6 + w[0])); cx.ellipse(X, Y, r, r * .7, a, -1.2, 1.2); cx.stroke(); }   // пена с подветренной стороны камня
   { const o = PL.omut; if (inView(o.x, o.y, 120)) { const X = sx(o.x), Y = sy(o.y); cx.lineWidth = Math.max(1, k * .035); for (let q = 0; q < 4; q++) { const r = k * (.5 + q * .38), a0 = -t * (1.6 - q * .25) + q * 1.7; cx.strokeStyle = `rgba(200,226,236,${(.3 - q * .05).toFixed(2)})`; cx.beginPath(); cx.ellipse(X, Y, r, r * .6, 0, a0, a0 + 2.2); cx.stroke(); } cx.fillStyle = 'rgba(10,26,34,.35)'; ell(X, Y, k * .35, k * .2); cx.fill(); } }
   for (const m of mons) { if (m.kind !== 'catfish' || m.dead || !inView(m.x, m.y, 40)) continue; const X = sx(m.x), Y = sy(m.y);   // сом: тень под водой, пузыри, перед броском вода вспучивается
-    if (m.st === 'chase') { cx.fillStyle = 'rgba(8,16,20,.4)'; cx.save(); cx.translate(X, Y); cx.rotate(m.a || 0); ell(0, 0, k * 1.1, k * .38); cx.fill(); cx.restore(); if (Math.random() < .25) parts.push({ x: m.x + rnd(-.4, .4), y: m.y + rnd(-.3, .3), vx: 0, vy: 0, life: .5, max: .5, col: 'rgba(220,240,250,.7)', size: .05, g: 0, ring: 1 }); }
-    else if (m.st === 'wind') { const u = clamp(1 - m.t / (SP.catfish.wind || .5), 0, 1); cx.strokeStyle = `rgba(230,244,250,${(.4 + u * .5).toFixed(2)})`; cx.lineWidth = Math.max(1.5, k * .06); for (let q = 0; q < 3; q++) { const r = k * (.6 + q * .45) * (.6 + u * .6); cx.beginPath(); cx.ellipse(X, Y, r, r * .55, 0, 0, TAU); cx.stroke(); } if (Math.random() < .7) parts.push({ x: m.x + rnd(-.6, .6), y: m.y + rnd(-.4, .4), vx: rnd(-.5, .5), vy: -rnd(.5, 1.4), life: .5, max: .5, col: '#e4f2fa', size: .05, g: 3, drop: 1 }); if (!m._bub) { m._bub = 1; crSound('bubble', m); } }
+    if (m.st === 'chase') { cx.fillStyle = 'rgba(8,16,20,.4)'; cx.save(); cx.translate(X, Y); cx.rotate(m.a || 0); ell(0, 0, k * 1.1, k * .38); cx.fill(); cx.restore(); if (pfr(.25)) parts.push({ x: m.x + rnd(-.4, .4), y: m.y + rnd(-.3, .3), vx: 0, vy: 0, life: .5, max: .5, col: 'rgba(220,240,250,.7)', size: .05, g: 0, ring: 1 }); }
+    else if (m.st === 'wind') { const u = clamp(1 - m.t / (SP.catfish.wind || .5), 0, 1); cx.strokeStyle = `rgba(230,244,250,${(.4 + u * .5).toFixed(2)})`; cx.lineWidth = Math.max(1.5, k * .06); for (let q = 0; q < 3; q++) { const r = k * (.6 + q * .45) * (.6 + u * .6); cx.beginPath(); cx.ellipse(X, Y, r, r * .55, 0, 0, TAU); cx.stroke(); } if (pfr(.7)) parts.push({ x: m.x + rnd(-.6, .6), y: m.y + rnd(-.4, .4), vx: rnd(-.5, .5), vy: -rnd(.5, 1.4), life: .5, max: .5, col: '#e4f2fa', size: .05, g: 3, drop: 1 }); if (!m._bub) { m._bub = 1; crSound('bubble', m); } }
     if (m.st !== 'wind') m._bub = 0; }
 }
 SP.catfish.wind = 1.1; SP.catfish.leash = 10;   // сом бьёт после заметного предупреждения и не уходит от омута дальше десяти шагов
@@ -6664,7 +6665,7 @@ function drawSteppe() {
     cx.fillStyle = '#8a8476'; cx.fillRect(X - k * .12, Y - k * .7, k * .24, k * .6); cx.fillStyle = '#a8a294'; cx.fillRect(X - k * .12, Y - k * .7, k * .08, k * .6); }
   if (t % 1 < FDT * 2) for (let i = 0; i < CRACKL.length - 1; i++) { const u = Math.random(), x = CRACKL[i][0] + (CRACKL[i + 1][0] - CRACKL[i][0]) * u, y = CRACKL[i][1] + (CRACKL[i + 1][1] - CRACKL[i][1]) * u; if (!inView(x, y, 40)) continue;   // из разлома тянет паром; края осыпаются
     parts.push({ x: x + rnd(-.4, .4), y, vx: rnd(-.1, .1), vy: -rnd(.3, .6), life: 2.6, max: 2.6, col: S.t > EVENING ? 'rgba(200,120,90,.3)' : 'rgba(220,220,214,.3)', size: .35, g: 0, smoke: 1, soft: .6 });
-    if (Math.random() < .3) parts.push({ x: x + rnd(-.8, .8), y: y - .4, vx: 0, vy: .6, life: .5, max: .5, col: '#7a6a50', size: .04, g: 4 }); }
+    if (pfr(.3)) parts.push({ x: x + rnd(-.8, .8), y: y - .4, vx: 0, vy: .6, life: .5, max: .5, col: '#7a6a50', size: .04, g: 4 }); }
   for (const [x, y] of HOTP) if (inView(x, y, 60)) { const X = sx(x), Y = sy(y); cx.strokeStyle = 'rgba(220,200,90,.45)'; cx.lineWidth = Math.max(2, k * .1); ell(X, Y, k * 2.1, k * 1.5); cx.stroke(); if (Math.random() < FDT * 3) parts.push({ x: x + rnd(-1.5, 1.5), y: y + rnd(-1, 1), vx: 0, vy: -.4, life: 2, max: 2, col: 'rgba(236,236,230,.3)', size: .3, g: 0, smoke: 1, soft: .6 }); }
   { const [x, y] = POISONP; if (inView(x, y, 60)) { const X = sx(x), Y = sy(y); for (let i = 0; i < 6; i++) { const u = (t * .8 + i * .37) % 1, bx = X + Math.cos(i * 2.1) * k * 1.1, by = Y + Math.sin(i * 2.1) * k * .7; cx.strokeStyle = `rgba(230,210,80,${(1 - u) * .8})`; cx.lineWidth = 1.5; circ(bx, by, k * (.04 + u * .12)); cx.stroke(); }   // жёлтые пузыри
     for (let i = 0; i < 3; i++) { const bx = X + (i - 1) * k * 1.6 + k * .5, by = Y + k * 2 + (i % 2) * k * .4; cx.save(); cx.translate(bx, by); cx.rotate(i * 1.3); cx.fillStyle = '#5a5048'; ell(0, 0, k * .1, k * .05); cx.fill(); cx.strokeStyle = '#3a302a'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(-k * .02, 0); cx.lineTo(-k * .14, -k * .08); cx.moveTo(k * .02, 0); cx.lineTo(k * .12, -k * .07); cx.stroke(); cx.restore(); } } }   // мёртвые птицы у воды
@@ -6683,7 +6684,7 @@ function steppeFire(g) {
   if (Math.random() < g * 3) { const y = SFIRE.y0 + rnd(-5, 5); if (bioAt(fx, y) === B.STEPPE) sootAdd(fx - 1, y, .9); }
   if (Math.abs(h.x - fx) < 1.1 && Math.abs(h.y - SFIRE.y0) < 5.5 && !S.hw && !(SFIRE.ht > simTime)) { SFIRE.ht = simTime + .5; hurt(3, null); think('burn', 'Горит под ногами. Назад, за огонь — там уже выгорело.', true); }
 }
-function drawSteppeFire() { if (!SFIRE.on) return; const k = TS, fx = SFIRE.x0 + SFIRE.t * 1.3 * Math.max(.8, WX.wind * .7); for (let i = 0; i < 12; i++) { const y = SFIRE.y0 - 5 + i * .9, x = fx + Math.sin(i * 1.7 + SFIRE.t * 2) * .3; if (bioAt(x, y) !== B.STEPPE || !inView(x, y, 60)) continue; drawFlame(sx(x), sy(y), k * (.7 + .3 * Math.sin(i * 2.3 + simTime * 5)), i * 3.1 + 7, { glow: i % 3 === 0 ? 1 : 0 }); if (Math.random() < .2) parts.push({ x: x - .3, y: y - .5, vx: .5, vy: -.5, life: 2, max: 2, col: 'rgba(70,64,60,.4)', size: .4, g: 0, smoke: 1, soft: .6 }); } }
+function drawSteppeFire() { if (!SFIRE.on) return; const k = TS, fx = SFIRE.x0 + SFIRE.t * 1.3 * Math.max(.8, WX.wind * .7); for (let i = 0; i < 12; i++) { const y = SFIRE.y0 - 5 + i * .9, x = fx + Math.sin(i * 1.7 + SFIRE.t * 2) * .3; if (bioAt(x, y) !== B.STEPPE || !inView(x, y, 60)) continue; drawFlame(sx(x), sy(y), k * (.7 + .3 * Math.sin(i * 2.3 + simTime * 5)), i * 3.1 + 7, { glow: i % 3 === 0 ? 1 : 0 }); if (pfr(.2)) parts.push({ x: x - .3, y: y - .5, vx: .5, vy: -.5, life: 2, max: 2, col: 'rgba(70,64,60,.4)', size: .4, g: 0, smoke: 1, soft: .6 }); } }
 // стадо срывается само: от грома, от тигра
 function stampedeChance(g) { if (Math.random() > g * .006) return; const c = CR.find(o => CRK[o.k].beh === 'herd'); if (!c) return; const G = HERD[c.g] || (HERD[c.g] = { a: 0, run: 0 }); if (G.run > 0) return; G.run = 6; G.a = Math.random() * TAU; }
 function steppeStep(g) { if (S.zone !== 'pocket') return; steppeFire(g); stampedeChance(g); if (Math.random() < g) steppeVultures(); }
@@ -6729,7 +6730,7 @@ function drawSwamp() {
     cx.strokeStyle = '#e0d8c0'; cx.lineWidth = Math.max(1, k * .05); cx.lineCap = 'round'; cx.beginPath(); for (let q = 0; q < 5; q++) { const a = q * 1.25 + .4, bx = X + Math.cos(a) * k * 2.6, by = Y + Math.sin(a) * k * 1.6; cx.moveTo(bx - k * .15, by); cx.lineTo(bx + k * .15, by + k * .05); } cx.stroke(); }
   drawGat();
   if (SW.mz > .02) { cx.fillStyle = `rgba(30,30,24,${(.75 * SW.mz).toFixed(2)})`; for (let i = 0; i < 26; i++) { const a = t * (2 + hash(i, 3) * 3) + i, r = k * (.4 + hash(i, 5) * .7), X = sx(h.x) + Math.cos(a * 1.3) * r, Y = sy(h.y) - k * .6 + Math.sin(a) * r * .6; cx.fillRect(X, Y, 1.5, 1.5); } }   // тучи комаров вокруг головы
-  if (SW.sink > .05) { const X = sx(h.x), Y = sy(h.y); cx.fillStyle = `rgba(50,46,26,${(.5 + SW.sink * .4).toFixed(2)})`; ell(X, Y + k * .1, k * (.35 + SW.sink * .2), k * (.16 + SW.sink * .08)); cx.fill(); if (Math.random() < .1) parts.push({ x: h.x + rnd(-.3, .3), y: h.y + .1, vx: 0, vy: 0, life: .5, max: .5, col: 'rgba(160,170,120,.6)', size: .06, g: 0, ring: 1 }); }   // герой вязнет
+  if (SW.sink > .05) { const X = sx(h.x), Y = sy(h.y); cx.fillStyle = `rgba(50,46,26,${(.5 + SW.sink * .4).toFixed(2)})`; ell(X, Y + k * .1, k * (.35 + SW.sink * .2), k * (.16 + SW.sink * .08)); cx.fill(); if (pfr(.1)) parts.push({ x: h.x + rnd(-.3, .3), y: h.y + .1, vx: 0, vy: 0, life: .5, max: .5, col: 'rgba(160,170,120,.6)', size: .06, g: 0, ring: 1 }); }   // герой вязнет
 }
 // трясина, пиявки, комары, газ
 const SW = { sink: 0, leech: 0, mz: 0 }, GAS = [];
@@ -10354,7 +10355,7 @@ function drawRift(a, born) {   // разлом: рваная светящаяс�
   const shape = wk => { cx.beginPath(); pts.forEach((q2, i) => i ? cx.lineTo(q2[0] - q2[2] * wk, q2[1]) : cx.moveTo(q2[0], q2[1])); for (let i = pts.length - 1; i >= 0; i--) cx.lineTo(pts[i][0] + pts[i][2] * wk, pts[i][1]); cx.closePath(); };
   cx.fillStyle = `rgba(110,180,255,${.5 + .2 * p})`; shape(1.9); cx.fill(); cx.fillStyle = '#06080e'; shape(1); cx.fill(); cx.strokeStyle = `rgba(225,245,255,${.75 + .25 * p})`; cx.lineWidth = Math.max(1.5, k * .05); shape(1); cx.stroke();
   cx.strokeStyle = 'rgba(190,230,255,.6)'; cx.lineWidth = 1.5; for (let i = 0; i < 4; i++) { const b = pts[1 + i * 2], s2 = i % 2 ? 1 : -1, L2 = k * (.5 + .3 * hash(i, 7)) * gr; cx.beginPath(); cx.moveTo(b[0] + s2 * b[2], b[1]); cx.lineTo(b[0] + s2 * (b[2] + L2 * .6), b[1] - L2 * .3); cx.lineTo(b[0] + s2 * (b[2] + L2), b[1] + L2 * .1); cx.stroke(); }
-  if (Math.random() < .3) parts.push({ x: q.x + rnd(-.3, .3), y: q.y - rnd(.3, 3.4), vx: rnd(-.6, .6), vy: rnd(-.2, .9), life: .7, max: .7, col: '#cfeaff', size: .05, g: 0 });
+  if (pfr(.3)) parts.push({ x: q.x + rnd(-.3, .3), y: q.y - rnd(.3, 3.4), vx: rnd(-.6, .6), vy: rnd(-.2, .9), life: .7, max: .7, col: '#cfeaff', size: .05, g: 0 });
 }
 function drawScout() {   // метки направлений волны на краю межи
   const pl = S.plan; if (!pl || !pl.told || S.zone !== 'pocket') return;
