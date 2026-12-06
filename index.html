@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.55</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.56</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -862,6 +862,24 @@ function perfTick(dt) {
   else PERF.good = 0;
 }
 addEventListener('resize', resize); resize();
+function vpFix(e) {   // iPhone: после выделения текста в поле или клавиатуры страница остаётся сдвинутой — и нажатия попадают выше, чем видно. Возвращаем страницу на место
+  try { let a = document.activeElement; const ed = a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT'), own = ed && e && e.target === a;
+    if (ed && a.readOnly && !own) { a.blur(); a = null; }
+    if (ed && a && document.activeElement === a) return;   // в поле вводят или выделяют текст — не мешаем
+    const d = document.documentElement, b = document.body;
+    if (window.scrollX || window.scrollY || d.scrollTop || d.scrollLeft || (b && (b.scrollTop || b.scrollLeft))) { window.scrollTo(0, 0); d.scrollTop = 0; d.scrollLeft = 0; if (b) { b.scrollTop = 0; b.scrollLeft = 0; } }
+  } catch (er) { }
+}
+function copyText(text, ta, done, fail) {   // сначала буфер обмена напрямую — без выделения поля (оно на iPhone и сдвигает страницу); не вышло — через выделение, и сразу снять его
+  const sel = () => { let ok = false; try { ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); ok = document.execCommand('copy'); } catch (e) { }
+    try { ta.blur(); const q = getSelection(); if (q) q.removeAllRanges(); } catch (e) { } vpFix(); setTimeout(vpFix, 300); if (ok) { done && done(); } else fail && fail(); };
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(() => { done && done(); }, sel); return; } } catch (e) { }
+  sel();
+}
+addEventListener('focusout', () => setTimeout(vpFix, 60)); addEventListener('pageshow', () => vpFix()); addEventListener('scroll', () => vpFix(), { passive: true });
+addEventListener('touchstart', vpFix, { passive: true, capture: true });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(vpFix, 120); });
+if (window.visualViewport) { visualViewport.addEventListener('resize', () => setTimeout(vpFix, 60)); visualViewport.addEventListener('scroll', () => setTimeout(vpFix, 60)); }
 function ell(x, y, rx, ry, rot) { cx.beginPath(); cx.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), rot || 0, 0, TAU); }
 function circ(x, y, r) { cx.beginPath(); cx.arc(x, y, Math.max(.1, r), 0, TAU); }
 
@@ -1869,10 +1887,9 @@ function openXfer() {
   const msg = t => { $('xM').textContent = t; }, T = $('xT');
   let arm = null;
   const take = async text => { try { const o = await xferUnpack(text); arm = o; msg(`В коде: ${xferInfo(o.d)}${o.ver ? ' (' + o.ver + ')' : ''}. Всё, что сохранено здесь, заменится. Нажмите «Заменить» — игра перезапустится.`); $('xP').textContent = 'Заменить'; } catch (e) { arm = null; msg('Не получилось: ' + (e && e.message || e) + '.'); } };
-  $('xC').onclick = async () => { msg('Собираю…'); try { const p = await xferPack(); T.value = p.code; T.focus(); T.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
+  $('xC').onclick = async () => { msg('Собираю…'); try { const p = await xferPack(); T.value = p.code;
       const done = () => msg(`Код скопирован (${Math.ceil(p.code.length / 1024)} КБ): ${p.info}. Откройте другую версию игры → «Перенос сохранения» → «Вставить код».`);
-      if (ok) done(); else msg(`Код в поле выше (${Math.ceil(p.code.length / 1024)} КБ). Если не скопировался сам: нажмите в поле → «Выбрать все» → «Скопировать».`);
-      try { if (navigator.clipboard) navigator.clipboard.writeText(p.code).then(done, () => { }); } catch (e) { } } catch (e) { msg('Не получилось собрать код: ' + (e && e.message || e)); } };
+      copyText(p.code, T, done, () => msg(`Код в поле выше (${Math.ceil(p.code.length / 1024)} КБ). Сам не скопировался: нажмите в поле → «Выбрать все» → «Скопировать».`)); } catch (e) { msg('Не получилось собрать код: ' + (e && e.message || e)); } };
   $('xF').onclick = async () => { try { const p = await xferPack(), fn = 'hibara-sohranenie.txt';
       let dl = null; try { if (window.claude && typeof window.claude.use === 'function') dl = await window.claude.use('downloads'); } catch (e) { }   // в Claude файл отдаётся только так; на сайте с иконкой — обычной ссылкой
       if (dl) { await dl.save({ filename: fn, data: p.code }); }
@@ -1964,7 +1981,7 @@ async function xferOut() {
   if (!Object.keys(o).length) { toast('[Нечего переносить]'); return; }
   const code = await xpack(JSON.stringify(o));
   openModal(`<h3>Код сохранений</h3><div class="mini">Скопируй и вставь в игре на другом устройстве или в Safari: «Сохранить или загрузить» → «Вставить код».</div><textarea class="xfer" id="xTa" readonly>${code}</textarea><button class="buy" id="xCopy" style="width:100%;margin-top:6px">Скопировать</button>`);
-  const ta = $('xTa'); $('xCopy').onclick = async () => { try { await navigator.clipboard.writeText(code); toast('[Код скопирован]'); } catch (e) { ta.focus(); ta.select(); ta.setSelectionRange(0, code.length); toast('[Выдели и скопируй вручную]'); } };
+  const ta = $('xTa'); $('xCopy').onclick = () => copyText(code, ta, () => toast('[Код скопирован]'), () => toast('[Не скопировалось: выдели текст в поле и скопируй вручную]'));
 }
 function xferIn() {
   openModal(`<h3>Вставить код</h3><div class="mini">Сохранения на этом устройстве заменятся сохранениями из кода.</div><textarea class="xfer" id="xTa" placeholder="HB1z:…"></textarea><button class="buy" id="xGo" style="width:100%;margin-top:6px">Загрузить из кода</button>`);
@@ -11547,13 +11564,13 @@ function openPt() {
   openModal(`<h3>Проверка скорости</h3><div class="mini" style="line-height:1.45">Чем больше к/с, тем плавнее. «Игра» — сколько кадра заняла сама игра, остальное — видеокарта и браузер. Нажмите «Скопировать» и пришлите текст в чат.</div>
   <textarea id="ptT" readonly style="width:100%;height:40vh;font:12px/1.35 monospace;background:#0e1318;color:#cfd8e0;border:1px solid #33404c;border-radius:6px;padding:6px;box-sizing:border-box">${ptText().replace(/</g, '&lt;')}</textarea>
   <button class="close" id="ptC">Скопировать</button>`);
-  $('ptC').onclick = () => { const t = $('ptT'); let ok = false; try { t.select(); ok = document.execCommand('copy'); } catch (e) { } try { if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(() => { $('ptC').textContent = 'Скопировано'; }, () => {}); } catch (e) { } if (ok) $('ptC').textContent = 'Скопировано'; };
+  $('ptC').onclick = () => { const t = $('ptT'); copyText(t.value, t, () => { $('ptC').textContent = 'Скопировано'; }, () => { $('ptC').textContent = 'Не вышло — выделите текст вручную'; }); };
 }
 function openJr() {
   openModal(`<h3>Рывки</h3><div class="mini" style="line-height:1.45">Кадр дольше 24 мс — рывок. «Игра» — сколько из него заняла сама игра; остальное — браузер и видеокарта. Нажмите «Скопировать» и пришлите текст в чат.</div>
   <textarea id="jrT" readonly style="width:100%;height:46vh;font:12px/1.35 monospace;background:#0e1318;color:#cfd8e0;border:1px solid #33404c;border-radius:6px;padding:6px;box-sizing:border-box">${jrText().replace(/</g, '&lt;')}</textarea>
   <button class="close" id="jrC">Скопировать</button><button class="close" id="jrR">Сбросить</button>`);
-  $('jrC').onclick = () => { const t = $('jrT'); let ok = false; try { t.select(); ok = document.execCommand('copy'); } catch (e) { } try { if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(() => { $('jrC').textContent = 'Скопировано'; }, () => {}); } catch (e) { } if (ok) $('jrC').textContent = 'Скопировано'; };
+  $('jrC').onclick = () => { const t = $('jrT'); copyText(t.value, t, () => { $('jrC').textContent = 'Скопировано'; }, () => { $('jrC').textContent = 'Не вышло — выделите текст вручную'; }); };
   $('jrR').onclick = () => { JR.list.length = 0; JR.top.length = 0; $('jrT').value = jrText(); };
 }
 requestAnimationFrame(frame);
