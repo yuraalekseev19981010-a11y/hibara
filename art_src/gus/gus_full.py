@@ -18,6 +18,21 @@ from mathutils import Matrix, Vector, noise
 OUT = os.path.dirname(os.path.abspath(__file__))
 ZC = 0.078                 # высота оси тела над землёй
 
+# виды гусениц: малая (gus), взрослая (adult), огромная (giant), мутант (mut)
+VARIANT = os.environ.get("GUS_VARIANT", "gus")
+CFG = {
+    "gus":   dict(rk=1.00, hk=1.00, jk=1.00, saw=1.00, lump=1.0, hair=1.0, back=(0.150, 0.156, 0.166), belly=(0.40, 0.405, 0.40),
+                  head="#34363a", jaw="#1a1716", leg="#4a4440", pro="#7d7f80"),
+    "adult": dict(rk=1.10, hk=1.12, jk=1.15, saw=1.15, lump=1.2, hair=0.8, back=(0.118, 0.098, 0.078), belly=(0.33, 0.30, 0.262),
+                  head="#2c2722", jaw="#15110e", leg="#3d352e", pro="#776d61"),
+    "giant": dict(rk=1.25, hk=1.28, jk=1.35, saw=1.45, lump=2.6, hair=1.4, back=(0.060, 0.062, 0.066), belly=(0.20, 0.20, 0.198),
+                  head="#222326", jaw="#110f0e", leg="#2e2a27", pro="#5b5d5e"),
+    "mut":   dict(rk=1.00, hk=1.00, jk=1.00, saw=1.00, lump=1.0, hair=0.9, back=(0.138, 0.150, 0.170), belly=(0.39, 0.41, 0.43),
+                  head="#30343a", jaw="#1a1716", leg="#4a4440", pro="#7b8086"),
+}[VARIANT]
+HAIRS = {"gus": 200, "adult": 190, "giant": 560, "mut": 180}[VARIANT]
+ZC = 0.078 + (CFG["rk"] - 1.0) * 0.06   # толще тело — выше ось, брюхо не уходит в землю
+
 # сегменты от хвоста к шее: (имя, длина)
 SEGS = [("A10", 0.085)] + [(f"A{i}", 0.084) for i in range(8, 0, -1)] + [("T3", 0.072), ("T2", 0.066), ("T1", 0.060)]
 BOUNDS = [0.0]
@@ -107,6 +122,14 @@ def mat_skin():
     b.inputs["Subsurface Scale"].default_value = 0.012
     b.inputs["Coat Weight"].default_value = 0.18
     b.inputs["Coat Roughness"].default_value = 0.35
+    gl = nt.nodes.new("ShaderNodeAttribute")
+    gl.attribute_name = "Glow"
+    gm = nt.nodes.new("ShaderNodeMath")
+    gm.operation = "MULTIPLY"
+    gm.inputs[1].default_value = 2.2
+    nt.links.new(gl.outputs["Fac"], gm.inputs[0])
+    b.inputs["Emission Color"].default_value = srgb("#7fdcff")
+    nt.links.new(gm.outputs[0], b.inputs["Emission Strength"])
     return m
 
 
@@ -155,6 +178,7 @@ def radius_at(x):
     base = 0.056 + 0.028 * math.sin(math.pi * min(1.0, 0.25 + s * 0.95)) ** 0.8
     base *= 1.0 - 0.22 * (1 - smooth(0.0, 0.45, s))          # к хвосту тоньше
     base *= 1.0 - 0.36 * smooth(0.82, 1.0, s)                # шея сужается к голове
+    base *= CFG["rk"]
     tail = math.sqrt(max(0.0, min(1.0, x / 0.055)) * (2 - min(1.0, x / 0.055)))
     return base * max(tail, 0.0)
 
@@ -175,10 +199,43 @@ def fold_factor(x, ang):
     return k
 
 
+def _rng(seed):
+    import random
+    return random.Random(seed)
+
+
+SCARS = []
+if VARIANT == "giant":
+    r_ = _rng(5)
+    for _ in range(14):
+        SCARS.append((r_.uniform(0.10, 0.90) * 0.955, r_.uniform(-1.9, 1.9), r_.uniform(0.05, 0.14), r_.uniform(-0.9, 0.9)))
+CRYSTALS = []
+if VARIANT == "mut":
+    r_ = _rng(9)
+    for i, seg in enumerate(("A1", "A2", "A3", "A4", "A5", "A6")):
+        a0, a1 = SEG_OF[seg]
+        CRYSTALS.append((a0 + r_.uniform(0.35, 0.65) * (a1 - a0), r_.uniform(-0.45, 0.45)))
+
+
+def scar_at(x, ang, R):
+    """Шрамы: тёмная середина и светлый рубец по краям."""
+    core = rim = 0.0
+    for x0, a0, ln, tilt in SCARS:
+        # отрезок в развёртке (x, дуга)
+        px, py = x - x0, (ang if ang <= math.pi else ang - 2 * math.pi) * R - a0 * R
+        ux, uy = math.cos(tilt), math.sin(tilt)
+        t = max(-ln / 2, min(ln / 2, px * ux + py * uy))
+        d = math.hypot(px - ux * t, py - uy * t)
+        fade = 1.0 - (abs(t) / (ln / 2)) ** 4                 # концы рубца тоньше
+        core = max(core, fade * math.exp(-(d / 0.0030) ** 2))
+        rim = max(rim, fade * math.exp(-((d - 0.0058) / 0.0022) ** 2))
+    return core, rim
+
+
 def build_body(skin):
     NX, NA = 560, 144
     xs = np.linspace(0.0, L + 0.006, NX)
-    verts, cols = [], []
+    verts, cols, glows = [], [], []
     for x in xs:
         R = radius_at(min(x, L))
         for j in range(NA):
@@ -192,17 +249,44 @@ def build_body(skin):
             y += math.copysign(ridge, sy) if abs(sy) > 1e-6 else 0
             z = max(z, -0.70 * R - 0.02 * R * (1 - math.cos(ang - math.pi)))
             p = Vector((x, y, z))
-            p += Vector((0, sy, cz)) * (0.0016 * noise.noise(Vector((x * 30, sy * 3, cz * 3))))
+            nrm = Vector((0, sy, cz))
+            p += nrm * (0.0016 * CFG["lump"] * noise.noise(Vector((x * 30, sy * 3, cz * 3))))
+            if VARIANT == "giant":                       # старая кожа в буграх
+                p += nrm * 0.0035 * noise.noise(Vector((x * 9, sy * 1.6, cz * 1.6)) + Vector((3, 1, 7)))
+            sc_core, sc_rim = scar_at(x, ang, R)
+            p -= nrm * 0.0038 * sc_core
+            p += nrm * 0.0014 * sc_rim
+            if VARIANT == "mut":                          # кожа вздута валиком вокруг каждого камня
+                dmin = min(math.hypot(x - cx_, ((ang - ca_ + math.pi) % (2 * math.pi) - math.pi) * R) for cx_, ca_ in CRYSTALS)
+                p += nrm * 0.0036 * math.exp(-((dmin - 0.017) / 0.007) ** 2)
             verts.append((p.x, p.y, ZC + p.z))
             # цвет: спина пепельная, бока светлее, брюхо бледное, к хвосту светлее, тёмная спинная линия
             up = cz
             t = x / L
-            back = np.array([0.150, 0.156, 0.166]) * (1.0 + 0.45 * (1 - t))
-            belly = np.array([0.40, 0.405, 0.40])
+            back = np.array(CFG["back"]) * (1.0 + 0.45 * (1 - t))
+            belly = np.array(CFG["belly"])
             mixv = smooth(-0.2, -0.9, up)
             c = back * (1 - mixv) + belly * mixv
             c *= 1.0 - 0.28 * math.exp(-(ang if ang < math.pi else 2 * math.pi - ang) ** 2 / 0.006)
+            c = c * (1 - 0.55 * sc_core) * (1 + 0.9 * sc_rim) + np.array([0.035, 0.018, 0.016]) * sc_rim
+            g = 0.0
+            if VARIANT == "mut":                          # синеватая кожа и светлые прожилки у камней
+                best = None
+                for k_, (cx_, ca_) in enumerate(CRYSTALS):
+                    dx_, dy_ = x - cx_, ((ang - ca_ + math.pi) % (2 * math.pi) - math.pi) * R
+                    dd = math.hypot(dx_, dy_)
+                    if best is None or dd < best[0]:
+                        best = (dd, dx_, dy_, k_)
+                d, dx_, dy_, k_ = best
+                tint = math.exp(-(d / 0.030) ** 2)
+                c = c * (1 - 0.45 * tint) + np.array([0.12, 0.27, 0.40]) * 0.45 * tint
+                th = math.atan2(dy_, dx_) + 0.30 * noise.noise(Vector((x * 28, sy * 2.8, cz * 2.8 + k_)))
+                line = math.exp(-(math.sin(3 * th + k_)) ** 2 / (0.035 + 0.9 * d))
+                vein = line * smooth(0.013, 0.020, d) * math.exp(-(d / 0.060) ** 2.0)
+                c = c * (1 - 0.75 * vein) + np.array([0.42, 0.80, 0.95]) * 0.75 * vein
+                g = 0.85 * vein + 0.10 * tint
             cols.append((*c, 1.0))
+            glows.append((g, g, g, 1.0))
     faces = []
     for i in range(NX - 1):
         for j in range(NA):
@@ -213,18 +297,23 @@ def build_body(skin):
     tip0 = len(verts)
     verts.append((0.0, 0.0, ZC))
     cols.append((0.32, 0.33, 0.34, 1.0))
+    glows.append((0, 0, 0, 1))
     faces += [(tip0, (j + 1) % NA, j) for j in range(NA)]
     tip1 = len(verts)
     verts.append((xs[-1] + 0.004, 0.0, ZC))
     cols.append((0.30, 0.31, 0.32, 1.0))
+    glows.append((0, 0, 0, 1))
     last = (NX - 1) * NA
     faces += [(tip1, last + j, last + (j + 1) % NA) for j in range(NA)]
     me = bpy.data.meshes.new("Body")
-    me.from_pydata(verts, [], faces)
+    me.from_pydata(verts, [], [f[::-1] for f in faces])   # нормали наружу
     me.update()
     ca = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
     for i, c in enumerate(cols):
         ca.data[i].color = c
+    ga = me.color_attributes.new("Glow", "FLOAT_COLOR", "POINT")
+    for i, c in enumerate(glows):
+        ga.data[i].color = c
     for p in me.polygons:
         p.use_smooth = True
     ob = bpy.data.objects.new("Body", me)
@@ -355,8 +444,18 @@ def spiracles(mat_sp, mat_rim):
 
 
 # ---------------------------------------------------------------- head
-HX = L + 0.022            # центр головной капсулы
+HX = L + 0.022 * CFG["hk"]   # центр головной капсулы
 HZ = ZC + 0.006
+
+
+GIANT_TUBERCLES = []
+if VARIANT == "giant":
+    r_ = _rng(13)
+    while len(GIANT_TUBERCLES) < 18:
+        d_ = Vector((r_.uniform(-0.7, 0.8), r_.uniform(-1, 1), r_.uniform(-0.05, 1))).normalized()
+        if abs(d_.y) < 0.14 or d_.z < 0.0:
+            continue
+        GIANT_TUBERCLES.append((d_, r_.uniform(0.0022, 0.0042), r_.uniform(0.10, 0.17)))
 
 
 def head_capsule(mat_head):
@@ -382,6 +481,13 @@ def head_capsule(mat_head):
             q.z = -HEAD_SIZE[2] * 0.55 + (p.z + 0.55) * 0.018
         q -= p.normalized() * groove
         q += p.normalized() * 0.0008 * noise.noise(p * 6)
+        if VARIANT == "giant":                        # тяжёлая голова: бугры и наросты, вросшие в хитин
+            pn = p.normalized()
+            bump = 0.0016 * noise.noise(p * 3.2 + Vector((5, 2, 9)))
+            for bd, amp, wid in GIANT_TUBERCLES:
+                bump += amp * math.exp(-((pn - bd).length / wid) ** 2)
+            brow = 0.0026 * math.exp(-((pn.z - 0.38) / 0.16) ** 2) * smooth(0.15, 0.55, pn.x) * smooth(0.05, 0.25, abs(pn.y))
+            q += pn * (bump + brow)
         v.co = q
     bm.to_mesh(o.data)
     bm.free()
@@ -451,7 +557,7 @@ def mandible(side, mat_jaw):
 
 
 HEAD_TILT = math.radians(14)
-HEAD_SIZE = (0.031, 0.036, 0.030)
+HEAD_SIZE = tuple(v * CFG["hk"] for v in (0.031, 0.036, 0.030))
 
 
 def cap_surface(dx, dy, dz, out=0.0):
@@ -489,7 +595,7 @@ def sickle(name, side, mat_jaw):
         saw = 0.0
         if 0.12 < t < 0.86:
             ph = (t - 0.12) / 0.74 * 8
-            saw = 0.0075 * (1 - (ph % 1)) ** 1.6 * (1.15 - t * 0.6)
+            saw = 0.0075 * CFG["saw"] * (1 - (ph % 1)) ** 1.6 * (1.15 - t * 0.6)
         for j in range(NC):
             phi = 2 * math.pi * j / NC
             cn, sn = math.cos(phi), math.sin(phi)
@@ -571,7 +677,7 @@ def head_parts(mat_head, mat_jaw, mat_eye, mat_tooth, mat_mouth, mat_ant):
         jaw = sickle(f"Jaw{s}", s, mat_jaw)
         jaw.parent = piv
         jaw.matrix_parent_inverse.identity()
-        jaw.scale = (0.74, 0.74, 0.74)
+        jaw.scale = (0.74 * CFG["jk"],) * 3
         parts.append(piv)
     # усики: короткие, у основания челюстей снаружи
     for s in (-1, 1):
@@ -603,8 +709,8 @@ def setae(body, mat_hair):
         md = body.modifiers.new("Setae", "PARTICLE_SYSTEM")
         ps = md.particle_system.settings
         ps.type = "HAIR"
-        ps.count = 1100
-        ps.hair_length = 0.010
+        ps.count = HAIRS
+        ps.hair_length = 0.010 * CFG["hair"]
         ps.use_advanced_hair = True
         ps.emit_from = "FACE"
         ps.use_emit_random = True
@@ -614,7 +720,7 @@ def setae(body, mat_hair):
         ps.radius_scale = 1.0
         ps.length_random = 0.6 if hasattr(ps, "length_random") else 0
         ps.child_type = "NONE"
-        ps.normal_factor = 0.010
+        ps.normal_factor = 0.010 * CFG["hair"]
         ps.factor_random = 0.0006
         body.data.materials.append(mat_hair)
         ps.material = len(body.data.materials)
@@ -753,17 +859,135 @@ def animate(arm, names, jaw_pivots):
     scn.frame_start, scn.frame_end = 0, N - 1
 
 
+def _mesh_obj(name, verts, faces, mat):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    for f in me.polygons:
+        f.use_smooth = True
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    me.materials.append(mat)
+    return o
+
+
+def dorsal_plate(seg, mat):
+    """Хитиновый щиток на спине кольца: повторяет кожу, толще к середине, продольный гребень."""
+    a0, a1 = SEG_OF[seg]
+    ln = a1 - a0
+    x0, x1 = a0 + 0.13 * ln, a1 - 0.09 * ln
+    NU, NV = 22, 44
+    top, bot = [], []
+    for i in range(NU + 1):
+        u = i / NU
+        x = x0 + (x1 - x0) * u
+        vmax = 1.12 * (0.80 + 0.20 * math.sin(math.pi * u))       # скруглённые углы
+        for j in range(NV + 1):
+            v = -1 + 2 * j / NV
+            ang = v * vmax
+            e = min(1.0, min(u, 1 - u) / 0.22) ** 0.7 * min(1.0, (1 - abs(v)) / 0.22) ** 0.7
+            th = 0.0007 + 0.0040 * e + 0.0032 * math.exp(-(v / 0.11) ** 2) * e ** 0.5 + 0.0012 * (1 - u) * e
+            th += 0.0004 * noise.noise(Vector((x * 90, v * 6, 0.5)))
+            pt, _ = surface_point(x, ang % (2 * math.pi), th)
+            pb, _ = surface_point(x, ang % (2 * math.pi), -0.0030)
+            top.append(tuple(pt))
+            bot.append(tuple(pb))
+    W = NV + 1
+    n = len(top)
+    verts = top + bot
+    faces = []
+    for i in range(NU):
+        for j in range(NV):
+            a = i * W + j
+            faces.append((a, a + 1, a + W + 1, a + W))
+            faces.append((n + a, n + a + W, n + a + W + 1, n + a + 1))
+    border = [i * W for i in range(NU + 1)] + [NU * W + j for j in range(1, NV + 1)] + \
+             [i * W + NV for i in range(NU - 1, -1, -1)] + [j for j in range(NV - 1, 0, -1)]
+    for k in range(len(border)):
+        a, b = border[k], border[(k + 1) % len(border)]
+        faces.append((a, b, n + b, n + a))
+    return _mesh_obj(f"Plate{seg}", verts, faces, mat)
+
+
+def crystal(name, base, d, rad, h, mat, rot):
+    """Шестигранный кристалл: призма с острой верхушкой, основание утоплено в кожу."""
+    q = d.to_track_quat("Z", "Y")
+    verts = []
+    for z, r in ((-0.35 * h, rad * 0.9), (0.70 * h, rad)):
+        for k in range(6):
+            a = rot + k * math.pi / 3
+            verts.append(tuple(base + q @ Vector((r * math.cos(a), r * math.sin(a), z))))
+    verts.append(tuple(base + q @ Vector((0, 0, h))))
+    faces = [(k, (k + 1) % 6, 6 + (k + 1) % 6, 6 + k) for k in range(6)]
+    faces += [(6 + k, 6 + (k + 1) % 6, 12) for k in range(6)]
+    faces.append(tuple(range(5, -1, -1)))
+    o = _mesh_obj(name, verts, faces, mat)
+    for f in o.data.polygons:
+        f.use_smooth = False
+    return o
+
+
+def variant_extras():
+    """Части, вливаемые в кожу: щитки взрослой, мана-кристаллы мутанта."""
+    out = []
+    if VARIANT == "adult":
+        pm = mat_chitin("Plate", "#3a2f26", rough=0.34, coat=0.6)
+        for seg in ("T2", "T3", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"):
+            if seg in SEG_OF:
+                out.append(dorsal_plate(seg, pm))
+    if VARIANT == "mut":
+        cm = bpy.data.materials.new("ManaCrystal")
+        cm.use_nodes = True
+        cb = cm.node_tree.nodes["Principled BSDF"]
+        cb.inputs["Base Color"].default_value = srgb("#22bfff")
+        cb.inputs["Roughness"].default_value = 0.10
+        cb.inputs["Emission Color"].default_value = srgb("#0fb2ff")
+        cb.inputs["Emission Strength"].default_value = 1.7
+        cb.inputs["Transmission Weight"].default_value = 0.30
+        cb.inputs["Coat Weight"].default_value = 0.5
+        r_ = _rng(21)
+        for k, (xc, ac) in enumerate(CRYSTALS):
+            base, n = surface_point(xc, ac % (2 * math.pi), -0.0055)
+            lean = Vector((r_.uniform(-0.18, 0.18), 0, 0))
+            out.append(crystal(f"Crystal{k}_0", base, (n + lean).normalized(), r_.uniform(0.0125, 0.0145),
+                               r_.uniform(0.044, 0.054), cm, r_.uniform(0, 1)))
+            for j in (1, 2):
+                side = 1 if j == 1 else -1
+                ang = ac + side * r_.uniform(0.17, 0.26)
+                b2, n2 = surface_point(xc + r_.uniform(-0.008, 0.008), ang % (2 * math.pi), -0.0045)
+                tilt = Vector((r_.uniform(-0.3, 0.3), 0, 0)) + n2.cross(Vector((1, 0, 0))) * (-side * 0.35)
+                out.append(crystal(f"Crystal{k}_{j}", b2, (n2 + tilt).normalized(), r_.uniform(0.0065, 0.0085),
+                                   r_.uniform(0.020, 0.030), cm, r_.uniform(0, 1)))
+    return out
+
+
+def giant_horns(mat):
+    """Четыре тупых нароста-рога на темени и над глазами — растут из капсулы."""
+    out = []
+    for k, (dx, dy, dz, ln, rr) in enumerate([(0.20, 0.42, 0.80, 0.013, 0.0068), (0.55, 0.62, 0.42, 0.010, 0.0056),
+                                              (0.20, -0.42, 0.80, 0.013, 0.0068), (0.55, -0.62, 0.42, 0.010, 0.0056)]):
+        p, n = cap_surface(dx, dy, dz, -0.0035)
+        d = (n + Vector((-0.55, 0, 0.25))).normalized()        # загнуты назад
+        pts = [p, p + d * ln * 0.5 + Vector((0, 0, 0.0008)), p + d * ln + Vector((-0.001, 0, 0.0016))]
+        out.append(tube(f"HeadHorn{k}", pts, [rr * CFG["hk"], rr * 0.62 * CFG["hk"], rr * 0.22 * CFG["hk"]], mat, res=10))
+    return out
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     skin = mat_skin()
-    head_m = mat_chitin("HeadChitin", "#34363a", rough=0.45, coat=0.45)
-    jaw_m = mat_chitin("Jaw", "#1a1716", rough=0.32, coat=0.7, attr=True)
-    leg_m = mat_chitin("Leg", "#4a4440", rough=0.5, coat=0.4)
+    head_m = mat_chitin("HeadChitin", CFG["head"], rough=0.45, coat=0.45)
+    jaw_m = mat_chitin("Jaw", CFG["jaw"], rough=0.32, coat=0.7, attr=True)
+    leg_m = mat_chitin("Leg", CFG["leg"], rough=0.5, coat=0.4)
     claw_m = mat_plain("Claw", "#1b1715", 0.3, 0.5)
     pro_m = bpy.data.materials.new("Proleg")
     pro_m.use_nodes = True
     pb_ = pro_m.node_tree.nodes["Principled BSDF"]
-    pb_.inputs["Base Color"].default_value = srgb("#7d7f80")
+    pb_.inputs["Base Color"].default_value = srgb(CFG["pro"])
     pb_.inputs["Roughness"].default_value = 0.55
     pb_.inputs["Subsurface Weight"].default_value = 0.4
     pb_.inputs["Subsurface Scale"].default_value = 0.008
@@ -778,7 +1002,7 @@ def main():
 
     body = build_body(skin)
     seg_parts = thoracic_legs(leg_m, claw_m) + prolegs(pro_m, hook_m)
-    spir = [o for _, o in spiracles(sp_m, rim_m)]
+    spir = [o for _, o in spiracles(sp_m, rim_m)] + variant_extras()
     # дыхальца лежат на коже — вливаю их в тело, чтобы они гнулись вместе с ним
     bpy.ops.object.select_all(action="DESELECT")
     for o in spir:
@@ -787,6 +1011,8 @@ def main():
     bpy.context.view_layer.objects.active = body
     bpy.ops.object.join()
     hparts = head_parts(head_m, jaw_m, eye_m, tooth_m, mouth_m, ant_m)
+    if VARIANT == "giant":
+        hparts += giant_horns(head_m)
     setae(body, hair_m)
     arm, names = rig(body, seg_parts, hparts)
     order_modifiers(body)
@@ -796,10 +1022,10 @@ def main():
     c = bpy.data.objects.new("Center", None)
     bpy.context.scene.collection.objects.link(c)
     c.location = (L * 0.5, 0, 0)
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "gus_full.blend"))
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"{VARIANT}_full.blend"))
     tris = sum(len(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.polygons)
                for o in bpy.context.scene.objects if o.type == "MESH")
-    print(f"[gus] saved gus_full.blend; length {L + 0.095:.3f} m; mesh polys ~{tris}; parts {len(seg_parts) + len(hparts)}")
+    print(f"[gus] saved {VARIANT}_full.blend; length {L + 0.095:.3f} m; mesh polys ~{tris}; parts {len(seg_parts) + len(hparts)}")
 
 
 if __name__ == "__main__":
