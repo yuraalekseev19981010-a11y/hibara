@@ -440,13 +440,14 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.51</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.52</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
   <button id="bStart" disabled>Карман собирается…</button>
   <button id="bCont" style="display:none">Продолжить</button>
   <button id="bLoad" style="display:none">Загрузить сохранение</button>
+  <button id="bXfer" style="font-size:15px;opacity:.85">Перенести сохранение</button>
   <div id="cloudNote" class="sub" style="margin-top:8px;min-height:1em"></div>
 </div>
 
@@ -1738,6 +1739,7 @@ function fogLoad(s) { FOG.fill(0); if (!s) return; for (let i = 0; i < s.length 
 const SVC = { snap: null, sj: '', pj: '', day: -1 };   // сохранение без рывка: снимок дня экранируется один раз, неизменное не пишется
 const snapJ = () => { if (SVC.snap !== SNAP) { SVC.snap = SNAP; SVC.sj = JSON.stringify(SNAP); } return SVC.sj; };
 function save(force) {
+  if (XFER.lock) return;   // идёт перенос: не перезаписать только что вставленное
   let v = null; try { P.fog = fogStr(); const pj = JSON.stringify(P), sj = snapJ();
     if (!force && pj === SVC.pj && SVC.day === S.day && SVC.wsj === sj) return;   // за 10 секунд ничего не поменялось — не пишем
     v = '{"P":' + pj + ',"SNAP":' + sj + ',"ts":' + Date.now() + ',"day":' + JSON.stringify(S.day) + '}'; localStorage.setItem('hibara_proto_v3', v); SVC.pj = pj; SVC.day = S.day; SVC.wsj = sj; } catch (e) { }
@@ -1808,6 +1810,7 @@ window.addEventListener('pagehide', saveOnLeave);
 window.addEventListener('beforeunload', saveOnLeave);
 window.addEventListener('blur', () => { if (running) saveOnLeave(); });
 function saveSlot(i) {
+  if (XFER.lock) return false;
   try { P.fog = fogStr(); const v = '{"P":' + JSON.stringify(P) + ',"SNAP":' + snapJ() + ',"CUR":' + JSON.stringify(JSON.stringify(S)) + ',' + JSON.stringify({ ts: Date.now(), day: S.day, lvl: S.hero.lvl, stage: S.stage || 1, deaths: P.deaths, zone: S.zone }).slice(1); localStorage.setItem(slotKey(i), v); cloudPut(slotKey(i), v); return true; }
   catch (e) { return false; }
 }
@@ -1816,6 +1819,64 @@ function loadSlot(i) {
   P = d.P; fogLoad(P.fog || ''); syncFogImage(); SNAP = d.SNAP; restore();
   const d0 = newState(); S = Object.assign(newState(), { v: 0, wlv: 0, fv: 0 }, JSON.parse(d.CUR)); for (const k in d0.inv) if (S.inv[k] == null) S.inv[k] = 0; fixState();
   setupZone(); cam.x = S.hero.x; cam.y = S.hero.y; channel = null; sleeping = false; save(true); return true;
+}
+// ================= перенос сохранения между версиями (Claude ↔ иконка на экране): все записи hibara_* одним кодом =================
+const XFER = { lock: 0, pfx: 'HIB1:' };
+const b64e = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const b64d = t => { const s = atob(t), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+const zpipe = async (u8, how) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(how)).arrayBuffer());
+async function xferPack() {
+  if (running && S && S.hero.hp > 0) { try { save(true); saveAuto(true); } catch (e) { } }   // сперва записать текущее
+  const d = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('hibara_')) d[k] = localStorage.getItem(k); }
+  let u = new TextEncoder().encode(JSON.stringify({ v: 1, at: Date.now(), ver: ($('ver') || {}).textContent || '', d })), z = 'p';
+  if (typeof CompressionStream !== 'undefined') { try { u = await zpipe(u, new CompressionStream('gzip')); z = 'z'; } catch (e) { } }
+  return { code: XFER.pfx + z + b64e(u), n: Object.keys(d).length, info: xferInfo(d) };
+}
+async function xferUnpack(code) {
+  code = String(code || '').replace(/\s+/g, ''); const i = code.indexOf(XFER.pfx); if (i < 0) throw new Error('это не код сохранения «Хибары»');
+  code = code.slice(i + XFER.pfx.length); let u = b64d(code.slice(1));
+  if (code[0] === 'z') { if (typeof DecompressionStream === 'undefined') throw new Error('этот браузер не умеет распаковать код — обновите iOS'); u = await zpipe(u, new DecompressionStream('gzip')); }
+  const o = JSON.parse(new TextDecoder().decode(u)); if (!o || !o.d || typeof o.d !== 'object') throw new Error('код неполный'); return o;
+}
+function xferInfo(d) {   // что в коде: день, уровень, сколько слотов
+  let day = null, lvl = null, ts = 0; try { const a = JSON.parse(d.hibara_slot_auto || 'null'); if (a) { day = a.day; lvl = a.lvl; ts = a.ts; } } catch (e) { }
+  try { const m = JSON.parse(d.hibara_proto_v3 || 'null'); if (m && (!ts || m.ts > ts)) { day = m.day; ts = m.ts; } } catch (e) { }
+  const sl = [1, 2, 3].filter(i => d['hibara_slot_' + i]).length;
+  return day == null ? 'сохранённой игры нет (только настройки)' : `день ${day}${lvl ? ', ур. ' + lvl : ''}${ts ? ', ' + fmtTs(ts) : ''}; слотов: ${sl}`;
+}
+async function xferApply(o) {
+  XFER.lock = 1; running = false;
+  const old = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('hibara_')) old.push(k); }
+  for (const k of old) localStorage.removeItem(k);
+  for (const k in o.d) if (k.startsWith('hibara_')) localStorage.setItem(k, o.d[k]);
+  if (CLOUD.col) {   // в Claude сохранения ещё и в аккаунте: туда тоже вставленное (иначе при перезапуске аккаунт «новее» и вернёт старое)
+    CLOUD.stale = 0; for (const k of XKEYS) CLOUD.base[k] = Infinity;
+    try { await Promise.race([Promise.all(XKEYS.map(k => cloudPut(k, o.d[k] != null ? o.d[k] : null))), new Promise(r => setTimeout(r, 8000))]); } catch (e) { }
+  }
+  setTimeout(() => location.reload(), 300);
+}
+function openXfer() {
+  openModal(`<h3>Перенос сохранения</h3><div class="mini" style="line-height:1.45">Чтобы перенести игру между Claude и иконкой на экране: здесь — «Скопировать код», там — «Вставить код». В коде всё: текущая игра, три слота, автосохранение и настройки.</div>
+  <button class="close" id="xC">Скопировать код</button><button class="close" id="xF">Сохранить в файл</button>
+  <textarea id="xT" placeholder="Сюда вставьте код из другой версии" style="width:100%;height:20vh;font:11px/1.3 monospace;background:#0e1318;color:#cfd8e0;border:1px solid #33404c;border-radius:6px;padding:6px;box-sizing:border-box;margin-top:6px"></textarea>
+  <button class="close" id="xP">Вставить код</button><button class="close" id="xO">Открыть файл</button><input type="file" id="xI" accept=".txt,text/plain" style="display:none">
+  <div id="xM" class="mini" style="line-height:1.45;min-height:1.4em;margin-top:6px"></div>`);
+  const msg = t => { $('xM').textContent = t; }, T = $('xT');
+  let arm = null;
+  const take = async text => { try { const o = await xferUnpack(text); arm = o; msg(`В коде: ${xferInfo(o.d)}${o.ver ? ' (' + o.ver + ')' : ''}. Всё, что сохранено здесь, заменится. Нажмите «Заменить» — игра перезапустится.`); $('xP').textContent = 'Заменить'; } catch (e) { arm = null; msg('Не получилось: ' + (e && e.message || e) + '.'); } };
+  $('xC').onclick = async () => { msg('Собираю…'); try { const p = await xferPack(); T.value = p.code; T.focus(); T.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
+      const done = () => msg(`Код скопирован (${Math.ceil(p.code.length / 1024)} КБ): ${p.info}. Откройте другую версию игры → «Перенос сохранения» → «Вставить код».`);
+      if (ok) done(); else msg(`Код в поле выше (${Math.ceil(p.code.length / 1024)} КБ). Если не скопировался сам: нажмите в поле → «Выбрать все» → «Скопировать».`);
+      try { if (navigator.clipboard) navigator.clipboard.writeText(p.code).then(done, () => { }); } catch (e) { } } catch (e) { msg('Не получилось собрать код: ' + (e && e.message || e)); } };
+  $('xF').onclick = async () => { try { const p = await xferPack(), fn = 'hibara-sohranenie.txt';
+      let dl = null; try { if (window.claude && typeof window.claude.use === 'function') dl = await window.claude.use('downloads'); } catch (e) { }   // в Claude файл отдаётся только так; на сайте с иконкой — обычной ссылкой
+      if (dl) { await dl.save({ filename: fn, data: p.code }); }
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([p.code], { type: 'text/plain' })); a.download = fn; document.body.appendChild(a); a.click(); a.remove(); }
+      msg('Файл сохраняется (на iPhone — в «Файлы» → «Загрузки»). В другой версии: «Открыть файл».'); } catch (e) { msg('Файл не сохранился' + (e && e.message ? ': ' + e.message : '') + '. Используйте «Скопировать код».'); } };
+  $('xP').onclick = async () => { if (arm) { msg('Переношу…'); xferApply(arm); return; } let t = T.value.trim(); if (!t) { try { if (navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText(); } catch (e) { } if (t) T.value = t; } if (!t) { msg('Вставьте код в поле (нажмите в поле → «Вставить»).'); return; } take(t); };
+  T.oninput = () => { arm = null; $('xP').textContent = 'Вставить код'; };
+  $('xO').onclick = () => $('xI').click();
+  $('xI').onchange = () => { const f = $('xI').files && $('xI').files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { T.value = String(r.result || ''); take(T.value); }; r.readAsText(f); };
 }
 function slotLine(d) { return d ? `День ${d.day}${d.zone === 'dungeon' ? ' · за Вратами' : ''} · ур. ${d.lvl} · ступень ${d.stage} · смертей ${d.deaths}` : 'Пусто'; }
 const TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
@@ -8230,6 +8291,7 @@ $('bMenu').onclick = () => {
   openModal(`<h3>Меню</h3><div class="mini" style="line-height:1.5">Ход сохраняется каждое утро. Счётчик смертей, книга, карта и знание живут сквозь откаты; всё остальное возвращается к утру.<br><br>Клавиши на компьютере: WASD — идти, пробел — удар, E — действие, Q — оружие, R — лечение.</div>
   <button class="close" id="bWinM">Окно: характеристики и владение</button>
   <button class="close" id="bSaves">Сохранить или загрузить</button>
+  <button class="close" id="bXferM">Перенос сохранения (Claude ↔ иконка)</button>
   ${P.deaths >= 3 ? '<button class="close" id="bDayRe" style="border-color:#a06a6a;color:#e8c8c8">Начать день заново (+1 к счётчику)</button>' : ''}
   <button class="close" id="bMus">Музыка: ${AU.mOn ? 'включена' : 'выключена'}</button>
   <button class="close" id="bSfx">Звуки: ${AU.sOn ? 'включены' : 'выключены'}</button>
@@ -8247,7 +8309,7 @@ $('bMenu').onclick = () => {
   ${IOS && PERF.best && PERF.best <= 66 ? `<div class="mini" style="line-height:1.45;margin:6px 0">Сейчас кадров не больше 60. Экран iPhone Pro умеет 120, но iOS по умолчанию даёт страницам 60. В Safari это снимается: Настройки → Приложения → Safari → Дополнительно → Feature Flags → выключить «Prefer Page Rendering Updates near 60fps». Внутри приложения Claude так не получится. ${CLOUD.ready ? 'Сохранения подтянутся из аккаунта сами.' : 'Сохранения у Safari свои — перенеси их кодом через «Сохранить или загрузить».'}</div>` : ''}
   <button class="close" id="bReset" style="background:#3a1a1a;border-color:#a0605a">Начать заново (всё стереть)</button>`);
   if ($('bDayRe')) { let arm = 0; $('bDayRe').onclick = () => { if (!arm) { arm = 1; $('bDayRe').textContent = 'Точно? Всё сделанное за день пропадёт'; return; } closeModal(); resetDay(); }; }
-  $('bSaves').onclick = () => openSaves(false);
+  $('bSaves').onclick = () => openSaves(false); $('bXferM').onclick = () => openXfer();
   $('bWinM').onclick = () => openWindow();
   $('bQual').onclick = () => { const was = QMODE; QMODE = QMODE === 'max' ? 'native' : QMODE === 'native' ? 'auto' : QMODE === 'auto' ? 'fast' : 'max'; try { localStorage.setItem('hibara_q2', QMODE); } catch (e) { } RS = rsTop(); applyRS(); $('bQual').textContent = 'Графика: ' + QN[QMODE]; if ((was === 'max') !== (QMODE === 'max')) gfxReshoot(); };
   $('bTer').onclick = () => { TER.vis = !TER.vis; try { localStorage.setItem('hibara_ter', TER.vis ? '1' : '0'); } catch (e) { } GC.ok = false; GC.lin = false; $('bTer').textContent = 'Рельеф: ' + (TER.vis ? 'объёмный' : 'плоский'); };
@@ -10790,7 +10852,7 @@ function refreshStart() {   // кнопки стартового экрана п
 function boot() {
   buildWorld(); mtnLoad(); terLoad(); objLoad(); crLoad();
   try { M3S.off = localStorage.getItem('hibara_3d') === '0'; } catch (e) { } if (!M3S.off) setTimeout(m3Load, 400);
-  $('bLoad').onclick = () => openSaves(true);
+  $('bLoad').onclick = () => openSaves(true); $('bXfer').onclick = () => openXfer();
   const done = () => {
     if (boot.done) return; boot.done = true;
     saved = load(); refreshStart();
