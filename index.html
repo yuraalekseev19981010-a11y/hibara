@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.59</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.60</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -485,7 +485,7 @@ const cv = $('c'); let cx = cv.getContext('2d', { alpha: true }); const cxMain =
 const GLR = { want: false, fail: '', live: -1, dom: 0, css: null, add: '', glEl: null, glOn: false, gl: null, gen: 0, n: 0, cap: 0, qf: null, texs: new Set(), mem: 0, lmF: -1, lmOn: 0, gwOn: 0, vcol: '', lmk: '', bmpPm: 1, bmpK: 0, bmpT: 0, dc: 0, last: 0, ups: 0 };
 try { GLR.want = localStorage.getItem('hibara_r3') === '1' || !!window.__glrOn;   // ключ r3: с версии 10.55 все начинают со старого рендера (r2 от 10.53–10.54 не читается)
   if (localStorage.getItem('hibara_r3g')) { localStorage.removeItem('hibara_r3g'); if (!window.__glrOn) { GLR.want = false; localStorage.setItem('hibara_r3', '0'); GLR.bootLog = localStorage.getItem('hibara_r3log') || ''; GLR.boot = glrCrashNote(GLR.bootLog); } } } catch (e) {}
-{ const k = glrCfg(); GLR.zm = k.z; GLR.upm = k.up; }
+{ const k = glrCfg(); GLR.zm = k.z; GLR.upm = k.up; GLR.noAt = !glrAtCfg(); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') glrGuard(false); else if (GLR.want && !GLR.fail && GLR.g0) glrGuard(true); });   // игру свернули сами — это не вылет
 addEventListener('pagehide', () => glrGuard(false));
 const dk = $('lc'), dx = dk.getContext('2d');   // свет и сумерки: отдельный слой, растягивает видеокарта
@@ -4756,13 +4756,13 @@ function glrWorldEnd() { if (GLR.x && cx === GLR.x) cx = cxMain; }   // мир �
 function glrEnd() {   // конец кадра: картинки — в видеокарту, слои — показать или спрятать
   const live = GLR.live === FRAME; glrWorldEnd();
   if (GLR.boot && !GLR.bootT && running && !LOADG.on && !paused) { GLR.bootT = 1; toast('[Новый рендер: ' + GLR.boot + '. Включить снова — в меню.]'); }
-  if (live) { try { glrFlush(); } catch (e) { glrFault(e, 'вывод кадра'); } } else if (GLR.x) GLR.x.drop();
+  if (live) { try { if (GLR.xb && GLR.xb.f === FRAME) GLR.xb.flushAt(); glrFlush(); } catch (e) { glrFault(e, 'вывод кадра'); } } else { if (GLR.x) GLR.x.drop(); if (GLR.xb) GLR.xb.drop(); }
   if (live && !GLR.fail) { const now = performance.now(), gap = GLR.tPrev ? now - GLR.tPrev : 0; GLR.tPrev = now;
     GLR.gN = (GLR.gN | 0) + 1; GLR.liveF = FRAME; if (GLR.gN === 1) glrLog('первый кадр выведен'); else if (GLR.gN % (GLR.gN < 300 ? 15 : 90) === 0) glrLog('идёт');
     if (GLR.x && GLR.x.over) glrFault('больше 1,5 млн вершин за кадр', 'слишком много фигур');
-    if (GLR.pr && !GLR.fail) { GLR.pr.t += FDT; if (GLR.pr.t > GLR.pr.sec) { const nx = GLR.pr.i + 1; if (nx < glrProbeSteps().length) glrProbeSet(nx); else { glrProbeSet(-1); try { localStorage.setItem('hibara_r3ok', '1'); } catch (e) { } glrLog('проба пройдена'); toast('[Проба пройдена: новый рендер работает полностью]'); } } }
+    if (GLR.pr && !GLR.fail) { GLR.pr.t += FDT; if (GLR.pr.t > GLR.pr.sec) { glrProbeDone(GLR.pr.id); if (glrProbeSteps().length) glrProbeSet(0); else { glrProbeSet(-1); glrLog('проба пройдена'); toast('[Проба пройдена: новый рендер работает полностью]'); } } }   /* пройденная ступень запоминается: после вылета проба продолжится со следующей, а не с начала */
     if (gap > 700 && gap < 20000 && !window.__glrOn && !PT.on && !paused) { if ((GLR.slow = (GLR.slow || 0) + 1) >= 8) glrFault('кадр дольше 0,7 с восемь раз подряд', 'слишком медленно'); } else GLR.slow = 0; }
-  else { GLR.tPrev = 0; if (GLR.texs && GLR.texs.size && FRAME - (GLR.liveF || 0) > 90) { for (const t of GLR.texs) if (!t.pin) glrTexFree(t); } }   // новый рендер не работает полторы секунды — его картинки в видеопамяти не нужны
+  else { GLR.tPrev = 0; if (FRAME - (GLR.liveF || 0) > 90) { if (GLR.texs && GLR.texs.size) for (const t of GLR.texs) if (!t.pin) glrTexFree(t); if (GLR.at && GLR.at.length) glrAtFree(); } }   // новый рендер не работает полторы секунды — его картинки в видеопамяти не нужны
   if (live && FRAME - (GLR.swF || 0) > 120) glrSweep();
   if (GLR.glEl && GLR.glOn !== live) { GLR.glOn = live; GLR.glEl.style.display = live ? 'block' : 'none'; }
   if (GLR.dom && GLR.lmF !== FRAME && (GLR.lmOn || GLR.gwOn || GLR.vcol)) glrLightOff();
@@ -4793,19 +4793,19 @@ function glrInit() {   // шейдер и буферы под нынешний �
 function glrInit2(gl) {
   const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram();
-  gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 aP;in float aZ;in vec2 aT;in vec4 aC;uniform vec2 uV;out vec2 vT;out vec4 vC;flat out highp float vZ;void main(){vT=aT;vC=aC;vZ=aZ;gl_Position=vec4(aP.x/uV.x*2.0-1.0,1.0-aP.y/uV.y*2.0,0.0,1.0);}'));
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 aP;in float aZ;in vec2 aT;in vec4 aC;uniform vec2 uV;uniform float uF;out vec2 vT;out vec4 vC;flat out highp float vZ;void main(){vT=aT;vC=aC;vZ=aZ;gl_Position=vec4(aP.x/uV.x*2.0-1.0,(1.0-aP.y/uV.y*2.0)*uF,0.0,1.0);}'));
   gl.attachShader(p, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float;uniform sampler2D uS;uniform float uPm;in vec2 vT;in vec4 vC;flat in highp float vZ;out vec4 oC;void main(){vec4 c=texture(uS,vT);c.rgb*=mix(c.a,1.0,uPm);oC=c*vC;gl_FragDepth=vZ;}'));   // uPm=0: картинка пришла без умножения на прозрачность — умножаем здесь; vZ — «номер фигуры»: глубина одна на всю фигуру
   const at = q => { gl.bindAttribLocation(q, 0, 'aP'); gl.bindAttribLocation(q, 1, 'aZ'); gl.bindAttribLocation(q, 2, 'aT'); gl.bindAttribLocation(q, 3, 'aC'); }; at(p);
   gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   const p0 = gl.createProgram();   // запасной шейдер без записи глубины (ступень пробы «без глубины»)
-  gl.attachShader(p0, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 aP;in vec2 aT;in vec4 aC;uniform vec2 uV;out vec2 vT;out vec4 vC;void main(){vT=aT;vC=aC;gl_Position=vec4(aP.x/uV.x*2.0-1.0,1.0-aP.y/uV.y*2.0,0.0,1.0);}'));
+  gl.attachShader(p0, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 aP;in vec2 aT;in vec4 aC;uniform vec2 uV;uniform float uF;out vec2 vT;out vec4 vC;void main(){vT=aT;vC=aC;gl_Position=vec4(aP.x/uV.x*2.0-1.0,(1.0-aP.y/uV.y*2.0)*uF,0.0,1.0);}'));
   gl.attachShader(p0, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision mediump float;uniform sampler2D uS;uniform float uPm;in vec2 vT;in vec4 vC;out vec4 oC;void main(){vec4 c=texture(uS,vT);c.rgb*=mix(c.a,1.0,uPm);oC=c*vC;}'));
   at(p0); gl.linkProgram(p0); if (!gl.getProgramParameter(p0, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p0));
   const p1 = gl.createProgram();   // глубина фигуры — прямо в положении вершины (обычный путь видеокарты); запись глубины из фрагмента (gl_FragDepth) роняла игру на iPhone
-  gl.attachShader(p1, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 aP;in float aZ;in vec2 aT;in vec4 aC;uniform vec2 uV;out vec2 vT;out vec4 vC;void main(){vT=aT;vC=aC;gl_Position=vec4(aP.x/uV.x*2.0-1.0,1.0-aP.y/uV.y*2.0,aZ*2.0-1.0,1.0);}'));
+  gl.attachShader(p1, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 aP;in float aZ;in vec2 aT;in vec4 aC;uniform vec2 uV;uniform float uF;out vec2 vT;out vec4 vC;void main(){vT=aT;vC=aC;gl_Position=vec4(aP.x/uV.x*2.0-1.0,(1.0-aP.y/uV.y*2.0)*uF,aZ*2.0-1.0,1.0);}'));
   gl.attachShader(p1, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision mediump float;uniform sampler2D uS;uniform float uPm;in vec2 vT;in vec4 vC;out vec4 oC;void main(){vec4 c=texture(uS,vT);c.rgb*=mix(c.a,1.0,uPm);oC=c*vC;}'));
   at(p1); gl.linkProgram(p1); if (!gl.getProgramParameter(p1, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p1));
-  GLR.pg = [p0, p1, p].map(q => ({ p: q, uV: gl.getUniformLocation(q, 'uV'), uS: gl.getUniformLocation(q, 'uS'), uPm: gl.getUniformLocation(q, 'uPm') }));   // по способу глубины: 0 — без неё, 1 — из вершины, 2 — из фрагмента
+  GLR.pg = [p0, p1, p].map(q => ({ p: q, uV: gl.getUniformLocation(q, 'uV'), uF: gl.getUniformLocation(q, 'uF'), uS: gl.getUniformLocation(q, 'uS'), uPm: gl.getUniformLocation(q, 'uPm') }));   // по способу глубины: 0 — без неё, 1 — из вершины, 2 — из фрагмента
   GLR.p = p; GLR.uV = gl.getUniformLocation(p, 'uV'); GLR.uS = gl.getUniformLocation(p, 'uS'); GLR.uPm = gl.getUniformLocation(p, 'uPm');
   GLR.vao = gl.createVertexArray(); gl.bindVertexArray(GLR.vao);
   GLR.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, GLR.vb);
@@ -4844,6 +4844,39 @@ function glrTex(src, now) {   // картинка → текстура (одна
   gl.bindTexture(gl.TEXTURE_2D, TER.tex);
   t = { t: tx, gen: GLR.gen, w, h, pm: bmp ? GLR.bmpPm : 1, u: FRAME, bytes: w * h * 4, dead: 0 }; try { src.__glr = t; } catch (e) { }
   GLR.texs.add(t); GLR.mem += t.bytes; GLR.ups = (GLR.ups || 0) + 1; return t;
+}
+function glrAtOn() { return !GLR.noAt && !GLR.atBad && GLR.live === FRAME && !!cx && cx === GLR.x; }   // можно ли сейчас печь картинки прямо в видеопамяти
+function glrAtPage() {   // новый лист атласа: картинка 2048×2048 в видеопамяти, в которую можно рисовать
+  const gl = GLR.gl, N = 2048; if (!gl) return null; const A = GLR.at || (GLR.at = []);
+  for (let i = A.length - 1; i >= 0; i--) if (A[i].tex.gen !== GLR.gen) A.splice(i, 1);   // листы прежнего контекста пропали вместе с ним
+  if (A.length >= 4) return null;
+  try { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, TER.tex);
+    if (!ok) { gl.deleteFramebuffer(fbo); gl.deleteTexture(t); GLR.atBad = 1; jrEv('атлас в видеопамяти недоступен: позы — по-старому, картинками'); return null; }
+    const pg = { tex: { t, w: N, h: N, pm: 1, gen: GLR.gen, bytes: N * N * 4, u: FRAME, dead: 0, pin: 1 }, fbo, gen: 1, use: FRAME, sh: [], y: 0 }; GLR.mem += pg.tex.bytes; A.push(pg); return pg;
+  } catch (e) { GLR.atBad = 1; jrEv('атлас в видеопамяти: ' + String(e && e.message || e).slice(0, 80)); return null; }
+}
+function glrAtFree() {   // листы атласа — из видеопамяти вон
+  const gl = GLR.gl; for (const pg of GLR.at || []) { if (pg.tex.gen === GLR.gen && gl) { try { gl.deleteFramebuffer(pg.fbo); gl.deleteTexture(pg.tex.t); } catch (e) { } GLR.mem -= pg.tex.bytes; } pg.tex.dead = 1; pg.gen++; } GLR.at = [];
+}
+function glrAtFit(pg, w, h) {   // место на листе: полки по высоте
+  for (const s of pg.sh) if (s.h >= h && s.h <= h * 1.3 + 4 && s.x + w <= 2048) { const x = s.x; s.x += w; return [x, s.y]; }
+  if (pg.y + h > 2048 || w > 2048) return null; const s = { y: pg.y, h, x: w }; pg.sh.push(s); pg.y += h; return [0, s.y];
+}
+function glrAtAlloc(w, h) {   // рамка w×h на листе атласа; null — места нет (тогда рисуем по-старому)
+  if (w > 1024 || h > 1024 || w < 1 || h < 1) return null; const A = GLR.at || (GLR.at = []); let pg = null, p = null;
+  for (const q of A) if (q.tex.gen === GLR.gen && (p = glrAtFit(q, w, h))) { pg = q; break; }
+  if (!pg) { pg = glrAtPage(); if (pg) p = glrAtFit(pg, w, h); }
+  if (!pg || !p) { let old = null; for (const q of A) if (q.tex.gen === GLR.gen && q.use < FRAME - 30 && (!old || q.use < old.use)) old = q;   // всё занято: лист, которым дольше всех не пользовались, — заново
+    if (!old) return null; old.gen++; old.sh = []; old.y = 0; pg = old; p = glrAtFit(pg, w, h); if (!p) return null; }
+  pg.use = FRAME; return { __at: pg, pgen: pg.gen, ax: p[0], ay: p[1], width: w, height: h };
+}
+function glrAtLive(s) { const pg = s.__at; if (pg.gen !== s.pgen || pg.tex.gen !== GLR.gen || pg.tex.dead) return false; pg.use = FRAME; pg.tex.u = FRAME; return true; }   // картинка ещё на листе? (заодно отметка «лист в деле»)
+function glrBake(s) {   // начать запись в рамку s: вернёт «холст», в который рисуют теми же командами (потом ничего закрывать не надо)
+  let b = GLR.xb; if (!b) { b = GLR.xb = glxMake(); b.bk = 1; } if (b.f !== FRAME) { b.f = FRAME; b.reset(); b.bounds(2048 / RS, 2048 / RS); GLR.bakes = 0; }
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = 'source-over'; b.setLineDash([]); b.slot(s.__at, s.ax, s.ay, s.width, s.height); GLR.bakes++; return b;
 }
 function glrSweep() {   // картинки, которые давно не рисовались, — из видеопамяти вон (понадобятся — загрузятся снова); закреплённые (плитки гор) живут по своим правилам
   GLR.swF = FRAME; const age = GLR.mem > 160e6 ? 150 : 900;
@@ -4887,34 +4920,41 @@ function glrGuard(on) {   // метка «идёт игра с новым рен
 }
 function glrLog(step) {   // «чёрный ящик»: последнее состояние нового рендера; после вылета покажется в журнале и под кнопкой «Рендер»
   if (window.__glrOn || PT.on) return;
-  try { const m = memNow(); localStorage.setItem('hibara_r3log', JSON.stringify({ step, f: GLR.gN | 0, s: GLR.g0 > 0 ? Math.round((performance.now() - GLR.g0) / 100) / 10 : 0, tri: GLR.last | 0, vtx: GLR.vtx | 0, dc: GLR.dc | 0, tex: GLR.texs ? GLR.texs.size : 0, vm: Math.round((GLR.mem || 0) / 1048576), mem: Math.round(m.all), fps: PERF.fps, rs: RS, q: QMODE, p: paused ? 1 : 0, st: GLR.pr ? GLR.pr.i + 1 : 0, ps: GLR.pr ? Math.round(GLR.pr.t * 10) / 10 : 0, sid: GLR.pr ? GLR.pr.id : '', sn: GLR.pr ? GLR.pr.nm : '', zm: GLR.zm | 0, upm: GLR.upm | 0 })); } catch (e) { }
+  try { const m = memNow(); localStorage.setItem('hibara_r3log', JSON.stringify({ step, f: GLR.gN | 0, s: GLR.g0 > 0 ? Math.round((performance.now() - GLR.g0) / 100) / 10 : 0, tri: GLR.last | 0, vtx: GLR.vtx | 0, dc: GLR.dc | 0, tex: GLR.texs ? GLR.texs.size : 0, vm: Math.round((GLR.mem || 0) / 1048576), mem: Math.round(m.all), fps: PERF.fps, rs: RS, q: QMODE, p: paused ? 1 : 0, st: GLR.pr ? GLR.pr.i + 1 : 0, ps: GLR.pr ? Math.round(GLR.pr.t * 10) / 10 : 0, sid: GLR.pr ? GLR.pr.id : '', sn: GLR.pr ? GLR.pr.nm : '', zm: GLR.zm | 0, upm: GLR.upm | 0, at: GLR.noAt || GLR.atBad ? 0 : 1 })); } catch (e) { }
 }
 function glrLogText(js) {   // запись «чёрного ящика» словами
   try { const o = JSON.parse(js); return `последняя запись: «${o.step}», кадр ${o.f}, ${o.s} с после включения, треугольников ${o.tri}, вызовов ${o.dc}, картинок ${o.tex} (${o.vm} МБ), память игры ${o.mem} МБ, ${o.fps} к/с, чёткость ${o.rs}×, графика ${o.q}${o.p ? ', меню открыто' : ''}${o.st ? ', ступень пробы ' + o.st + ' («' + (o.sn || '') + '», ' + o.ps + ' с)' : ''}${o.zm !== undefined ? ', глубина ' + ['нет', 'из вершины', 'из фрагмента'][o.zm] : ''}`; } catch (e) { return ''; }
 }
-function glrCfg() {   // что этот телефон выдерживает (выясняется пробой и запоминается): способ глубины и способ обновления картинок
-  let z = 1, up = 1; try { const a = localStorage.getItem('hibara_r3z'), b = localStorage.getItem('hibara_r3up'); if (a === '0') z = 0; else if (a === '2') z = 2; if (b === '2') up = 2; } catch (e) { }
-  if (window.__glrZ !== undefined) z = window.__glrZ | 0; if (window.__glrUp) up = window.__glrUp | 0; return { z, up };
+function glrCfg() {   // что этот телефон выдерживает (выясняется пробой и запоминается): способ глубины, способ обновления картинок, атлас поз в видеопамяти
+  let z = 1, up = 1, at = 1; try { const a = localStorage.getItem('hibara_r3z'), b = localStorage.getItem('hibara_r3up'); if (a === '0') z = 0; else if (a === '2') z = 2; if (b === '2') up = 2; if (localStorage.getItem('hibara_r3at') === '0') at = 0; } catch (e) { }
+  if (window.__glrZ !== undefined) z = window.__glrZ | 0; if (window.__glrUp) up = window.__glrUp | 0; if (window.__glrAt !== undefined) at = window.__glrAt | 0; return { z, up, at };
 }
-function glrProbeSteps() {   // проба по ступеням: метка, название, секунд игры, мир по-старому, без света, способ глубины, без обновления картинок, способ обновления
-  const k = glrCfg(), S = [['base', 'земля видеокартой, мир по-старому, без света (ночь будет светлой)', 4, 1, 1, 0, 1, 1], ['light', 'добавлен свет', 4, 1, 0, 0, 1, 1], ['glx0', 'весь мир видеокартой, без глубины', 6, 0, 0, 0, 1, 1]];
-  if (k.z === 1) S.push(['z1', 'добавлена глубина (новым способом)', 12, 0, 0, 1, 1, 1]); else if (k.z === 2) S.push(['z2', 'добавлена глубина (прежним способом)', 12, 0, 0, 2, 1, 1]);
-  if (k.up === 1) S.push(['up1', 'добавлено обновление картинок — рендер полный', 12, 0, 0, k.z, 0, 1]); else S.push(['up2', 'добавлено обновление картинок (запасным способом) — рендер полный', 12, 0, 0, k.z, 0, 2]);
-  return S;
+function glrAtCfg() { const k = glrCfg(); return !!k.at && (!!window.__glrOn || window.__glrAt !== undefined || glrProbePassed().has('at1')); }   // атлас поз включается только после того, как прошёл свою ступень пробы
+function glrProbePassed() {   // какие ступени пробы этот телефон уже прошёл
+  const P = new Set(); try { for (const id of (localStorage.getItem('hibara_r3p') || '').split(',')) if (id) P.add(id); if (localStorage.getItem('hibara_r3ok') === '1') for (const id of ['base', 'light', 'glx0', 'z1', 'z2', 'up1', 'up2']) P.add(id); } catch (e) { } return P;
 }
-function glrProbeWant() { if (window.__glrOn && !window.__glrProbe) return false; if (PT.on) return false; try { return localStorage.getItem('hibara_r3ok') !== '1'; } catch (e) { return false; } }
-function glrProbeSet(i) {   // включить ступень i (с нуля); −1 — проба окончена или снята. Новый рендер включается по частям: если игру выбросит, запись «чёрного ящика» скажет, на какой части, и при следующем включении эта часть заменится запасной
-  const S = glrProbeSteps(), q = i >= 0 && i < S.length ? S[i] : null, k = glrCfg();
-  GLR.noX = q ? q[3] : 0; GLR.noLm = q ? q[4] : 0; GLR.zm = q ? q[5] : k.z; GLR.noUp = q ? q[6] : 0; GLR.upm = q ? q[7] : k.up; GLR.pr = q ? { i, t: 0, id: q[0], nm: q[1], sec: q[2], n: S.length } : null;
+function glrProbeSteps() {   // оставшиеся ступени пробы: метка, название, секунд игры, мир по-старому, без света, способ глубины, без обновления картинок, способ обновления, атлас поз
+  const k = glrCfg(), S = [['base', 'земля видеокартой, мир по-старому, без света (ночь будет светлой)', 4, 1, 1, 0, 1, 1, 0], ['light', 'добавлен свет', 4, 1, 0, 0, 1, 1, 0], ['glx0', 'весь мир видеокартой, без глубины', 6, 0, 0, 0, 1, 1, 0]];
+  if (k.z === 1) S.push(['z1', 'добавлена глубина (новым способом)', 12, 0, 0, 1, 1, 1, 0]); else if (k.z === 2) S.push(['z2', 'добавлена глубина (прежним способом)', 12, 0, 0, 2, 1, 1, 0]);
+  if (k.up === 1) S.push(['up1', 'добавлено обновление картинок', 12, 0, 0, k.z, 0, 1, 0]); else S.push(['up2', 'добавлено обновление картинок (запасным способом)', 12, 0, 0, k.z, 0, 2, 0]);
+  if (k.at) S.push(['at1', 'позы существ пекутся прямо в видеопамяти', 14, 0, 0, k.z, 0, k.up, 1]);
+  const P = glrProbePassed(); return S.filter(q => !P.has(q[0]));
+}
+function glrProbeWant() { if (window.__glrOn && !window.__glrProbe) return false; if (PT.on) return false; return glrProbeSteps().length > 0; }
+function glrProbeSet(i) {   // включить ступень i из оставшихся (с нуля); −1 — проба окончена или снята. Новое включается по частям: если игру выбросит, запись «чёрного ящика» скажет, на какой части, и при следующем включении эта часть заменится запасной
+  const S = i >= 0 ? glrProbeSteps() : [], q = i >= 0 && i < S.length ? S[i] : null, k = glrCfg(), wait = !q && i === -2;
+  GLR.noX = q ? q[3] : 0; GLR.noLm = q ? q[4] : 0; GLR.zm = q ? q[5] : k.z; GLR.noUp = q ? q[6] : 0; GLR.upm = q ? q[7] : k.up; GLR.noAt = q ? !q[8] : !glrAtCfg(); GLR.pr = q ? { i, t: 0, id: q[0], nm: q[1], sec: q[2], n: S.length } : null;
   if (GLR.noLm && GLR.dom) glrLightOff();
   if (!GLR.prEl) { GLR.prEl = document.createElement('div'); GLR.prEl.style.cssText = 'position:fixed;left:50%;top:24%;transform:translateX(-50%);z-index:60;width:84vw;max-width:420px;background:rgba(8,12,16,.78);color:#dfe8ef;font:12px/1.35 sans-serif;padding:6px 10px;border-radius:8px;pointer-events:none;text-align:center'; }
-  if (q) { GLR.prEl.textContent = `Проба нового рендера, ступень ${i + 1} из ${S.length}: ${q[1]}. Просто играйте. Если игру выбросит — откройте её снова и включите новый рендер ещё раз: он пойдёт в обход сбойной части.`; if (!GLR.prEl.parentNode) document.body.appendChild(GLR.prEl); if (i > 0) glrLog('ступень ' + (i + 1)); }
+  if (q) { GLR.prEl.textContent = `Проба нового рендера${S.length > 1 ? ', ступень ' + (i + 1) + ' из ' + S.length : ''}: ${q[1]}. Просто играйте ${q[2]} с. Если игру выбросит — откройте её снова и включите новый рендер ещё раз: он пойдёт в обход сбойной части.`; if (!GLR.prEl.parentNode) document.body.appendChild(GLR.prEl); if (i > 0) glrLog('ступень ' + (i + 1)); }
   else if (GLR.prEl.parentNode) GLR.prEl.remove();
 }
+function glrProbeDone(id) { try { const P = glrProbePassed(); P.add(id); localStorage.setItem('hibara_r3p', [...P].join(',')); } catch (e) { } }
 function glrCrashNote(js) {   // запуск после вылета: по записи «чёрного ящика» решаем, чем заменить сбойную часть. Возвращает пояснение игроку
   let o = null; try { o = JSON.parse(js); } catch (e) { } if (!o || !o.sid) return 'в прошлый раз игру с новым рендером выбросило — включён старый';
   try { if (o.sid === 'z1' || o.sid === 'z2') { localStorage.setItem('hibara_r3z', '0'); return 'в прошлый раз игру выбросило на ступени «глубина» — она отключена. Включите новый рендер ещё раз: он пойдёт без неё'; }
-    if (o.sid === 'up1') { localStorage.setItem('hibara_r3up', '2'); return 'в прошлый раз игру выбросило на ступени «обновление картинок» — выбран запасной способ. Включите новый рендер ещё раз'; } } catch (e) { }
+    if (o.sid === 'up1') { localStorage.setItem('hibara_r3up', '2'); return 'в прошлый раз игру выбросило на ступени «обновление картинок» — выбран запасной способ. Включите новый рендер ещё раз'; }
+    if (o.sid === 'at1') { localStorage.setItem('hibara_r3at', '0'); return 'в прошлый раз игру выбросило на ступени «позы в видеопамяти» — она отключена. Включите новый рендер ещё раз: он пойдёт без неё'; } } catch (e) { }
   return 'в прошлый раз игру с новым рендером выбросило на ступени «' + (o.sn || o.sid) + '» — включён старый';
 }
 function glrFault(e, where) {   // новый рендер подвёл: выключить до конца сеанса, игра идёт дальше по-старому; причина — в журнале и на кнопке
@@ -4927,9 +4967,10 @@ function glrSet(on) {   // переключатель «Рендер: новый
 }
 function glrName() { return !GLR.want ? 'старый' : GLR.fail ? 'старый (новый не запустился)' : 'новый (проба)'; }
 function glrWhy() { return GLR.fail || GLR.boot || ''; }
+function glrCfgText() { return 'глубина ' + ['нет', 'из вершины', 'из фрагмента'][GLR.zm | 0] + ', позы в видеопамяти: ' + (GLR.noAt || GLR.atBad ? 'нет' : 'да') + (GLR.upm === 2 ? ', обновление картинок запасное' : ''); }
 function GlrP() { this.c = []; }   // запись пути (вместо Path2D), когда рисует видеокарта
 function glrPath() {   // путь под нынешний холст: обычный Path2D или запись для видеокарты
-  if (cx !== GLR.x || !GLR.x) return new Path2D();
+  if (!cx || !cx.glx) return new Path2D();
   if (!GlrP.prototype.moveTo) { const q = GlrP.prototype;
     q.moveTo = function (x, y) { this.c.push(0, x, y); }; q.lineTo = function (x, y) { this.c.push(1, x, y); };
     q.quadraticCurveTo = function (a, b, x, y) { this.c.push(2, a, b, x, y); }; q.bezierCurveTo = function (a, b, c, d, x, y) { this.c.push(3, a, b, c, d, x, y); };
@@ -4951,7 +4992,7 @@ function glrTexUp(t, src) {   // обновить уже загруженную 
   if (GLR.reF !== FRAME) { GLR.reF = FRAME; GLR.reA = 0; GLR.reN = 0; } GLR.reA += w * h; GLR.reN++;
 }
 function glxMake() {   // «холст» видеокарты: те же команды, что у 2D-холста; фигуры режутся на треугольники и уходят одной пачкой в конце кадра
-  let cap = 0, F = null, U = null, vn = 0, icap = 0, I = null, inn = 0;   // вершины (x y z u v цвет) и индексы
+  let cap = 0, F = null, U = null, vn = 0, icap = 0, I = null, inn = 0, BW = 0, BH = 0;   // BW, BH — границы полотна в точках (экран или лист атласа)   // вершины (x y z u v цвет) и индексы
   let FI = new Uint32Array(8192), fn = 0;   // кайма сглаживания: дорисовывается после сплошной части фигуры
   let op = 0, zc = 0, zs = 1 / 4194304, zmax = 4000000;   // у каждой фигуры своя глубина: внутри одной фигуры точка красится один раз (как у 2D-холста), сколько бы кусков ни наложилось
   const RT = [], RB = [], RI = [], RC = [], RSC = [], RV = []; let rn = 0, rt, rb = -1, scCh = false, sc = null, clipD = false;   // пачки: текстура, смешение, начало, команда, ножницы
@@ -4960,8 +5001,8 @@ function glxMake() {   // «холст» видеокарты: те же ком�
   let EX = new Float32Array(512), EY = new Float32Array(512), NXT = new Int32Array(512), PRV = new Int32Array(512), DB = new Float32Array(1024);
   let pT = null, pC = 0, pG = false, pua = 0, pub = 0, puc = .5, pva = 0, pvb = 0, pvc = .5, gA = 1;   // чем красим: текстура, цвет, раскладка перехода
   let sHi = 0, sHo = 0, sThick = false, sCap = 0, sJoin = 0;
-  const stack = []; let sp = 0; const CC = new Map(), GRC = new Map(), TXC = new Map(); let nc = null, tg = null;
-  const X = { glx: 1, canvas: cv, globalAlpha: 1, fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', miterLimit: 10, lineDashOffset: 0, globalCompositeOperation: 'source-over', font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', imageSmoothingEnabled: true, imageSmoothingQuality: 'low', shadowBlur: 0, shadowColor: '', shadowOffsetX: 0, shadowOffsetY: 0, filter: 'none', miss: 0, over: 0 };
+  const stack = []; let sp = 0; const CC = new Map(), GRC = new Map(), TXC = new Map(); let nc = null, tg = null, tA = 1;
+  const X = { glx: 1, canvas: cv, globalAlpha: 1, fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', miterLimit: 10, lineDashOffset: 0, globalCompositeOperation: 'source-over', font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', imageSmoothingEnabled: true, imageSmoothingQuality: 'low', shadowBlur: 0, shadowColor: '', shadowOffsetX: 0, shadowOffsetY: 0, filter: 'none', miss: 0, over: 0, bk: 0, f: -1 };
   function need(nv, ni) {
     if (vn + nv > cap) { let n = Math.max(16384, cap); while (n < vn + nv) n *= 2; const buf = new ArrayBuffer(n * 24), F2 = new Float32Array(buf), U2 = new Uint32Array(buf); if (U) U2.set(U.subarray(0, vn * 6)); F = F2; U = U2; cap = n; }
     if (inn + ni > icap) { let n = Math.max(32768, icap); while (n < inn + ni) n *= 2; const I2 = new Uint32Array(n); if (I) I2.set(I.subarray(0, inn)); I = I2; icap = n; }
@@ -5080,7 +5121,7 @@ function glxMake() {   // «холст» видеокарты: те же ком�
     if (n < 3) return; growE(n);
     let A = 0, pos = 0, neg = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (let i = 0; i < n; i++) { const p = i0 + i * 2, q = i0 + ((i + 1) % n) * 2, xi = P[p], yi = P[p + 1], dx = P[q] - xi, dy = P[q + 1] - yi, L = Math.hypot(dx, dy) || 1; A += xi * P[q + 1] - P[q] * yi; EX[i] = dx / L; EY[i] = dy / L; if (xi < x0) x0 = xi; if (xi > x1) x1 = xi; if (yi < y0) y0 = yi; if (yi > y1) y1 = yi; }
-    if (Math.abs(A) < 1e-6 || x1 < -8 || y1 < -8 || x0 > W + 8 || y0 > H + 8) return;
+    if (Math.abs(A) < 1e-6 || x1 < -8 || y1 < -8 || x0 > BW + 8 || y0 > BH + 8) return;
     for (let i = 0; i < n; i++) { const j = (i + 1) % n, cr = EX[i] * EY[j] - EY[i] * EX[j]; if (cr > 1e-6) pos++; else if (cr < -1e-6) neg++; }
     const sg = A > 0 ? 1 : -1, h = aa ? .5 / RS : 0, ins = aa ? Math.min(h, Math.min(x1 - x0, y1 - y0) * .25) : 0, k = aa ? 2 : 1;
     need(n * k, (n - 2) * 3); if (aa) needF(n * 6); const v = vn;
@@ -5151,26 +5192,29 @@ function glxMake() {   // «холст» видеокарты: те же ком�
   X.getLineDash = function () { return dash ? dash.slice() : []; };
   // ---- картинки и надписи ----
   X.drawImage = function (src, p1, p2, p3, p4, p5, p6, p7, p8) {
-    let A = X.globalAlpha; if (!(A > .003) || !src || vn > 1500000) return; if (A > 1) A = 1; const t = tx(src); if (!t) return;
+    let A = X.globalAlpha; if (!(A > .003) || !src || vn > 1500000) return; if (A > 1) A = 1; const at = src.__at, t = at ? at.tex : tx(src); if (!t) return;   // src.__at — картинка лежит на листе атласа в видеопамяти (glrAtAlloc)
     let u0 = 0, v0 = 0, u1 = 1, v1 = 1, dx = p1, dy = p2, dw = t.w, dh = t.h;
-    if (p5 !== undefined) { u0 = p1 / t.w; v0 = p2 / t.h; u1 = (p1 + p3) / t.w; v1 = (p2 + p4) / t.h; dx = p5; dy = p6; dw = p7; dh = p8; } else if (p3 !== undefined) { dw = p3; dh = p4; }
+    if (at) { const ax = src.ax, ay = src.ay; dw = src.width; dh = src.height;
+      if (p5 !== undefined) { u0 = (ax + p1) / t.w; v0 = (ay + p2) / t.h; u1 = (ax + p1 + p3) / t.w; v1 = (ay + p2 + p4) / t.h; dx = p5; dy = p6; dw = p7; dh = p8; } else { u0 = ax / t.w; v0 = ay / t.h; u1 = (ax + dw) / t.w; v1 = (ay + dh) / t.h; if (p3 !== undefined) { dw = p3; dh = p4; } } }
+    else if (p5 !== undefined) { u0 = p1 / t.w; v0 = p2 / t.h; u1 = (p1 + p3) / t.w; v1 = (p2 + p4) / t.h; dx = p5; dy = p6; dw = p7; dh = p8; } else if (p3 !== undefined) { dw = p3; dh = p4; }
     const al = Math.round(A * 255), c = (al | al << 8 | al << 16 | al << 24) >>> 0, x1 = dx + dw, y1 = dy + dh;
     opn(); st(t, bm()); need(4, 6); const v = vq(ma * dx + mc * dy + me, mb * dx + md * dy + mf, u0, v0, c); vq(ma * x1 + mc * dy + me, mb * x1 + md * dy + mf, u1, v0, c); vq(ma * x1 + mc * y1 + me, mb * x1 + md * y1 + mf, u1, v1, c); vq(ma * dx + mc * y1 + me, mb * dx + md * y1 + mf, u0, v1, c); quadI(v);
   };
   function textSpr(str, stroke) {   // надпись — картинкой (рисует сам браузер), потом как обычный спрайт
     const res = clamp(Math.ceil(Math.sqrt(Math.abs(ma * md - mb * mc)) * RS * 4) / 4, .5, 4), sty = stroke ? X.strokeStyle : X.fillStyle;
-    const key = (stroke ? 'S' + X.lineWidth + '|' + X.lineJoin + '|' : 'F') + (typeof sty === 'string' ? sty : '#fff') + '|' + X.font + '|' + X.textAlign + '|' + X.textBaseline + '|' + res + '|' + str;
-    let q = TXC.get(key); if (q) { q.u = FRAME; return q; }
+    const pc = typeof sty === 'string' ? col(sty) : 0xffffffff, rgb = 'rgb(' + (pc & 255) + ',' + (pc >> 8 & 255) + ',' + (pc >> 16 & 255) + ')';
+    const key = (stroke ? 'S' + X.lineWidth + '|' + X.lineJoin + '|' : 'F') + rgb + '|' + X.font + '|' + X.textAlign + '|' + X.textBaseline + '|' + res + '|' + str;
+    let q = TXC.get(key); tA = (pc >>> 24) / 255; if (q) { q.u = FRAME; return q; }
     if (!tg) tg = document.createElement('canvas').getContext('2d'); tg.font = X.font;
     const mw = tg.measureText(str).width, fs = +(/([\d.]+)px/.exec(X.font) || [0, 10])[1], lw = stroke ? X.lineWidth : 0, hw = Math.min(1024, Math.ceil((mw + lw + 4) * res) || 8), hh = Math.min(512, Math.ceil((fs * 1.5 + lw + 4) * res) || 8);
     const c = document.createElement('canvas'); c.width = hw * 2; c.height = hh * 2; const g = c.getContext('2d'); g.setTransform(res, 0, 0, res, hw, hh); g.font = X.font; g.textAlign = X.textAlign; g.textBaseline = X.textBaseline;
-    if (stroke) { g.strokeStyle = typeof sty === 'string' ? sty : '#fff'; g.lineWidth = X.lineWidth; g.lineJoin = X.lineJoin; g.strokeText(str, 0, 0); } else { g.fillStyle = typeof sty === 'string' ? sty : '#fff'; g.fillText(str, 0, 0); }
+    if (stroke) { g.strokeStyle = rgb; g.lineWidth = X.lineWidth; g.lineJoin = X.lineJoin; g.strokeText(str, 0, 0); } else { g.fillStyle = rgb; g.fillText(str, 0, 0); }
     q = { cv: c, w: hw * 2 / res, h: hh * 2 / res, u: FRAME };
     if (TXC.size > 260) for (const [k2, o] of TXC) if (o.u < FRAME - 90) { glrTexFree(o.cv.__glr); TXC.delete(k2); }
     TXC.set(key, q); return q;
   }
-  X.fillText = function (s, x, y) { const q = textSpr('' + s, false); X.drawImage(q.cv, x - q.w / 2, y - q.h / 2, q.w, q.h); };
-  X.strokeText = function (s, x, y) { const q = textSpr('' + s, true); X.drawImage(q.cv, x - q.w / 2, y - q.h / 2, q.w, q.h); };
+  X.fillText = function (s, x, y) { const q = textSpr('' + s, false), a = X.globalAlpha; X.globalAlpha = a * tA; X.drawImage(q.cv, x - q.w / 2, y - q.h / 2, q.w, q.h); X.globalAlpha = a; };
+  X.strokeText = function (s, x, y) { const q = textSpr('' + s, true), a = X.globalAlpha; X.globalAlpha = a * tA; X.drawImage(q.cv, x - q.w / 2, y - q.h / 2, q.w, q.h); X.globalAlpha = a; };
   X.measureText = function (s) { if (!tg) tg = document.createElement('canvas').getContext('2d'); tg.font = X.font; return tg.measureText(s); };
   X.createLinearGradient = function (x0, y0, x1, y1) { return { gk: 1, x0, y0, x1, y1, r0: 0, r1: 1, s: [], addColorStop: gAdd }; };
   X.createRadialGradient = function (x0, y0, r0, x1, y1, r1) { return { gk: 2, x0, y0, x1, y1, r0, r1, s: [], addColorStop: gAdd }; };
@@ -5194,7 +5238,7 @@ function glxMake() {   // «холст» видеокарты: те же ком�
   function full(z) { need(4, 6); const z0 = zc; zc = z; const v = vq(-4, -4, .5, .5, 0xffffffff); vq(W + 4, -4, .5, .5, 0xffffffff); vq(W + 4, H + 4, .5, .5, 0xffffffff); vq(-4, H + 4, .5, .5, 0xffffffff); quadI(v); zc = z0; }
   function clipEnd() { const w = glrWhite(); if (!w || !GLR.dz) return; opn(); run(w, 0, 2); full(zc); rt = undefined; }
   X.clip = function () {
-    if (sn < 1) return;
+    if (sn < 1 || X.bk) return;   /* при записи в атлас обрезка — рамка самой картинки */
     if (sn === 1) { let n = pn >> 1; if (n === 5 && Math.abs(P[0] - P[8]) < .01 && Math.abs(P[1] - P[9]) < .01) n = 4;
       if (n === 4) { const e = .01, q = (i, j) => Math.abs(P[i] - P[j]) < e;
         if ((q(0, 6) && q(2, 4) && q(1, 3) && q(5, 7)) || (q(0, 2) && q(4, 6) && q(1, 7) && q(3, 5))) {   // прямоугольник по осям — «ножницы»
@@ -5219,7 +5263,27 @@ function glxMake() {   // «холст» видеокарты: те же ком�
         else U[o + 5] = (Math.round((q & 255) * .576 * al) | Math.round((q >> 8 & 255) * .63 * al) << 8 | Math.round((q >> 16 & 255) * .677 * al) << 16 | Math.round(a * al) << 24) >>> 0; } }
     vn += nv; inn += ni; rn += nr; op += op - m.op; zc = op * zs; rt = undefined;
   };
-  X.reset = function () { X.over = 0; vn = 0; inn = 0; rn = 0; fn = 0; op = 0; zc = 0; rt = undefined; rb = -1; sc = null; scCh = false; clipD = false; sp = 0; ma = 1; mb = 0; mc = 0; md = 1; me = 0; mf = 0; dash = null; pn = 0; sn = 0; sb = 0; pend = false;
+  X.slot = function (pg, x, y, w, h) { sc = [x, y, w, h]; run(pg, 0, 4); rt = undefined; scCh = false; };   // запись в атлас: дальше рисуем в рамку (x, y, w, h) листа pg; рамка сначала очищается
+  X.bounds = function (w, h) { BW = w; BH = h; };
+  X.flushAt = function () {   // накопленные «записи в атлас» — в листы атласа (до вывода самого кадра: кадр уже ссылается на эти картинки)
+    const nI = inn, nV = vn, nr = rn; vn = 0; inn = 0; rn = 0; fn = 0; rt = undefined; rb = -1; if (!nr || !glrInit()) return 0; const gl = GLR.gl, PG = GLR.pg[0];
+    gl.bindVertexArray(GLR.vao); gl.bindBuffer(gl.ARRAY_BUFFER, GLR.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, GLR.ib);
+    if (!(GLR.vcap >= nV)) { let c = 65536; while (c < nV) c *= 2; GLR.vcap = c; gl.bufferData(gl.ARRAY_BUFFER, c * 24, gl.DYNAMIC_DRAW); }
+    if (!(GLR.icapG >= nI)) { let c = 131072; while (c < nI) c *= 2; GLR.icapG = c; gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, c * 4, gl.DYNAMIC_DRAW); }
+    if (nV) gl.bufferSubData(gl.ARRAY_BUFFER, 0, F.subarray(0, nV * 6)); if (nI) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, I.subarray(0, nI));
+    const cc = gl.getParameter(gl.COLOR_CLEAR_VALUE), vp = gl.getParameter(gl.VIEWPORT);
+    gl.useProgram(PG.p); gl.uniform1i(PG.uS, 0); gl.uniform1f(PG.uF, -1); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.enable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0);
+    let tex = null, bl = -1, pm = -1, pg = null, n = 0;
+    for (let k = 0; k < nr; k++) { const i0 = RI[k], i1 = k + 1 < nr ? RI[k + 1] : nI, cmd = RC[k], s = RSC[k], t = RT[k]; RT[k] = null; RSC[k] = null;
+      if (cmd === 4) { pg = t && t.fbo && t.tex.gen === GLR.gen ? t : null; if (pg) { gl.bindFramebuffer(gl.FRAMEBUFFER, pg.fbo); gl.viewport(0, 0, pg.tex.w, pg.tex.h); gl.uniform2f(PG.uV, pg.tex.w / RS, pg.tex.h / RS); gl.scissor(s[0], s[1], s[2], s[3]); gl.clear(gl.COLOR_BUFFER_BIT); n++; } continue; }
+      if (!pg || cmd || i1 <= i0 || !t || t.dead || t.gen !== GLR.gen || !s) continue; gl.scissor(s[0], s[1], s[2], s[3]);
+      if (t !== tex) { tex = t; gl.bindTexture(gl.TEXTURE_2D, t.t); if (t.pm !== pm) { pm = t.pm; gl.uniform1f(PG.uPm, pm); } }
+      const b = RB[k]; if (b !== bl) { bl = b; if (b === 1) gl.blendFunc(gl.ONE, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+      gl.drawElements(gl.TRIANGLES, i1 - i0, gl.UNSIGNED_INT, i0 * 4); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(vp[0], vp[1], vp[2], vp[3]); gl.clearColor(cc[0], cc[1], cc[2], cc[3]); gl.uniform1f(PG.uF, 1);
+    gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, TER.tex); return n;
+  };
+  X.reset = function () { X.over = 0; BW = W; BH = H; vn = 0; inn = 0; rn = 0; fn = 0; op = 0; zc = 0; rt = undefined; rb = -1; sc = null; scCh = false; clipD = false; sp = 0; ma = 1; mb = 0; mc = 0; md = 1; me = 0; mf = 0; dash = null; pn = 0; sn = 0; sb = 0; pend = false;
     X.globalAlpha = 1; X.fillStyle = '#000'; X.strokeStyle = '#000'; X.lineWidth = 1; X.lineCap = 'butt'; X.lineJoin = 'miter'; X.globalCompositeOperation = 'source-over'; X.lineDashOffset = 0; X.font = '10px sans-serif'; X.textAlign = 'start'; X.textBaseline = 'alphabetic';
     const db = GLR.dz | 0; if (db >= 24) { zs = 1 / 4194304; zmax = 4000000; } else { zs = 1 / 16384; zmax = 16000; } };
   X.count = function () { return inn; };
@@ -5230,7 +5294,7 @@ function glxMake() {   // «холст» видеокарты: те же ком�
     if (!(GLR.vcap >= nV)) { let c = 65536; while (c < nV) c *= 2; GLR.vcap = c; gl.bufferData(gl.ARRAY_BUFFER, c * 24, gl.DYNAMIC_DRAW); }   // память под вершины выделяется один раз (и растёт вдвое), а не заново каждый кадр
     if (!(GLR.icapG >= nI)) { let c = 131072; while (c < nI) c *= 2; GLR.icapG = c; gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, c * 4, gl.DYNAMIC_DRAW); }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, F.subarray(0, nV * 6)); gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, I.subarray(0, nI));
-    gl.useProgram(PG.p); gl.uniform2f(PG.uV, W, H); gl.uniform1i(PG.uS, 0); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.BLEND);
+    gl.useProgram(PG.p); gl.uniform2f(PG.uV, W, H); gl.uniform1f(PG.uF, 1); gl.uniform1i(PG.uS, 0); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.BLEND);
     if (dep) { gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.GREATER); gl.clearDepth(0); gl.clear(gl.DEPTH_BUFFER_BIT); }
     let tex = null, bl = -1, pm = -1, dc = 0, cs = null;
     for (let k = 0; k < nr; k++) { const i0 = RI[k], i1 = k + 1 < nr ? RI[k + 1] : nI, cmd = RC[k], s = RSC[k], t = RT[k]; RT[k] = null; RSC[k] = null;
@@ -5718,7 +5782,7 @@ function drawAlly(a) {
   if (o.w === 'bow') o.dr = a.cd > 0 ? clamp(1 - a.cd / .5, 0, 1) : (G.lt ? 1 : 0);
   { if ((G.wtT = (G.wtT || 0) - FDT) <= 0) { G.wtT = .5; G.wt = workTool(a); }   // за работой: в руках инструмент, мерные удары, щепки и крошка
     if (G.wt) { o.w = G.wt[0]; if ((G.wk = (G.wk === undefined ? Math.random() : G.wk) - FDT) <= 0) { G.wk = G.wt[1] * (.85 + Math.random() * .3); a.sw = .2; workFx(a, G.wt[2]); } } }
-  { const rf = reflBegin(rw, X, Y, 1.5); paintMan(cx, X, Y, k, G.ba, o); if (rf) reflEnd(); }
+  { const rf = reflBegin(rw, X, Y, 1.5); if (!(glrAtOn() && manCached(G, X, Y, k, G.ba, o, 'A' + a.skin + a.hair + (a.fem ? 'f' : 'm') + a.cloth + (o.shield ? 's' : '') + o.w))) paintMan(cx, X, Y, k, G.ba, o); if (rf) reflEnd(); }
   if (a.moving) printStep(a, G.ba, G, 1, 3);
   cx.font = `${Math.round(k * .34)}px system-ui`; cx.textAlign = 'center'; cx.fillStyle = 'rgba(0,0,0,.6)'; cx.fillText(a.name, X + 1, Y - k * .58 + 1); cx.fillStyle = '#e8f0ff'; cx.fillText(a.name, X, Y - k * .58);
   if (a.hp < a.maxhp) { const bw = k * .8; cx.fillStyle = 'rgba(0,0,0,.6)'; cx.fillRect(X - bw / 2, Y - k * .5, bw, 3); cx.fillStyle = '#5ac46a'; cx.fillRect(X - bw / 2, Y - k * .5, bw * Math.max(0, a.hp / a.maxhp), 3); }
@@ -7341,23 +7405,36 @@ function mscBake(o, k, sb, part, st, ln) {
   paintMan(g, ox / f, oy / f, k, 0, Object.assign({}, o, { step: st, lean: ln, br: 0, hd: 0, at: null, sw: 0, flash: false, rc: 0, part, noW: o.w === 'sling' }));
   c.ox = ox; c.oy = oy; c.u = FRAME; c.px = w * h; MSC.px += c.px; MSC.bake++; return c;
 }
+function mscBakeGl(o, k, sb, part, st, ln) {   // то же, но картинка печётся прямо в видеопамяти, в лист атласа: ни холста, ни заливки в видеокарту (новый рендер)
+  const s = k * (o.sc || 1), wb = MSW[o.w] || [1.6, 1.1], B = part === 'head' ? [-.24, .35, -.45, .45] : [-.54, wb[0] + .03, -.48, Math.max(.48, wb[1] + .03)];
+  const w = Math.ceil((B[1] - B[0]) * sb) + 2, h = Math.ceil((B[3] - B[2]) * sb) + 2, c = glrAtAlloc(w, h); if (!c) return null;
+  const g = glrBake(c), f = sb / s, ox = 1 - B[0] * sb, oy = 1 - B[2] * sb, keep = cx; g.setTransform(f, 0, 0, f, c.ax, c.ay); cx = g;
+  try { paintMan(g, ox / f, oy / f, k, 0, Object.assign({}, o, { step: st, lean: ln, br: 0, hd: 0, at: null, sw: 0, flash: false, rc: 0, part, noW: o.w === 'sling' })); } finally { cx = keep; }
+  c.ox = ox; c.oy = oy; MSC.bake++; return c;
+}
 function mscTrim() {   // память под картинки ограничена: давно не нужные — прочь
   const a = []; for (const E of MSC.m.values()) { for (let i = 0; i < E.b.length; i++) if (E.b[i]) a.push([E, i, E.b[i].u]); if (E.h) a.push([E, -1, E.h.u]); }
   a.sort((p, q) => p[2] - q[2]);
   for (const [E, i, u] of a) { if (MSC.px <= MSC.cap * .7 || u >= FRAME - 2) break; const c = i < 0 ? E.h : E.b[i]; MSC.px -= c.px; c.width = c.height = 0; if (i < 0) E.h = null; else E.b[i] = null; }
 }
 function mscClear() { for (const E of MSC.m.values()) { for (const c of E.b) if (c) c.width = c.height = 0; if (E.h) E.h.width = E.h.height = 0; } MSC.m.clear(); MSC.px = 0; }
-function manCached(m, X, Y, k, a, o) {
-  if (!MSC.on || !manOn() || o.flash || o.rc || (o.at !== null && o.at !== undefined) || o.sw > 0 || o.mana || m.corpse) return false;
+function manCached(m, X, Y, k, a, o, sg) {   // sg — готовая подпись облика (для людей поселения); у тварей она собирается из вида и облика
+  if (!MSC.on || !manOn() || o.flash || o.rc || (o.at !== null && o.at !== undefined) || o.sw > 0 || o.mana || o.dr || m.corpse) return false;
   if (MSC.f !== FRAME) { MSC.f = FRAME; MSC.nb = 0; const T = cx.getTransform(); MSC.res = Math.hypot(T.a, T.b) || 1; if (MSC.px > MSC.cap) mscTrim(); }
   const s = k * (o.sc || 1), sd = s * MSC.res; if (sd < 6 || sd > 420) return false;
   const bi = Math.round(Math.log2(sd) * 12), sb = Math.pow(2, bi / 12);
-  if (m._lkR !== m.look || m._mut !== o.mut || !m._sg) { m._lkR = m.look; m._mut = o.mut; m._sg = m.kind + (m.look ? JSON.stringify(m.look) : '') + (o.mut ? '*' : ''); m._me = null; }
+  if (sg) { if (m._sg !== sg) { m._sg = sg; m._me = null; } }
+  else if (m._lkR !== m.look || m._mut !== o.mut || !m._sg) { m._lkR = m.look; m._mut = o.mut; m._sg = m.kind + (m.look ? JSON.stringify(m.look) : '') + (o.mut ? '*' : ''); m._me = null; }
   let E = m._me; if (!E || m._mbi !== bi || MSC.m.get(E.key) !== E) { const key = m._sg + '|' + bi; E = MSC.m.get(key); if (!E) MSC.m.set(key, E = { key, b: new Array(27).fill(null), h: null }); m._me = E; m._mbi = bi; }   // набор картинок этой твари при этом размере
   const si = Math.round(clamp(o.step || 0, -1, 1) * 4), li = Math.round(clamp(o.lean || 0, 0, .5) * 4), bx = (si + 4) * 3 + li;
-  let cb = E.b[bx], ch = E.h;
-  if (!cb || !ch) { if (MSC.nb >= 6) return false; if (!cb) { MSC.nb++; E.b[bx] = cb = mscBake(o, k, sb, 'body', si / 4, li / 4); } if (!ch) { MSC.nb++; E.h = ch = mscBake(o, k, sb, 'head', 0, 0); } }
-  cb.u = ch.u = FRAME; MSC.hit++;
+  let cb, ch;
+  if (glrAtOn()) {   // новый рендер: позы лежат на листах атласа в видеопамяти
+    const Q = E.g || (E.g = { b: new Array(27).fill(null), h: null }); cb = Q.b[bx]; ch = Q.h; if (cb && !glrAtLive(cb)) cb = Q.b[bx] = null; if (ch && !glrAtLive(ch)) ch = Q.h = null;
+    if (!cb || !ch) { if (MSC.nb >= 24) return false; if (!cb) { MSC.nb++; cb = Q.b[bx] = mscBakeGl(o, k, sb, 'body', si / 4, li / 4); } if (!ch) { MSC.nb++; ch = Q.h = mscBakeGl(o, k, sb, 'head', 0, 0); } if (!cb || !ch) return false; }
+  } else { cb = E.b[bx]; ch = E.h;
+    if (!cb || !ch) { if (MSC.nb >= 6) return false; if (!cb) { MSC.nb++; E.b[bx] = cb = mscBake(o, k, sb, 'body', si / 4, li / 4); } if (!ch) { MSC.nb++; E.h = ch = mscBake(o, k, sb, 'head', 0, 0); } }
+    cb.u = ch.u = FRAME; }
+  MSC.hit++;
   const q = s / sb, ln = li / 4;
   cx.save(); cx.translate(X, Y); cx.rotate(a);
   cx.drawImage(cb, -cb.ox * q, -cb.oy * q, cb.width * q, cb.height * q);
@@ -11564,7 +11641,7 @@ function jrText() {
   const now = Date.now(), min = JR.list.filter(e => now - e.at < 60000), ver = ($('ver') && $('ver').textContent) || '';
   let mem = ''; try { const m = memNow(); mem = `Память под картинки: ${Math.round(m.all)} МБ (холсты ${Math.round(m.cv)}, картинки ${Math.round(m.bm)}, земля в видеопамяти ${Math.round(m.gl)}), пик ${Math.round(Math.max(GMEM.peak, m.all))}. Больше всего: ${m.top.join(', ')}.`; } catch (e) { }
   const ago = at => { const a = Math.round((now - at) / 1000); return a < 90 ? a + ' с' : Math.round(a / 60) + ' мин'; };
-  const rd = `Рендер: ${glrName()}${GLR.live >= FRAME - 2 ? ` — весь мир рисует видеокарта: треугольников за кадр ${GLR.last}, вызовов ${GLR.dc}, картинок в видеопамяти ${GLR.texs.size} (${Math.round(GLR.mem / 1048576)} МБ)${GLR.x && GLR.x.miss ? ', пропущено фигур ' + GLR.x.miss : ''}` : GLR.want ? ' — сейчас кадр по-старому' + (GLR.fail ? ' (' + GLR.fail + ')' : '') : GLR.boot ? ' — ' + GLR.boot + (GLR.bootLog ? '; ' + glrLogText(GLR.bootLog) : '') : ''}.`;
+  const rd = `Рендер: ${glrName()}${GLR.live >= FRAME - 2 ? ` — весь мир рисует видеокарта: треугольников за кадр ${GLR.last}, вызовов ${GLR.dc}, картинок в видеопамяти ${GLR.texs.size} (${Math.round(GLR.mem / 1048576)} МБ), ${glrCfgText()}${GLR.x && GLR.x.miss ? ', пропущено фигур ' + GLR.x.miss : ''}` : GLR.want ? ' — сейчас кадр по-старому' + (GLR.fail ? ' (' + GLR.fail + ')' : '') : GLR.boot ? ' — ' + GLR.boot + (GLR.bootLog ? '; ' + glrLogText(GLR.bootLog) : '') : ''}.`;
   const gl = `Объём: земля ${TER.vis ? (TER.gl && !TER.gl.isContextLost() ? 'работает' : 'не работает') : 'выключена'} (сбросов WebGL ${TER.err || 0}), постройки ${M3S.off ? 'выключены' : M3.ok && !m3IsLost() ? 'работают' : 'не работают'}.`;
   const ev = JR.ev.length ? ['События графики:'].concat(JR.ev.slice(-20).map(e => `${e.t}${e.n > 1 ? ' ×' + e.n : ''} — ${e.w}, ${ago(e.at)} назад`)) : ['События графики: нет.'];
   return [`${ver} · графика ${QN[QMODE]} · рельеф ${TER.vis ? 'объёмный' : 'плоский'} · ${PERF.fps} к/с`, rd, gl, mem, `За минуту рывков: ${min.length} (кадр дольше 24 мс). Всего с запуска: ${JR.list.length}.`].concat(ev, ['Самые долгие:'], JR.top.map(jrLine)).join('\n');
@@ -11615,7 +11692,7 @@ function ptTick(gap, js) {
 function ptText() {
   const ver = ($('ver') && $('ver').textContent) || '', ua = (navigator.userAgent.match(/(iPhone|iPad|Android)[^;)]*/) || [''])[0], h = S.hero;
   return [`${ver} · ${ua} · экран ${W}×${H} ×${DPR} · графика ${QN[QMODE]}, чёткость ${PT.keep ? +PT.keep.RS.toFixed(2) : RS}× · рельеф ${PT.keep && PT.keep.vis ? 'объёмный' : 'плоский'} · ${S.t >= NIGHT ? 'ночь' : S.t >= EVENING ? 'вечер' : 'день'} · построек ${Object.keys(S.bld).length}, людей ${S.allies.length}, тварей ${mons.length}`]
-    .concat(PT.res.map(r => `${r[0]}: ${r[1]} к/с (кадр ${r[2].toFixed(1)} мс, медленные ${r[3].toFixed(0)} мс; игра ${r[4].toFixed(1)} мс)`), [`Рендер в игре: ${PT.keep && PT.keep.glr ? 'новый' : 'старый'}. Новый во время проверки: ${PT.glrN ? 'работал (' + PT.glrN + ' кадров)' : 'не запустился' + (PT.glrWhy ? ' — ' + PT.glrWhy : '')}.`]).join('\n');
+    .concat(PT.res.map(r => `${r[0]}: ${r[1]} к/с (кадр ${r[2].toFixed(1)} мс, медленные ${r[3].toFixed(0)} мс; игра ${r[4].toFixed(1)} мс)`), [`Рендер в игре: ${PT.keep && PT.keep.glr ? 'новый' : 'старый'}. Новый во время проверки: ${PT.glrN ? 'работал (' + PT.glrN + ' кадров; ' + glrCfgText() + ')' : 'не запустился' + (PT.glrWhy ? ' — ' + PT.glrWhy : '')}.`]).join('\n');
 }
 function openPt() {
   openModal(`<h3>Проверка скорости</h3><div class="mini" style="line-height:1.45">Чем больше к/с, тем плавнее. «Игра» — сколько кадра заняла сама игра, остальное — видеокарта и браузер. Нажмите «Скопировать» и пришлите текст в чат.</div>
