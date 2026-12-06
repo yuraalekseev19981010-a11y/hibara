@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.54</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.55</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -483,7 +483,8 @@ function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let 
 const cv = $('c'); let cx = cv.getContext('2d', { alpha: true }); const cxMain = cx;   // прозрачный: в новом рендере под ним холст WebGL с землёй
 // новый рендер (см. модуль GLR): want — включён в меню, live — номер кадра, который рисуется по-новому
 const GLR = { want: false, fail: '', live: -1, dom: 0, css: null, add: '', glEl: null, glOn: false, gl: null, gen: 0, n: 0, cap: 0, qf: null, texs: new Set(), mem: 0, lmF: -1, lmOn: 0, gwOn: 0, vcol: '', lmk: '', bmpPm: 1, bmpK: 0, bmpT: 0, dc: 0, last: 0, ups: 0 };
-try { GLR.want = localStorage.getItem('hibara_r2') === '1' || !!window.__glrOn; } catch (e) {}
+try { GLR.want = localStorage.getItem('hibara_r3') === '1' || !!window.__glrOn;   // ключ r3: с версии 10.55 все начинают со старого рендера (r2 от 10.53–10.54 не читается)
+  if (localStorage.getItem('hibara_r3g')) { localStorage.removeItem('hibara_r3g'); if (!window.__glrOn) { GLR.want = false; localStorage.setItem('hibara_r3', '0'); GLR.boot = 'в прошлый раз игра с новым рендером зависла или закрылась в первые секунды — включён старый'; } } } catch (e) {}
 const dk = $('lc'), dx = dk.getContext('2d');   // свет и сумерки: отдельный слой, растягивает видеокарта
 const oc = $('oc'), ox = oc.getContext('2d');
 const clc = $('cl'), clx = clc.getContext('2d');   // тени облаков: крошечный слой, растягивает видеокарта   // стрелки у краёв и всплывающие числа поверх темноты
@@ -4721,18 +4722,25 @@ function glrAttach(c) {   // холст WebGL — под 2D-холстом; по
 function glrLive() {   // рисуем ли этот кадр по-новому
   if (!GLR.want || GLR.fail || !TER.v2 || !TER.gl) return false;
   if (!GLR.dom) glrSetup(); if (!GLR.css) { GLR.fail = 'браузер не умеет складывать слои (mix-blend-mode)'; jrEv('новый рендер недоступен: ' + GLR.fail); return false; }
+  if (!glrInit()) return false;   // шейдер не собрался — кадр по-старому, причина в GLR.fail
   if (GLR.glEl !== TER.cv) glrAttach(TER.cv);
   if (!GLR.hk) glrHook(true);
   return true;
 }
 function glrBegin(Wd, Hd) {   // кадр нового рендера: землю показывает сам холст WebGL, 2D-слой над ним очищается
   cxMain.setTransform(1, 0, 0, 1, 0, 0); cxMain.clearRect(0, 0, Wd, Hd); cxMain.setTransform(RS, 0, 0, RS, 0, 0); GLR.live = FRAME;
-  if (!GLR.x) GLR.x = glxMake(); glrInit(); GLR.x.reset(); if (!GLR.noX) cx = GLR.x;   // дальше мир рисуется командами 2D-холста, но в видеокарту (glx.js); до света — glrWorldEnd()
+  if (!GLR.x) GLR.x = glxMake(); GLR.x.reset(); if (!GLR.noX) cx = GLR.x;
+  if (!GLR.g0) { GLR.g0 = performance.now(); GLR.gN = 0; if (!window.__glrOn && !PT.on) try { localStorage.setItem('hibara_r3g', '1'); } catch (e) { } }   // метка «новый рендер пробуют»: снимется через несколько секунд работы; не снялась — значит, игра зависла или закрылась, при следующем запуске рендер будет старый   // дальше мир рисуется командами 2D-холста, но в видеокарту (glx.js); до света — glrWorldEnd()
 }
 function glrWorldEnd() { if (GLR.x && cx === GLR.x) cx = cxMain; }   // мир нарисован: дальше — обычный 2D-слой (свет, виньетка, значки)
 function glrEnd() {   // конец кадра: картинки — в видеокарту, слои — показать или спрятать
   const live = GLR.live === FRAME; glrWorldEnd();
-  if (live) { try { glrFlush(); } catch (e) { if (GLR.x) GLR.x.drop(); GLR.fail = String(e && e.message || e); jrEv('новый рендер выключен: ' + GLR.fail); } } else if (GLR.x) GLR.x.drop();
+  if (GLR.boot && !GLR.bootT && running && !LOADG.on && !paused) { GLR.bootT = 1; toast('[Новый рендер: ' + GLR.boot + '. Включить снова — в меню.]'); }
+  if (live) { try { glrFlush(); } catch (e) { glrFault(e, 'вывод кадра'); } } else if (GLR.x) GLR.x.drop();
+  if (live && !GLR.fail) { const now = performance.now(), gap = GLR.tPrev ? now - GLR.tPrev : 0; GLR.tPrev = now;
+    if (GLR.g0 > 0) { GLR.gN++; if (now - GLR.g0 > 5000 && GLR.gN >= 30) { GLR.g0 = -1; try { localStorage.removeItem('hibara_r3g'); } catch (e) { } } }
+    if (gap > 700 && gap < 20000 && !window.__glrOn && !PT.on && !paused) { if ((GLR.slow = (GLR.slow || 0) + 1) >= 8) glrFault('кадр дольше 0,7 с восемь раз подряд', 'слишком медленно'); } else GLR.slow = 0; }
+  else GLR.tPrev = 0;
   if (live && FRAME - (GLR.swF || 0) > 120) glrSweep();
   if (GLR.glEl && GLR.glOn !== live) { GLR.glOn = live; GLR.glEl.style.display = live ? 'block' : 'none'; }
   if (GLR.dom && GLR.lmF !== FRAME && (GLR.lmOn || GLR.gwOn || GLR.vcol)) glrLightOff();
@@ -4756,7 +4764,11 @@ function glrGlow(dark) {   // слой свечения (прибавляетс�
 function glrLightOff() { if (GLR.lmOn) { GLR.lmOn = 0; LM.cv.style.display = 'none'; } glrVeil(''); if (GLR.gwOn) { GLR.gwOn = 0; GLR.gw.style.display = 'none'; } }
 // ---- пачки картинок ----
 function glrInit() {   // шейдер и буферы под нынешний контекст (после сброса WebGL — заново)
-  const gl = TER.gl; if (!gl || !TER.v2) return false; if (GLR.gl === gl) return true;
+  const gl = TER.gl; if (!gl || !TER.v2) return false; if (GLR.gl === gl) return true; if (GLR.badGl === gl) return false;
+  try { glrInit2(gl); } catch (e) { GLR.badGl = gl; glrFault(e, 'шейдер'); return false; }
+  return true;
+}
+function glrInit2(gl) {
   const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram();
   gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 aP;in float aZ;in vec2 aT;in vec4 aC;uniform vec2 uV;out vec2 vT;out vec4 vC;flat out highp float vZ;void main(){vT=aT;vC=aC;vZ=aZ;gl_Position=vec4(aP.x/uV.x*2.0-1.0,1.0-aP.y/uV.y*2.0,0.0,1.0);}'));
@@ -4773,7 +4785,6 @@ function glrInit() {   // шейдер и буферы под нынешний �
   GLR.ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, GLR.ib); GLR.dz = gl.getParameter(gl.DEPTH_BITS) | 0;
   gl.bindVertexArray(null);
   GLR.gl = gl; GLR.gen++; GLR.texs = new Set(); GLR.mem = 0; GLR.bmpT = 0; GLR.bmpK = 0; glrBmpTest();
-  return true;
 }
 function glrBmpTest() {   // как браузер отдаёт готовые картинки (ImageBitmap) в видеопамять — с умноженной прозрачностью или без: проверяем один раз на точке
   if (GLR.bmpT) return; GLR.bmpT = 1; const gen = GLR.gen, done = pm => { if (GLR.gen === gen) { GLR.bmpPm = pm; GLR.bmpK = 1; } };
@@ -4839,10 +4850,16 @@ function glrArc(X, Y, r, a0, a1, w, col, layer, depth, blend) {   // дуга т
     c0 = c1; s0 = s1; }
 }
 function glrFlush() { if (GLR.x) GLR.x.flush(); }
+function glrFault(e, where) {   // новый рендер подвёл: выключить до конца сеанса, игра идёт дальше по-старому; причина — в журнале и на кнопке
+  const msg = (where ? where + ': ' : '') + String(e && e.message || e).slice(0, 160); if (GLR.x && cx === GLR.x) cx = cxMain; RFL.keep = null; RFL.gl = 0;
+  if (GLR.x) GLR.x.drop(); GLR.fail = msg; GLR.live = -1; glrHook(false); try { localStorage.removeItem('hibara_r3g'); } catch (er) { }
+  jrEv('новый рендер выключен: ' + msg); try { toast('[Новый рендер выключен, игра идёт на старом. Причина: ' + msg + ']'); } catch (er) { }
+}
 function glrSet(on) {   // переключатель «Рендер: новый / старый»
-  GLR.want = !!on; GLR.fail = ''; if (!on) glrHook(false); try { localStorage.setItem('hibara_r2', on ? '1' : '0'); } catch (e) { }
+  GLR.want = !!on; GLR.fail = ''; GLR.badGl = null; GLR.boot = ''; GLR.slow = 0; GLR.g0 = 0; if (!on) glrHook(false); try { localStorage.setItem('hibara_r3', on ? '1' : '0'); localStorage.removeItem('hibara_r3g'); } catch (e) { }
 }
 function glrName() { return !GLR.want ? 'старый' : GLR.fail ? 'старый (новый не запустился)' : 'новый (проба)'; }
+function glrWhy() { return GLR.fail || GLR.boot || ''; }
 function GlrP() { this.c = []; }   // запись пути (вместо Path2D), когда рисует видеокарта
 function glrPath() {   // путь под нынешний холст: обычный Path2D или запись для видеокарты
   if (cx !== GLR.x || !GLR.x) return new Path2D();
@@ -8816,6 +8833,7 @@ $('bMenu').onclick = () => {
   $('b3d').onclick = () => { M3S.off = !M3S.off; try { localStorage.setItem('hibara_3d', M3S.off ? '0' : '1'); } catch (e) { } if (!M3S.off) m3Load(); $('b3d').textContent = 'Постройки: ' + (M3S.off ? 'плоские' : M3.fail ? 'плоские (объём не поддержан)' : 'объёмные'); };
   $('bJr').onclick = () => openJr(); $('bPt').onclick = () => ptStart();
   $('bGlr').onclick = () => { glrSet(!GLR.want); $('bGlr').textContent = 'Рендер: ' + glrName(); };
+  if (glrWhy()) $('bGlr').insertAdjacentHTML('afterend', `<div class="sub" style="margin:2px 0 8px;text-align:center">Новый рендер: ${glrWhy()}</div>`);
   $('bFps').onclick = () => { showFps = !showFps; try { localStorage.setItem('hibara_fps', showFps ? '1' : '0'); } catch (e) { } $('fps').style.display = showFps ? 'block' : 'none'; $('bFps').textContent = 'Счётчик кадров: ' + (showFps ? 'показан' : 'скрыт'); };
   $('bMus').onclick = () => { auInit(); auToggle('m'); $('bMus').textContent = 'Музыка: ' + (AU.mOn ? 'включена' : 'выключена'); };
   $('bSfx').onclick = () => { auInit(); auToggle('s'); $('bSfx').textContent = 'Звуки: ' + (AU.sOn ? 'включены' : 'выключены'); };
@@ -11288,13 +11306,19 @@ function frame(now) {
   if (running) { drawClouds(); auRv(dt); }
   if (LOADG.on) loadCam(); if (running && M3.ok) { const t0 = performance.now(); m3Pump(LOADG.on ? 40 : M3S.ready ? Math.max(1, Math.min(5, FB.left())) : 14); const d = performance.now() - t0; FB.used += d; if (d > 6) FB.big = 1; }   // долгий снимок — остальное тяжёлое ждёт следующего кадра
   FRAME++; FDT = running && !paused && !LOADG.on && hitStop <= 0 ? dt : 0;
-  if (running) { const t0 = performance.now(); render(FDT); PERF.rt += performance.now() - t0; }
+  if (running) { const t0 = performance.now(); try { render(FDT); } catch (e) { renderFault(e); } PERF.rt += performance.now() - t0; }
   if (running) { hud(dt); miniT += dt; if (miniT >= 1 / 30) { miniT = 0; drawMini(); miniFog(); } }
   if (LOADG.on) loadStep(); else perfTick(dt);
   auHealth(dt);
   requestAnimationFrame(frame);
 }
-const IRISV = {};
+const IRISV = {}, RFAULT = { n: 0, last: '' };
+function renderFault(e) {   // ошибка посреди кадра не должна останавливать игру: кадр бросаем, следующий рисуем заново; новый рендер после ошибки выключается
+  const msg = String(e && e.message || e).slice(0, 160), glr = GLR.want && !GLR.fail && (GLR.live === FRAME || cx === GLR.x);
+  try { if (glr) glrFault(e, 'рисование мира'); else if (RFAULT.last !== msg) { RFAULT.last = msg; jrEv('сбой рисования кадра: ' + msg); if (RFAULT.n++ < 3) toast('[Сбой рисования: ' + msg + ']'); }
+    reflReset(); ovEnd(); cx = cxMain; TLIFT = 0; TER.gp = 0; cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; glrEnd(); } catch (er) { }
+  setTimeout(() => { throw e; }, 0);   // в консоль и тестам ошибка всё равно уходит
+}
 function render(dt) {
   glrWorldEnd(); reflReset(); cx.setTransform(RS, 0, 0, RS, 0, 0); sunUpdate(); wxUpdate(dt); consStep(dt);
   const h = S.hero;
@@ -11466,7 +11490,7 @@ function jrText() {
   const now = Date.now(), min = JR.list.filter(e => now - e.at < 60000), ver = ($('ver') && $('ver').textContent) || '';
   let mem = ''; try { const m = memNow(); mem = `Память под картинки: ${Math.round(m.all)} МБ (холсты ${Math.round(m.cv)}, картинки ${Math.round(m.bm)}, земля в видеопамяти ${Math.round(m.gl)}), пик ${Math.round(Math.max(GMEM.peak, m.all))}. Больше всего: ${m.top.join(', ')}.`; } catch (e) { }
   const ago = at => { const a = Math.round((now - at) / 1000); return a < 90 ? a + ' с' : Math.round(a / 60) + ' мин'; };
-  const rd = `Рендер: ${glrName()}${GLR.live >= FRAME - 2 ? ` — весь мир рисует видеокарта: треугольников за кадр ${GLR.last}, вызовов ${GLR.dc}, картинок в видеопамяти ${GLR.texs.size} (${Math.round(GLR.mem / 1048576)} МБ)${GLR.x && GLR.x.miss ? ', пропущено фигур ' + GLR.x.miss : ''}` : GLR.want ? ' — сейчас кадр по-старому' + (GLR.fail ? ' (' + GLR.fail + ')' : '') : ''}.`;
+  const rd = `Рендер: ${glrName()}${GLR.live >= FRAME - 2 ? ` — весь мир рисует видеокарта: треугольников за кадр ${GLR.last}, вызовов ${GLR.dc}, картинок в видеопамяти ${GLR.texs.size} (${Math.round(GLR.mem / 1048576)} МБ)${GLR.x && GLR.x.miss ? ', пропущено фигур ' + GLR.x.miss : ''}` : GLR.want ? ' — сейчас кадр по-старому' + (GLR.fail ? ' (' + GLR.fail + ')' : '') : GLR.boot ? ' — ' + GLR.boot : ''}.`;
   const gl = `Объём: земля ${TER.vis ? (TER.gl && !TER.gl.isContextLost() ? 'работает' : 'не работает') : 'выключена'} (сбросов WebGL ${TER.err || 0}), постройки ${M3S.off ? 'выключены' : M3.ok && !m3IsLost() ? 'работают' : 'не работают'}.`;
   const ev = JR.ev.length ? ['События графики:'].concat(JR.ev.slice(-20).map(e => `${e.t}${e.n > 1 ? ' ×' + e.n : ''} — ${e.w}, ${ago(e.at)} назад`)) : ['События графики: нет.'];
   return [`${ver} · графика ${QN[QMODE]} · рельеф ${TER.vis ? 'объёмный' : 'плоский'} · ${PERF.fps} к/с`, rd, gl, mem, `За минуту рывков: ${min.length} (кадр дольше 24 мс). Всего с запуска: ${JR.list.length}.`].concat(ev, ['Самые долгие:'], JR.top.map(jrLine)).join('\n');
