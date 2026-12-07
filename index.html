@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.70</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.71</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -2635,7 +2635,7 @@ function monStep(m, g) {
       break;
     }
     case 'giant': {
-      if (m.rise > 0) { m.rise -= g; const q = 1 - m.rise / GRISE; shake = Math.max(shake, .1 + .16 * Math.sin(q * Math.PI)); if (Math.random() < .5) { const ba = m.a, hx = m.x - Math.cos(ba) * 3.2, hy = m.y - Math.sin(ba) * 3.2, a2 = Math.random() * TAU; parts.push({ x: hx + Math.cos(a2) * rnd(.3, 1), y: hy + Math.sin(a2) * rnd(.2, .7), vx: Math.cos(a2) * rnd(.6, 2.2), vy: -rnd(1.2, 3.4), life: .8, max: .8, col: Math.random() < .5 ? '#5a4630' : '#3a2c1e', size: rnd(.05, .11), g: 6 }); } if (m.rise <= 0) { m.rise = 0; shake = .6; m.cd = 2.5; auThing('wall', m.x, m.y); } break; }   // вылезает из-под земли
+      if (m.rise > 0) { m.rise -= g; const q = 1 - m.rise / GRISE; shake = Math.max(shake, .1 + .16 * Math.sin(q * Math.PI)); if (Math.random() < .5) { const ba = m.a, hx = m.x - Math.cos(ba) * 4.4, hy = m.y - Math.sin(ba) * 4.4, a2 = Math.random() * TAU; parts.push({ x: hx + Math.cos(a2) * rnd(.3, 1), y: hy + Math.sin(a2) * rnd(.2, .7), vx: Math.cos(a2) * rnd(.6, 2.2), vy: -rnd(1.2, 3.4), life: .8, max: .8, col: Math.random() < .5 ? '#5a4630' : '#3a2c1e', size: rnd(.05, .11), g: 6 }); } if (m.rise <= 0) { m.rise = 0; shake = .6; m.cd = 2.5; auThing('wall', m.x, m.y); } break; }   // вылезает из-под земли
       if (m.st === 'wind') { if (m.t <= 0) { if (dh < 2.9) { hitT(9); if (isHero) { const k = .9 / dh; T.x += dxh * k; T.y += dyh * k; } } shake = Math.min(1, shake + .4); m.st = ''; m.cd = 1.7; } }
       else if (dh < 2.8 && m.cd <= 0) { m.st = 'wind'; m.t = .75; }
       m.a = Math.atan2(dyh, dxh) * .15 + m.a * .85;
@@ -5437,6 +5437,7 @@ function quad(o, G, m) {   // четвероногий: лапы по диаго
 const QLEG = new Float32Array(20);
 function drawWorm(m, G, fl, k) {   // гусеницы: тело тянется за головой цепочкой, по сегментам бежит волна
   const big = m.kind === 'giant', adl = m.kind === 'adult', sc = big ? 3.4 : adl ? 1.25 + m.lvl * .04 : m.mut ? 1.35 : .8 + m.lvl * .07, rear = big && m.st === 'wind' ? .25 : 0;
+  if (crWorm(m, G, fl, k, sc)) return;   // кадры 3D-модели; нет кадров — старая цепочка ниже
   const P = chainPts(m, G, 5, .19 * sc, .5), w = simTime * (big ? 3 : 7) + (m.wob || 0), mv = clamp(G.v * 1.5, .25, 1), ow = Math.max(1, k * .022 * sc), Q = WSEG;
   for (let i = 0; i <= 5; i++) { const th = i ? Math.atan2(P[i * 2 - 1] - P[i * 2 + 1], P[i * 2 - 2] - P[i * 2]) : G.ba, nx = -Math.sin(th), ny = Math.cos(th), wig = i ? Math.sin(w * .85 - i * 1.1) * .035 * sc * k * mv : 0;
     Q[i * 4] = sx(P[i * 2]) + nx * wig; Q[i * 4 + 1] = sy(P[i * 2 + 1]) + ny * wig; Q[i * 4 + 2] = (.24 - i * .022) * sc * k * (i === 0 ? 1 + rear : 1) * (1 + .1 * mv * Math.sin(w - i * 1.15)); Q[i * 4 + 3] = th; }
@@ -5480,7 +5481,7 @@ function drawMon(m) {
   if (m.st === 'wind' || m.st === 'roar') { cx.strokeStyle = `rgba(255,70,50,${.5 + .4 * Math.sin(simTime * 25)})`; cx.lineWidth = 2; circ(X, Y, k * ((sp.aoe || rad) + .3)); cx.stroke(); }
   const A1 = A0 * (m.alpha !== undefined && m.alpha < 1 ? m.alpha : 1); cx.globalAlpha = A1;
   if (m.kind === 'giant') {   // нора; пока вылезает — тело выезжает из неё головой вперёд
-    const ba = G.ba, ca = Math.cos(ba), sa = Math.sin(ba), L = 3.25, hx = m.x - ca * L, hy = m.y - sa * L, HX = sx(hx), HY = sy(hy), q = m.rise > 0 ? 1 - m.rise / GRISE : 1, e = q < .18 ? 0 : (q - .18) / .82, ee = e * e * (3 - 2 * e);
+    const ba = G.ba, ca = Math.cos(ba), sa = Math.sin(ba), L = 4.5, hx = m.x - ca * L, hy = m.y - sa * L, HX = sx(hx), HY = sy(hy), q = m.rise > 0 ? 1 - m.rise / GRISE : 1, e = q < .18 ? 0 : (q - .18) / .82, ee = e * e * (3 - 2 * e);
     cx.fillStyle = '#4a3a28'; for (let i = 0; i < 9; i++) { const a2 = i * TAU / 9 + .3, rr = 1.25 + .2 * hash(i, 31); circ(HX + Math.cos(a2) * k * rr, HY + Math.sin(a2) * k * rr * .62, k * (.2 + .14 * hash(i, 37))); cx.fill(); }
     cx.fillStyle = '#17110b'; cx.beginPath(); cx.ellipse(HX, HY, k * 1.12 * Math.min(1, .35 + q * 3), k * .7 * Math.min(1, .35 + q * 3), 0, 0, TAU); cx.fill();
     cx.strokeStyle = 'rgba(20,14,8,.7)'; cx.lineWidth = Math.max(1.2, k * .04); for (let i = 0; i < 6; i++) { const a2 = i * TAU / 6 + .5, r0 = 1.25, r1 = 1.25 + (.7 + .7 * hash(i, 41)) * Math.min(1, q * 2.5); cx.beginPath(); cx.moveTo(HX + Math.cos(a2) * k * r0, HY + Math.sin(a2) * k * r0 * .62); cx.lineTo(HX + Math.cos(a2 + .15) * k * (r0 + r1) / 2, HY + Math.sin(a2 + .15) * k * (r0 + r1) / 2 * .62); cx.lineTo(HX + Math.cos(a2 - .05) * k * r1, HY + Math.sin(a2 - .05) * k * r1 * .62); cx.stroke(); }
@@ -7515,6 +7516,18 @@ function crDraw(m, G, k, an, fl) {
 const crQ = n => CRT.ok && OBJ.vis ? CRT.spr[n] : null, crI = fl => fl ? CRT.wh : CRT.im;
 function crSeg(kind, i, px, py, r, th, fl) {   // звено (или голова) радиуса r, повернуть по ходу
   const q = crQ(kind + (i ? '_s' + (i % 2) : '_hd')); if (!q) return false; cx.save(); cx.translate(px, py); cx.rotate(th); crPut(crI(fl), q, r / CRT.D); cx.restore(); return true;
+}
+const WRS = { gus: 1, gusm: 1.5, adult: 1.5, adultm: 1.5, giant: 2.5, queen: 2.5 };   // во сколько раз крупнее сняты кадры гусениц
+function crWorm(m, G, fl, k, sc) {   // гусеница из кадров 3D-модели (ползание _b0…_b7, стойка _b8, голова _h / _h1 с раскрытыми жвалами); false — кадров нет, рисуем старой цепочкой
+  const big = m.kind === 'giant' || m.boss === 2;   // босс «Огромная гусеница» — кадрами огромной
+  const P = m.queen ? 'queen' : big ? 'giant' : m.kind === 'adult' ? (m.mut ? 'adultm' : 'adult') : m.mut ? 'gusm' : 'gus', b8 = crQ(P + '_b8'); if (!b8) return false;
+  const S = sc * 1.15, s = k / CRT.D * S / WRS[P], mv = clamp(G.v * 1.5, 0, 1), ph = (m.anim || 0) / (.3 * S);
+  const f = mv > .15 ? Math.floor((ph % 1 + 1) % 1 * 8) % 8 : 8, bite = m.kind === 'giant' ? m.st === 'wind' : m.cd > .6;
+  const im = crI(fl), q = crQ(P + '_b' + f) || b8, h = crQ(P + (bite ? '_h1' : '_h')), X = sx(m.x), Y = sy(m.y), ca = Math.cos(G.ba), sa = Math.sin(G.ba);
+  const nk = (P === 'queen' ? .584 : .579) * S * k, sw = P === 'queen' ? [2.4, 2.2, 1] : [1, 1, 1];   // голова (шея) в точке m, тело назад; у матки под мешком тень шире
+  [-.42, 0, .42].forEach((t, i) => { const d = nk - t * 1.18 * S * k; softShadow(X - ca * d, Y - sa * d, .26 * S * k * Math.max(1, sw[i] * .8), .17 * S * k * sw[i], .3); });
+  cx.save(); cx.translate(X, Y); cx.rotate(G.ba); cx.save(); cx.translate(-nk, 0); crPut(im, q, s); cx.restore(); if (h) crPut(im, h, s); cx.restore();
+  return true;
 }
 function crCenti(m, G, P, k, fl) {
   if (!crQ('centi_s0')) return false; const r = k * .095;
