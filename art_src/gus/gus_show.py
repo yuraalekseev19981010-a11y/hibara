@@ -67,6 +67,7 @@ VIEWS_DEF = {
     "top": ((0.53, 0.0, 1.75), (0.53, 0.0, 0.0), 50),
     "head": ((L + 0.42, -0.30, 0.10), (L + 0.06, 0.0, 0.055), 70),
     "back": ((0.78, -0.62, 0.52), (0.42, 0.0, 0.13), 48),
+    "head_wide": ((L + 0.70, -0.52, 0.26), (L + 0.06, 0.0, 0.09), 58),
     "under": ((L + 0.30, -0.05, 0.012), (L + 0.05, 0.0, 0.05), 55),
 }
 
@@ -103,8 +104,8 @@ for v in VIEWS:
     piv = [o for o in scn.objects if o.name.startswith("JawPivot")]
     for p in piv:   # пасть раскрыта на кадрах головы
         act = bpy.data.actions.get("Bite1" if p.name == "JawPivot1" else "Bite-1")
-        p.animation_data.action = act if v in ("head", "under") else None
-    frames = [int(f) for f in os.environ.get("FRAMES", "").split(",") if f] or [8 if v in ("head", "under") else FRAME]
+        p.animation_data.action = act if v in ("head", "under", "head_wide") else None
+    frames = [int(f) for f in os.environ.get("FRAMES", "").split(",") if f] or [8 if v in ("head", "under", "head_wide") else FRAME]
     for f in frames:
         scn.frame_set(f)
         scn.render.filepath = os.path.join(OUT, f"{v}.png" if len(frames) == 1 else f"{v}_{f:02d}.png")

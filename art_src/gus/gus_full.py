@@ -27,10 +27,18 @@ CFG = {
                   head="#2c2722", jaw="#15110e", leg="#3d352e", pro="#776d61"),
     "giant": dict(rk=1.25, hk=1.28, jk=1.35, saw=1.45, lump=2.6, hair=1.4, back=(0.060, 0.062, 0.066), belly=(0.20, 0.20, 0.198),
                   head="#222326", jaw="#110f0e", leg="#2e2a27", pro="#5b5d5e"),
+    "adultm": dict(rk=1.10, hk=1.12, jk=1.15, saw=1.15, lump=1.2, hair=0.8, back=(0.106, 0.099, 0.094), belly=(0.31, 0.30, 0.287),
+                  head="#2a2726", jaw="#15110e", leg="#3b3531", pro="#706d68"),
+    "queen": dict(rk=1.25, hk=1.35, jk=1.45, saw=1.5, lump=2.2, hair=1.2, back=(0.060, 0.062, 0.066), belly=(0.20, 0.20, 0.198),
+                  head="#1f2023", jaw="#100e0d", leg="#2b2724", pro="#5b5d5e"),
     "mut":   dict(rk=1.00, hk=1.00, jk=1.00, saw=1.00, lump=1.0, hair=0.9, back=(0.138, 0.150, 0.170), belly=(0.39, 0.41, 0.43),
                   head="#30343a", jaw="#1a1716", leg="#4a4440", pro="#7b8086"),
 }[VARIANT]
-HAIRS = {"gus": 200, "adult": 190, "giant": 560, "mut": 180}[VARIANT]
+HAIRS = {"gus": 200, "adult": 190, "adultm": 190, "giant": 560, "queen": 480, "mut": 180}[VARIANT]
+QUEEN = VARIANT == "queen"                 # матка гнезда: огромная с раздутым брюхом-мешком
+GIANT = VARIANT in ("giant", "queen")      # тяжёлая голова с наростами, бугры и рубцы
+MUT = VARIANT in ("mut", "adultm")        # мутанты: мана-кристаллы и светящиеся прожилки
+ADULT = VARIANT in ("adult", "adultm")    # взрослые: хитиновые щитки на спине
 ZC = 0.078 + (CFG["rk"] - 1.0) * 0.06   # толще тело — выше ось, брюхо не уходит в землю
 
 # сегменты от хвоста к шее: (имя, длина)
@@ -117,10 +125,10 @@ def mat_skin():
     nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
     b.inputs["Roughness"].default_value = 0.5
     b.inputs["Specular IOR Level"].default_value = 0.35
-    b.inputs["Subsurface Weight"].default_value = 0.35
+    b.inputs["Subsurface Weight"].default_value = 0.35 if not QUEEN else 0.45
     b.inputs["Subsurface Radius"].default_value = (1.0, 0.55, 0.45)
     b.inputs["Subsurface Scale"].default_value = 0.012
-    b.inputs["Coat Weight"].default_value = 0.18
+    b.inputs["Coat Weight"].default_value = 0.18 if not QUEEN else 0.42
     b.inputs["Coat Roughness"].default_value = 0.35
     gl = nt.nodes.new("ShaderNodeAttribute")
     gl.attribute_name = "Glow"
@@ -172,7 +180,27 @@ def mat_plain(name, col, rough=0.5, spec=0.4, emit=0.0):
 
 
 # ---------------------------------------------------------------- body
+def sac_at(x):
+    """Доля «мешка» у матки: 0 у хвоста и груди, 1 посреди брюха."""
+    if not QUEEN:
+        return 0.0
+    s = x / L
+    return smooth(0.0, 0.14, s) * (1.0 - smooth(0.50, 0.66, s))
+
+
 def radius_at(x):
+    r = radius_plain(x)
+    if QUEEN:
+        r *= 1.0 + 1.0 * sac_at(x) * (0.80 + 0.20 * math.sin(math.pi * min(1.0, x / L / 0.62)))
+    return r
+
+
+def lift_at(x):
+    """Раздутое брюхо растёт вверх: центр сечения выше оси."""
+    return 0.55 * (radius_at(x) - radius_plain(x)) if QUEEN else 0.0
+
+
+def radius_plain(x):
     """Радиус тела вдоль оси: толще в начале брюшка, тоньше к хвосту, скругление концов."""
     s = x / L
     base = 0.056 + 0.028 * math.sin(math.pi * min(1.0, 0.25 + s * 0.95)) ** 0.8
@@ -185,7 +213,8 @@ def radius_at(x):
 
 def fold_factor(x, ang):
     """Перетяжки между кольцами и складки на кольцах; сверху глубже, на брюхе мягче."""
-    dorsal = 0.55 + 0.45 * max(0.0, math.cos(ang))
+    tight = 1.0 - 0.88 * sac_at(x)                 # на мешке матки кожа натянута, складки почти разглажены
+    dorsal = (0.55 + 0.45 * max(0.0, math.cos(ang))) * tight
     k = 1.0
     for b in BOUNDS[1:-1]:
         k -= 0.21 * dorsal * math.exp(-((x - b) / 0.0095) ** 2)
@@ -195,7 +224,7 @@ def fold_factor(x, ang):
         for f, d in ((0.30, 0.035), (0.66, 0.028)):
             k -= d * dorsal * math.exp(-((x - (a0 + f * ln)) / 0.0045) ** 2)
         # кольцо вздувается к своей передней трети
-        k += 0.06 * math.exp(-((x - (a0 + 0.48 * ln)) / (0.28 * ln)) ** 2)
+        k += 0.06 * tight * math.exp(-((x - (a0 + 0.48 * ln)) / (0.28 * ln)) ** 2)
     return k
 
 
@@ -205,16 +234,79 @@ def _rng(seed):
 
 
 SCARS = []
-if VARIANT == "giant":
+if GIANT:
     r_ = _rng(5)
-    for _ in range(14):
-        SCARS.append((r_.uniform(0.10, 0.90) * 0.955, r_.uniform(-1.9, 1.9), r_.uniform(0.05, 0.14), r_.uniform(-0.9, 0.9)))
+    for _ in range(14 if not QUEEN else 7):
+        x0_ = r_.uniform(0.10, 0.90) if not QUEEN else r_.uniform(0.68, 0.92)
+        SCARS.append((x0_ * 0.955, r_.uniform(-1.9, 1.9), r_.uniform(0.05, 0.14), r_.uniform(-0.9, 0.9)))
+LARVAE, QSTONES = [], []
+if QUEEN:
+    r_ = _rng(17)
+    while len(LARVAE) < 54:              # свёрнутые личинки, просвечивают сквозь кожу мешка
+        x_ = r_.uniform(0.10, 0.55)
+        if sac_at(x_) < 0.55:
+            continue
+        LARVAE.append((x_, r_.uniform(-1.75, 1.75), r_.uniform(0, 2 * math.pi), r_.uniform(0.010, 0.016)))
+    # мана-камни внутри: один большой и три малых (за матку игра даёт 3 камня и 1 большой)
+    QSTONES = [(0.300, 0.05, 0.050, 1.0), (0.185, 0.62, 0.026, 0.75), (0.405, -0.55, 0.026, 0.75), (0.235, -0.30, 0.024, 0.7)]
+
+
+def larva_dark(x, ang, R):
+    """Тёмный силуэт свёрнутой личинки: дуга с утолщением-головой."""
+    best = 0.0
+    for x0, a0, rot, rr in LARVAE:
+        dx = x - x0
+        if abs(dx) > rr * 2:
+            continue
+        dy = ((ang - a0 + math.pi) % (2 * math.pi) - math.pi) * R
+        u = dx * math.cos(rot) + dy * math.sin(rot)
+        v = -dx * math.sin(rot) + dy * math.cos(rot)
+        th = math.atan2(v, u)
+        hx, hy = rr * math.cos(3.0), rr * math.sin(3.0)              # голова на конце дуги
+        head = math.exp(-(math.hypot(u - hx, v - hy) / (0.42 * rr)) ** 2)
+        if th < -1.3:                               # разрыв дуги — свернулась не до конца
+            best = max(best, head)
+            continue
+        d = abs(math.hypot(u, v) - rr)
+        w = 0.36 * rr * (0.65 + 0.5 * (th + 1.3) / 4.44)   # к голове толще
+        band = 0.82 + 0.18 * math.cos(th * 9)               # кольца личинки
+        best = max(best, band * math.exp(-(d / w) ** 2), head)
+    return best
+
+
+def stone_glow(x, ang, R):
+    g = 0.0
+    for x0, a0, rad, k in QSTONES:
+        dy = ((ang - a0 + math.pi) % (2 * math.pi) - math.pi) * R
+        d = math.hypot(x - x0, dy)
+        g = max(g, k * (math.exp(-(d / rad) ** 2) * 0.75 + 0.35 * math.exp(-(d / (rad * 0.35)) ** 2)))
+    return min(g, 1.0)
 CRYSTALS = []
-if VARIANT == "mut":
+if MUT:
     r_ = _rng(9)
     for i, seg in enumerate(("A1", "A2", "A3", "A4", "A5", "A6")):
         a0, a1 = SEG_OF[seg]
-        CRYSTALS.append((a0 + r_.uniform(0.35, 0.65) * (a1 - a0), r_.uniform(-0.45, 0.45)))
+        u_ = r_.uniform(0.35, 0.65)
+        if ADULT:                 # у взрослой камни растут в щелях между щитками
+            u_ = 0.02
+        CRYSTALS.append((a0 + u_ * (a1 - a0), r_.uniform(-0.45, 0.45)))
+
+
+def mana_field(x, ang, R):
+    """Около камней: синеватый отлив кожи (tint) и светящиеся прожилки от камня (vein)."""
+    sy, cz = math.sin(ang), math.cos(ang)
+    best = None
+    for k_, (cx_, ca_) in enumerate(CRYSTALS):
+        dx_, dy_ = x - cx_, ((ang - ca_ + math.pi) % (2 * math.pi) - math.pi) * R
+        dd = math.hypot(dx_, dy_)
+        if best is None or dd < best[0]:
+            best = (dd, dx_, dy_, k_)
+    d, dx_, dy_, k_ = best
+    tint = math.exp(-(d / 0.030) ** 2)
+    th = math.atan2(dy_, dx_) + 0.30 * noise.noise(Vector((x * 28, sy * 2.8, cz * 2.8 + k_)))
+    line = math.exp(-(math.sin(3 * th + k_)) ** 2 / (0.035 + 0.9 * d))
+    vein = line * smooth(0.013, 0.020, d) * math.exp(-(d / 0.060) ** 2.0)
+    return tint, vein, d
 
 
 def scar_at(x, ang, R):
@@ -233,7 +325,7 @@ def scar_at(x, ang, R):
 
 
 def build_body(skin):
-    NX, NA = 560, 144
+    NX, NA = 560, (256 if QUEEN else 144)
     xs = np.linspace(0.0, L + 0.006, NX)
     verts, cols, glows = [], [], []
     for x in xs:
@@ -251,15 +343,18 @@ def build_body(skin):
             p = Vector((x, y, z))
             nrm = Vector((0, sy, cz))
             p += nrm * (0.0016 * CFG["lump"] * noise.noise(Vector((x * 30, sy * 3, cz * 3))))
-            if VARIANT == "giant":                       # старая кожа в буграх
-                p += nrm * 0.0035 * noise.noise(Vector((x * 9, sy * 1.6, cz * 1.6)) + Vector((3, 1, 7)))
+            sac = sac_at(x)
+            if GIANT:                                    # старая кожа в буграх (на мешке матки — гладкая)
+                p += nrm * 0.0035 * (1 - 0.85 * sac) * noise.noise(Vector((x * 9, sy * 1.6, cz * 1.6)) + Vector((3, 1, 7)))
+            lv = larva_dark(x, ang, R) if QUEEN and sac > 0.3 else 0.0
+            p += nrm * 0.0020 * lv                        # личинки чуть выпирают изнутри
             sc_core, sc_rim = scar_at(x, ang, R)
             p -= nrm * 0.0038 * sc_core
             p += nrm * 0.0014 * sc_rim
-            if VARIANT == "mut":                          # кожа вздута валиком вокруг каждого камня
+            if MUT:                                       # кожа вздута валиком вокруг каждого камня
                 dmin = min(math.hypot(x - cx_, ((ang - ca_ + math.pi) % (2 * math.pi) - math.pi) * R) for cx_, ca_ in CRYSTALS)
                 p += nrm * 0.0036 * math.exp(-((dmin - 0.017) / 0.007) ** 2)
-            verts.append((p.x, p.y, ZC + p.z))
+            verts.append((p.x, p.y, max(ZC + lift_at(x) + p.z, 0.002)))
             # цвет: спина пепельная, бока светлее, брюхо бледное, к хвосту светлее, тёмная спинная линия
             up = cz
             t = x / L
@@ -270,19 +365,19 @@ def build_body(skin):
             c *= 1.0 - 0.28 * math.exp(-(ang if ang < math.pi else 2 * math.pi - ang) ** 2 / 0.006)
             c = c * (1 - 0.55 * sc_core) * (1 + 0.9 * sc_rim) + np.array([0.035, 0.018, 0.016]) * sc_rim
             g = 0.0
-            if VARIANT == "mut":                          # синеватая кожа и светлые прожилки у камней
-                best = None
-                for k_, (cx_, ca_) in enumerate(CRYSTALS):
-                    dx_, dy_ = x - cx_, ((ang - ca_ + math.pi) % (2 * math.pi) - math.pi) * R
-                    dd = math.hypot(dx_, dy_)
-                    if best is None or dd < best[0]:
-                        best = (dd, dx_, dy_, k_)
-                d, dx_, dy_, k_ = best
-                tint = math.exp(-(d / 0.030) ** 2)
+            if QUEEN and sac > 0.0:                        # мешок: бледная натянутая кожа, жилки, личинки, свет камней
+                pale = np.array([0.235, 0.215, 0.160]) * (1 - mixv) + np.array([0.30, 0.28, 0.22]) * mixv
+                c = c * (1 - sac) + pale * sac
+                Rn = R * 26
+                rid = (1 - abs(noise.noise(Vector((x * 24, sy * Rn, cz * Rn)) + Vector((2, 9, 4))))) ** 14
+                c = c * (1 - 0.35 * rid * sac) + np.array([0.30, 0.17, 0.18]) * 0.35 * rid * sac
+                c = c * (1 - 0.72 * lv) + np.array([0.075, 0.062, 0.050]) * 0.72 * lv
+                sg = stone_glow(x, ang, R) * sac
+                c = c * (1 - 0.7 * sg) + np.array([0.12, 0.62, 0.95]) * 0.7 * sg
+                g = 1.05 * sg
+            if MUT:                                       # синеватая кожа и светлые прожилки у камней
+                tint, vein, _ = mana_field(x, ang, R)
                 c = c * (1 - 0.45 * tint) + np.array([0.12, 0.27, 0.40]) * 0.45 * tint
-                th = math.atan2(dy_, dx_) + 0.30 * noise.noise(Vector((x * 28, sy * 2.8, cz * 2.8 + k_)))
-                line = math.exp(-(math.sin(3 * th + k_)) ** 2 / (0.035 + 0.9 * d))
-                vein = line * smooth(0.013, 0.020, d) * math.exp(-(d / 0.060) ** 2.0)
                 c = c * (1 - 0.75 * vein) + np.array([0.42, 0.80, 0.95]) * 0.75 * vein
                 g = 0.85 * vein + 0.10 * tint
             cols.append((*c, 1.0))
@@ -326,7 +421,7 @@ def surface_point(x, ang, out=0.0):
     """Точка на поверхности тела и нормаль (без шума)."""
     R = radius_at(x) * fold_factor(x, ang) + out
     sy, cz = math.sin(ang), math.cos(ang)
-    p = Vector((x, R * 1.06 * sy, ZC + max(R * 0.92 * cz, -0.70 * R)))
+    p = Vector((x, R * 1.06 * sy, max(ZC + lift_at(x) + max(R * 0.92 * cz, -0.70 * R), 0.002)))
     n = Vector((0, sy, cz)).normalized()
     return p, n
 
@@ -406,6 +501,8 @@ def prolegs(mat_pro, mat_hook):
     for seg in ("A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A10"):
         a0, a1 = SEG_OF[seg]
         x = (a0 + a1) / 2 if seg != "A10" else a0 + 0.030
+        if sac_at(x) > 0.2:                         # у матки под мешком ног нет — брюхо волочится
+            continue
         for s in (-1, 1):
             base, n = surface_point(x, math.pi - s * 0.55)
             base = base - n * 0.006
@@ -449,7 +546,7 @@ HZ = ZC + 0.006
 
 
 GIANT_TUBERCLES = []
-if VARIANT == "giant":
+if GIANT:
     r_ = _rng(13)
     while len(GIANT_TUBERCLES) < 18:
         d_ = Vector((r_.uniform(-0.7, 0.8), r_.uniform(-1, 1), r_.uniform(-0.05, 1))).normalized()
@@ -481,7 +578,7 @@ def head_capsule(mat_head):
             q.z = -HEAD_SIZE[2] * 0.55 + (p.z + 0.55) * 0.018
         q -= p.normalized() * groove
         q += p.normalized() * 0.0008 * noise.noise(p * 6)
-        if VARIANT == "giant":                        # тяжёлая голова: бугры и наросты, вросшие в хитин
+        if GIANT:                                     # тяжёлая голова: бугры и наросты, вросшие в хитин
             pn = p.normalized()
             bump = 0.0016 * noise.noise(p * 3.2 + Vector((5, 2, 9)))
             for bd, amp, wid in GIANT_TUBERCLES:
@@ -722,6 +819,11 @@ def setae(body, mat_hair):
         ps.child_type = "NONE"
         ps.normal_factor = 0.010 * CFG["hair"]
         ps.factor_random = 0.0006
+        if QUEEN:                                   # на натянутом мешке щетина редкая
+            vg = body.vertex_groups.new(name="HairDensity")
+            for v in body.data.vertices:
+                vg.add([v.index], 1.0 - 0.85 * sac_at(v.co.x), "REPLACE")
+            md.particle_system.vertex_group_density = "HairDensity"
         body.data.materials.append(mat_hair)
         ps.material = len(body.data.materials)
         md.particle_system.seed = 11
@@ -880,8 +982,8 @@ def dorsal_plate(seg, mat):
     a0, a1 = SEG_OF[seg]
     ln = a1 - a0
     x0, x1 = a0 + 0.13 * ln, a1 - 0.09 * ln
-    NU, NV = 22, 44
-    top, bot = [], []
+    NU, NV = (44, 96) if MUT else (22, 44)      # у мутанта мельче сетка — тонкие прожилки на щитке
+    top, bot, glw = [], [], []
     for i in range(NU + 1):
         u = i / NU
         x = x0 + (x1 - x0) * u
@@ -896,6 +998,9 @@ def dorsal_plate(seg, mat):
             pb, _ = surface_point(x, ang % (2 * math.pi), -0.0030)
             top.append(tuple(pt))
             bot.append(tuple(pb))
+            if MUT:                                   # прожилки просвечивают сквозь щиток
+                _, vein, _ = mana_field(x, ang % (2 * math.pi), radius_at(x))
+                glw.append(0.9 * vein ** 2.2)
     W = NV + 1
     n = len(top)
     verts = top + bot
@@ -910,7 +1015,12 @@ def dorsal_plate(seg, mat):
     for k in range(len(border)):
         a, b = border[k], border[(k + 1) % len(border)]
         faces.append((a, b, n + b, n + a))
-    return _mesh_obj(f"Plate{seg}", verts, faces, mat)
+    o = _mesh_obj(f"Plate{seg}", verts, faces, mat)
+    if MUT:
+        ga = o.data.color_attributes.new("Glow", "FLOAT_COLOR", "POINT")
+        for i, g in enumerate(glw + [0.0] * len(bot)):
+            ga.data[i].color = (g, g, g, 1.0)
+    return o
 
 
 def crystal(name, base, d, rad, h, mat, rot):
@@ -934,12 +1044,23 @@ def crystal(name, base, d, rad, h, mat, rot):
 def variant_extras():
     """Части, вливаемые в кожу: щитки взрослой, мана-кристаллы мутанта."""
     out = []
-    if VARIANT == "adult":
-        pm = mat_chitin("Plate", "#3a2f26", rough=0.34, coat=0.6)
+    if ADULT:
+        pm = mat_chitin("Plate", "#3a2f26" if not MUT else "#2f2a27", rough=0.34, coat=0.6)
+        if MUT:                                       # свечение прожилок на щитке
+            nt = pm.node_tree
+            b = nt.nodes["Principled BSDF"]
+            gl = nt.nodes.new("ShaderNodeAttribute")
+            gl.attribute_name = "Glow"
+            gm = nt.nodes.new("ShaderNodeMath")
+            gm.operation = "MULTIPLY"
+            gm.inputs[1].default_value = 2.2
+            nt.links.new(gl.outputs["Fac"], gm.inputs[0])
+            b.inputs["Emission Color"].default_value = srgb("#7fdcff")
+            nt.links.new(gm.outputs[0], b.inputs["Emission Strength"])
         for seg in ("T2", "T3", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"):
             if seg in SEG_OF:
                 out.append(dorsal_plate(seg, pm))
-    if VARIANT == "mut":
+    if MUT:
         cm = bpy.data.materials.new("ManaCrystal")
         cm.use_nodes = True
         cb = cm.node_tree.nodes["Principled BSDF"]
@@ -968,13 +1089,79 @@ def variant_extras():
 def giant_horns(mat):
     """Четыре тупых нароста-рога на темени и над глазами — растут из капсулы."""
     out = []
-    for k, (dx, dy, dz, ln, rr) in enumerate([(0.20, 0.42, 0.80, 0.013, 0.0068), (0.55, 0.62, 0.42, 0.010, 0.0056),
-                                              (0.20, -0.42, 0.80, 0.013, 0.0068), (0.55, -0.62, 0.42, 0.010, 0.0056)]):
+    horns = [(0.20, 0.42, 0.80, 0.013, 0.0068), (0.55, 0.62, 0.42, 0.010, 0.0056),
+             (0.20, -0.42, 0.80, 0.013, 0.0068), (0.55, -0.62, 0.42, 0.010, 0.0056)]
+    if QUEEN:                                    # венец: восемь рогов по темени и затылку
+        horns = []
+        for sgn in (1, -1):
+            horns += [(0.32, sgn * 0.26, 0.90, 0.019, 0.0074), (0.02, sgn * 0.55, 0.78, 0.017, 0.0070),
+                      (-0.30, sgn * 0.72, 0.50, 0.014, 0.0062), (0.58, sgn * 0.62, 0.42, 0.011, 0.0056)]
+    for k, (dx, dy, dz, ln, rr) in enumerate(horns):
         p, n = cap_surface(dx, dy, dz, -0.0035)
         d = (n + Vector((-0.55, 0, 0.25))).normalized()        # загнуты назад
         pts = [p, p + d * ln * 0.5 + Vector((0, 0, 0.0008)), p + d * ln + Vector((-0.001, 0, 0.0016))]
         out.append(tube(f"HeadHorn{k}", pts, [rr * CFG["hk"], rr * 0.62 * CFG["hk"], rr * 0.22 * CFG["hk"]], mat, res=10))
     return out
+
+
+def queen_tail():
+    """Родовое кольцо на кончике хвоста матки."""
+    if not QUEEN:
+        return []
+    fm = bpy.data.materials.new("Flesh")
+    fm.use_nodes = True
+    fb = fm.node_tree.nodes["Principled BSDF"]
+    fb.inputs["Base Color"].default_value = srgb("#6e5552")
+    fb.inputs["Roughness"].default_value = 0.35
+    fb.inputs["Subsurface Weight"].default_value = 0.5
+    fb.inputs["Subsurface Scale"].default_value = 0.01
+    fb.inputs["Coat Weight"].default_value = 0.5
+    hm = mat_plain("BirthHole", "#160b0a", 0.5, 0.3)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.021, minor_radius=0.0095, major_segments=40, minor_segments=16,
+                                     location=(0.004, 0, ZC + lift_at(0.004)), rotation=(0, math.radians(90), 0))
+    ring = bpy.context.object
+    ring.name = "TailRing"
+    bm = bmesh.new()
+    bm.from_mesh(ring.data)
+    for v in bm.verts:                                  # неровные мясистые складки по кольцу
+        a = math.atan2(v.co.y, v.co.x)
+        v.co *= 1.0 + 0.10 * math.sin(a * 7) * (1 if v.co.length > 0.021 else 0.4)
+    bm.to_mesh(ring.data)
+    bm.free()
+    bpy.context.view_layer.objects.active = ring
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    ring.data.materials.append(fm)
+    for f in ring.data.polygons:
+        f.use_smooth = True
+    hole = ico("TailHole", (0.0045, 0, ZC + lift_at(0.004)), (0.004, 0.015, 0.015), hm, 3)
+    return [ring, hole]
+
+
+def queen_breath(body):
+    """Ключ формы «Вдох»: мешок раздувается; один вдох за цикл ползания."""
+    me = body.data
+    body.shape_key_add(name="Basis", from_mix=False)
+    kb = body.shape_key_add(name="Breath", from_mix=False)
+    for i, v in enumerate(me.vertices):
+        sac = sac_at(v.co.x)
+        if sac <= 0.0:
+            continue
+        c = Vector((v.co.x, 0.0, ZC + lift_at(v.co.x)))
+        d = v.co - c
+        d.x = 0.0
+        if d.length < 1e-6:
+            continue
+        up = 1.0 if v.co.z > 0.01 else 0.3              # к земле почти не растёт
+        kb.data[i].co = v.co + d.normalized() * 0.010 * sac * up
+    key = me.shape_keys
+    key.animation_data_create()
+    act = bpy.data.actions.new("Breath")
+    key.animation_data.action = act
+    for f, val in ((0, 0.0), (6, 0.55), (12, 1.0), (18, 0.55), (24, 0.0)):
+        kb.value = val
+        kb.keyframe_insert("value", frame=f)
+    act.use_fake_user = True
+    kb.value = 0.0
 
 
 def main():
@@ -1002,7 +1189,7 @@ def main():
 
     body = build_body(skin)
     seg_parts = thoracic_legs(leg_m, claw_m) + prolegs(pro_m, hook_m)
-    spir = [o for _, o in spiracles(sp_m, rim_m)] + variant_extras()
+    spir = [o for _, o in spiracles(sp_m, rim_m)] + variant_extras() + queen_tail()
     # дыхальца лежат на коже — вливаю их в тело, чтобы они гнулись вместе с ним
     bpy.ops.object.select_all(action="DESELECT")
     for o in spir:
@@ -1010,8 +1197,10 @@ def main():
     body.select_set(True)
     bpy.context.view_layer.objects.active = body
     bpy.ops.object.join()
+    if QUEEN:
+        queen_breath(body)
     hparts = head_parts(head_m, jaw_m, eye_m, tooth_m, mouth_m, ant_m)
-    if VARIANT == "giant":
+    if GIANT:
         hparts += giant_horns(head_m)
     setae(body, hair_m)
     arm, names = rig(body, seg_parts, hparts)
