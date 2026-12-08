@@ -80,8 +80,10 @@ def frames_along(pts, ref_side=V(0, 1, 0)):
         b = pts[min(len(pts) - 1, i + 1)]
         t = (b - a).normalized()
         side = (ref_side - t * ref_side.dot(t))
-        if side.length < 1e-5:
+        if side.length < 1e-3:
             side = V(0, 0, 1) - t * t.z
+        if side.length < 1e-3:
+            side = V(1, 0, 0) - t * t.x
         side.normalize()
         up = t.cross(side).normalized()
         out.append((side, up))
