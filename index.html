@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.78</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.79</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -1464,7 +1464,8 @@ const HOUSE = [
   { n: 'Кремль', hp: 500, c: { wood: 100, stone: 220 }, lt: 1, look: 'цитадель с угловыми башнями и колокольней' }];
 for (const hq of HOUSE) hq.hp *= 2;   // сердце владения вдвое крепче (версия 9.52)
 // стена растёт с домом: радиус (в клетках) и число пролётов
-const YARD = [{ r: 9.9, n: 20 }, { r: 11.7, n: 20 }, { r: 12.4, n: 20 },   // 9.56: ограда на шаг дальше — между постройкой и стеной проход не уже клетки
+const YARD = [{ r: 10.8, n: 20 }, { r: 11.7, n: 20 }, { r: 13.2, n: 20 },   // 10.79: на ур. 1 и 3 шире — чтобы между постройками и стеной был проход в 2 клетки
+    // 9.56: ограда на шаг дальше — между постройкой и стеной проход не уже клетки
   { r: 17.6, n: 26 }, { r: 18.2, n: 26 }, { r: 18.2, n: 36 }, { r: 23.4, n: 36 }, { r: 24.6, n: 42 }, { r: 25.5, n: 42 }, { r: 26.25, n: 42 }];   // 9.63: всё в полтора раза шире; радиусы подобраны так, чтобы колодец (15 клеток от дома) не оказался на стене
 const steps = r => Math.round(r * 10 / 8.5);
 // глухие пристройки дома по уровням (горница 3×3 в середине остаётся прежней): [x0, x1, y0, y1]
@@ -1473,7 +1474,21 @@ const houseAnn0 = L => [];   // 10.77: глухих пристроек боль�
 const houseAnn0old = L => L >= 10 ? [[1.5, 3.15, -1.5, 1.5], [-2, -1, -2, -1], [-2, -1, 1, 2], [2.55, 3.75, -2.1, -.9], [2.65, 3.65, 1, 2]] : L >= 9 ? [[1.5, 3.15, -1.1, 2.3], [2, 3.25, -2.15, -1.1]] : L >= 5 ? [[1.5, 3.15, -1.1, 2.3]] : L >= 4 ? [[1.5, 3.15, -1.1, 1.45]] : [];
 // участки внутри стен (по два на уровень дома) и в поле перед стеной (кольцами)
 // первые шесть — у дома (потом внутри детинца), остальные — в посаде между кольцами; амбар встаёт только на места 6–9
-const INP = [[-5.6, 0.2], [0, -5.6], [-4.2, 4.8], [4.2, 4.8], [-4.4, -4.4], [4.6, -4.6], [6.8, 0.2], [-9.42, 3.9], [9.42, 3.9], [-3.9, -9.42], [3.9, -9.42], [-3.9, 9.42], [3.9, 9.42], [-9.42, -3.9], [9.42, -3.9], [-14.39, 3.86], [14.39, 3.86], [-3.86, -14.39], [3.86, -14.39], [-3.86, 14.39], [3.86, 14.39], [-14.39, -3.86], [14.39, -3.86], [-10.54, -10.54], [10.54, -10.54], [-10.54, 10.54], [10.54, 10.54], [-20.6, 0], [-0, -20.6], [20.6, 0]];
+// 10.79: места двора по уровням дома (считано заранее, /home/claude/lay): каждое — под самую большую постройку своего вида (амбар 2,9×2,2 на местах 7–14, прочие 2,4×1,9);
+// между постройками, до стен (с вышками), до дома и колодца — не меньше 2 клеток; улица север–юг свободна; до детинца место не сдвигается, пока дом растёт до ур. 7;
+// с детинцем (ур. 8+) все постройки — в посаде, не ближе 2 клеток к его стене
+const INPL = [
+  [[6.25, 0], [-6.25, 0], [2.5, -6]],
+  [[6.25, 0], [-6.25, 0], [2.5, -6], [-2.5, -6], [2.5, 7], [-2.5, 7]],
+  [[6.25, 0], [-6.25, 0], [2.5, -6], [-2.5, -6], [2.5, 7], [-2.5, 7], [7, -4], [7.25, 4.25], [-7.25, -4.25]],
+  [[6.25, 0], [-6.25, 0], [2.5, -6], [-2.5, -6], [2.5, 7], [-2.5, 7], [7, -4], [7.25, 4.25], [-7.25, -4.25], [-12.5, 0], [12, -4.5], [-12, 4.5]],
+  [[6.25, 0], [-6.25, 0], [2.5, -6], [-2.5, -6], [2.5, 7], [-2.5, 7], [7, -4], [7.25, 4.25], [-7.25, -4.25], [-12.5, 0], [12, -4.5], [-12, 4.5], [12.25, 4], [3.25, -12], [3.25, 12]],
+  [[6.25, 0], [-6.25, 0], [2.5, -6], [-2.5, -6], [2.5, 7], [-2.5, 7], [7, -4], [7.25, 4.25], [-7.25, -4.25], [-12.5, 0], [12, -4.5], [-12, 4.5], [12.25, 4], [3.25, -12], [3.25, 12], [-12, -4.25], [-3.5, -11.75], [-3.5, 11.75]],
+  [[6.25, 0], [-6.25, 0], [2.5, -6], [-2.5, -6], [2.5, 7], [-2.5, 7], [7, -4], [7.25, 4.25], [-7.25, -4.25], [-12.5, 0], [12, -4.5], [-12, 4.5], [12.25, 4], [3.25, -12], [3.25, 12], [-12, -4.25], [-3.5, -11.75], [-3.5, 11.75], [9.25, 8.5], [9, -8.75], [-9.25, -8.5]],
+  [[13.75, 8.25], [-9, 8.75], [8, -12.75], [-8, -12.5], [8, 12.5], [-8, 12.75], [13.5, -8.75], [17.25, 4], [-14, -8.5], [-12.5, 0], [12, -4.5], [-12, 4.5], [12.25, 4], [3.25, -12], [3.25, 12], [-12, -4.25], [-3.5, -11.75], [-3.5, 11.75], [9.25, 8.5], [9, -8.75], [-9.25, -8.5], [-13.5, 8.75], [-2.5, -15.75], [-2.5, 15.75]],
+  [[13.75, 8.25], [-9, 8.75], [8, -12.75], [-8, -12.5], [8, 12.5], [-8, 12.75], [13.5, -8.75], [17.25, 4], [-14, -8.5], [-12.5, 0], [12, -4.5], [-12, 4.5], [12.25, 4], [3.25, -12], [3.25, 12], [-12, -4.25], [-3.5, -11.75], [-3.5, 11.75], [9.25, 8.5], [9, -8.75], [-9.25, -8.5], [-13.5, 8.75], [-2.5, -15.75], [-2.5, 15.75], [-16.5, -4.25], [2.5, -16.25], [2.5, 16.25]],
+  [[13.75, 8.25], [-9, 8.75], [8, -12.75], [-8, -12.5], [8, 12.5], [-8, 12.75], [13.5, -8.75], [17.25, 4], [-14, -8.5], [-12.5, 0], [12, -4.5], [-12, 4.5], [12.25, 4], [3.25, -12], [3.25, 12], [-12, -4.25], [-3.5, -11.75], [-3.5, 11.75], [9.25, 8.5], [9, -8.75], [-9.25, -8.5], [-13.5, 8.75], [-2.5, -15.75], [-2.5, 15.75], [-16.5, -4.25], [2.5, -16.25], [2.5, 16.25], [-17.25, 0], [16.75, -4], [-16.75, 4.25]]];
+const INP = INPL[9];
 const bigPlot = k => k[0] === 'i' && +k.slice(1) >= 7 && +k.slice(1) <= 14;
 const FD = [2.6, 4.8, 7], FNMAX = 72, FSTEP = 3, fieldN = r => r < FD.length ? Math.min(FNMAX, Math.max(8, Math.floor(TAU * (RF + FD[r] + fdOff()) / FSTEP))) : 0;   // три плотных кольца: место через три шага по всей окружности
 const FD_OLD = [2, 3.8, 5.6, 7.4, 9.2], FN_OLD = [12, 14, 16, 18, 20];
@@ -1481,9 +1496,7 @@ const PKEYS = (() => { const o = []; for (let i = 0; i < INP.length; i++) o.push
 const inCap = () => Math.min(INP.length, 3 * (S.heart || 1));
 function plotPos(k) {
   k = String(k);
-  if (k[0] === 'i') { const i = +k.slice(1), p = INP[i]; if (!p) return null; if (i >= 7) return { x: p[0], y: p[1] };
-    const ax = Math.abs(p[0]), ay = Math.abs(p[1]), nx = HUT + 2.35, ny = HUT + 2;   // ближний круг отходит от дома, когда тот растёт: постройка шириной до 2,9 — и проход не уже клетки
-    if (ax >= nx || ay >= ny) return { x: p[0], y: p[1] }; const k2 = Math.min(ax > .01 ? nx / ax : 1e9, ay > .01 ? ny / ay : 1e9); return { x: p[0] * k2, y: p[1] * k2 }; }
+  if (k[0] === 'i') { const i = +k.slice(1), p = INPL[clamp(S.heart || 1, 1, 10) - 1][i] || (S.bld && S.bld[k] ? INP[i] : null); return p ? { x: p[0], y: p[1] } : null; }
   if (k[0] !== 'f') return null;
   const [r, i] = k.slice(1).split('_').map(Number), n = fieldN(r); if (!n || !(i < n)) return null; const fo = fdOff();
   const a = Math.PI / 2 + (i + .5) * TAU / n, d = RF + FD[r] + fo; return { x: Math.cos(a) * d, y: Math.sin(a) * d };
@@ -1572,7 +1585,8 @@ function migrate2() {   // сохранения до «Крепости»: до�
 }
 function fixState() { if (!S.wv5) { S.wv5 = 1; S.nextWave = Math.max(5, Math.ceil(S.day / 5) * 5); S.plan = null; } const old = !S.v || S.v < 2; if (old) migrate2(); else syncYard();
   if (!S.wlv) { S.wlv = 2; if (Array.isArray(S.wall)) S.wall = S.wall.map((v, i) => S.fence && S.fence[i] > 0 ? Math.min(5, (v || 1) + 1) : 1); if (Array.isArray(S.wall2)) S.wall2 = S.wall2.map(v => Math.min(5, (v || 3) + 1)); }   // до пяти уровней стен: первым была не изгородь, а частокол
-  fieldMig(); reseatField(); placing = null; trainS = null; hsk(); for (const a of S.allies) { ask(a); if (!a.job) a.job = jobFromMode(a); } if (old && S.zone === 'pocket') for (const e of [S.hero, ...S.allies, ...S.dogs]) pushWalls(e, .3); }
+  fieldMig(); reseatField(); if (!S.lay79) { S.lay79 = 1; unstickAll(); if (Object.keys(S.bld || {}).some(k => k[0] === 'i')) setTimeout(() => toast('[Двор перестроен: между постройками и стенами — проходы в две клетки]'), 1500); }   // 10.79
+  placing = null; trainS = null; hsk(); for (const a of S.allies) { ask(a); if (!a.job) a.job = jobFromMode(a); } if (old && S.zone === 'pocket') for (const e of [S.hero, ...S.allies, ...S.dogs]) pushWalls(e, .3); }
 // плата за дом: кроме дерева и камня — шкуры, трофеи, эссенция, трофеи вожаков
 const hideN = () => Object.entries(S.troph).reduce((a, [n, v]) => a + (/шкур/i.test(n) ? v : 0), 0);
 const trophSum = () => Object.entries(S.troph).reduce((a, [n, v]) => a + v * trophVal(n), 0);
@@ -1601,7 +1615,8 @@ function houseOpens(L) {   // что открывает уровень дома 
 function houseUp() {
   const L = S.heart + 1; if (L > 10 || !houseNeed(L).every(r => r[1])) return false;
   housePay(L); const n0 = NS; S.heart = L; consStart('house', 4, 1); syncYard(); reseatField(); if (L === 2 && !P.book && P.deaths < 1) think('stash2', 'Пока перекладывал пол, одна половица у матраса так и не легла на место. Под ней пусто звенит.', true); if (NS !== n0) delete S.sootW;   // пролётов стало больше — старые отметки копоти уже не про те пролёты
-  S.roof = roofMax(); if (S.fence[GATESLOT] > 0) S.fence[GATESLOT] = FENCE_MAX(GATESLOT);
+  S.roof = roofMax(); if (S.fence[GATESLOT] > 0) S.fence[GATESLOT] = FENCE_MAX(GATESLOT); unstickAll();
+  if (L === 8 && Object.keys(S.bld).some(k => k[0] === 'i')) toast('[Детинец: постройки со двора перенесены в посад — внутри стены только дом]');
   workXp(10 + L * 2, 'heart' + L); toast(`[Дом: ${HOUSE[L - 1].n}] [Сердце: ${roofMax()}]`);
   setTimeout(() => toast(`[Стена: ${steps(RF)} шагов${NS !== n0 ? `, пролётов ${NS} — новые пустуют` : ''}] [Мест во дворе: ${inCap()}]`), 1200);
   burst(0, 0, '#d8c48a', 40, 3.5, .1, 1.2); shake = .5;
@@ -1773,7 +1788,7 @@ function checkStage() {
 const DAY = 600, EVENING = 300, NIGHT = 360, XPM = 2;
 function newState() {
   return {
-    zone: 'pocket', day: 1, t: 0, wlv: 2, fv: 2,
+    zone: 'pocket', day: 1, t: 0, wlv: 2, fv: 2, lay79: 1,
     hero: { x: CIRCLE.x, y: CIRCLE.y, hp: 30, lvl: 1, xp: 0, pts: 0, st: { str: 12, agi: 11, con: 10 } },
     inv: { wood: 0, stone: 0, grass: 0, herb: 0, ws: 0, bs: 0, potion: 0, fish: 0, fishc: 0, elixir: 0, lt: 0, meat: 0, ration: 0, veg: 0, resin: 0, moss: 0 }, troph: {}, shards: 0,
     eq: { head: null, body: 'shirt', hands: null, weapon: 'knife', feet: 'boots0', trinket: null }, bag: [],
@@ -1834,7 +1849,7 @@ function takeSnap() {
   if (s.zone === 'pocket') { if (s.day === 1) { s.hero.x = CIRCLE.x; s.hero.y = CIRCLE.y; } else { const bp = bedPos(s.heart); s.hero.x = bp.x; s.hero.y = bp.y + .55; } }
   s.t = 0; SNAP = JSON.stringify(s); save(true);
 }
-function restore() { const d0 = newState(); S = Object.assign(newState(), { v: 0, wlv: 0, fv: 0 }, JSON.parse(SNAP)); for (const k in d0.inv) if (S.inv[k] == null) S.inv[k] = 0; fixState(); if (!P.erased) P.erased = []; campOn = false; channel = null; sleeping = false; still = 0; slowT = 0; poisonT = 0; setupZone(); cam.x = S.hero.x; cam.y = S.hero.y; }
+function restore() { const d0 = newState(); S = Object.assign(newState(), { v: 0, wlv: 0, fv: 0, lay79: 0 }, JSON.parse(SNAP)); for (const k in d0.inv) if (S.inv[k] == null) S.inv[k] = 0; fixState(); if (!P.erased) P.erased = []; campOn = false; channel = null; sleeping = false; still = 0; slowT = 0; poisonT = 0; setupZone(); cam.x = S.hero.x; cam.y = S.hero.y; }
 function setupZone() {
   mons = []; arrows = []; eshots = []; campOn = false; corpses.length = 0; prints.length = 0; stains.length = 0; for (const kk in CONS) delete CONS[kk]; hitStop = 0; ATK = null; CAMF.on = 0; CAMF.lx = CAMF.ly = 0; HG.dead = 0; HG.ba = null; HV.x = HV.y = 0;
   if (S.zone === 'dungeon') {
@@ -1900,7 +1915,7 @@ function saveSlot(i) {
 function loadSlot(i) {
   const d = slotInfo(i); if (!d) return false;
   P = d.P; fogLoad(P.fog || ''); syncFogImage(); SNAP = d.SNAP; restore();
-  const d0 = newState(); S = Object.assign(newState(), { v: 0, wlv: 0, fv: 0 }, JSON.parse(d.CUR)); for (const k in d0.inv) if (S.inv[k] == null) S.inv[k] = 0; fixState();
+  const d0 = newState(); S = Object.assign(newState(), { v: 0, wlv: 0, fv: 0, lay79: 0 }, JSON.parse(d.CUR)); for (const k in d0.inv) if (S.inv[k] == null) S.inv[k] = 0; fixState();
   setupZone(); cam.x = S.hero.x; cam.y = S.hero.y; channel = null; sleeping = false; save(true); return true;
 }
 // ================= перенос сохранения между версиями (Claude ↔ иконка на экране): все записи hibara_* одним кодом =================
@@ -2312,6 +2327,11 @@ function pushRect(e, r, w) {
 function pushWalls(e, r) {
   for (const w of hutBlocks()) pushRect(e, r, w);
   if (S.zone === 'pocket') for (const w of solids()) pushRect(e, r, w);
+}
+function unstickAll() {   // двор перестроен: кто оказался внутри постройки — выходит на её южную сторону; жители забывают старое «своё место»
+  const so = solids(), es = [...S.allies, ...(S.dogs || [])]; if (S.zone === 'pocket') es.push(S.hero);
+  for (const e of es) for (const w of so) if (e.x > w.x0 - .3 && e.x < w.x1 + .3 && e.y > w.y0 - .3 && e.y < w.y1 + .3) { e.y = w.y1 + .55; break; }
+  for (const a of S.allies) delete a.home;
 }
 function freeSpot(p) { for (const w of solids()) if (p.x > w.x0 - .45 && p.x < w.x1 + .45 && p.y > w.y0 - .45 && p.y < w.y1 + .45) return { x: p.x, y: w.y1 + .65 }; return p; }
 const northGate = () => { const i = NS >> 1; return i !== GATESLOT && S.fence[i] > 0 && (S.wall[i] || 1) >= 3 && !S.tower[i] && !(S.wj && S.wj[i]); };   // северные ворота: бревенчатый (и выше) пролёт напротив южных, без вышки
