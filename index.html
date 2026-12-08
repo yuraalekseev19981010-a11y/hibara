@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.77</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.78</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -1730,7 +1730,7 @@ function steer(e, vx, vy, r, o) {   // обойти дом и постройки
 }
 
 const mejaR = () => STAGES[(S.stage || 1) - 1].r;
-const roofMax = () => HOUSE[clamp(S.heart || 1, 1, 10) - 1].hp;
+const roofMax = () => Math.round(HOUSE[clamp(S.heart || 1, 1, 10) - 1].hp * treasK());   // сокровищница: +4% за каждый побеждённый вид вожака
 const roofOk = () => S.roof >= roofMax() * .76;
 const costOf = c => { const k = S.stage >= 3 ? .75 : 1, o = {}; for (const r in c) o[r] = Math.ceil(c[r] * k); return o; };
 const canPay = c => Object.entries(c).every(([r, v]) => S.inv[r] >= v);
@@ -1799,7 +1799,7 @@ const weaponsOwned = () => [S.eq.weapon, ...S.bag].filter(id => id && ITEMS[id] 
 const cantUse = id => !!(WEP[id] && WEP[id].ranged && !hsk().s);
 function giveItem(id, equip) { if (equip && ITEMS[id] && !cantUse(id)) { const sl = ITEMS[id].slot, prev = S.eq[sl]; S.eq[sl] = id; if (prev) S.bag.push(prev); } else S.bag.push(id); }
 const eff = k => { const v = S.hero.st[k] + (k === 'str' ? gearSum('str') : 0); return S.rejected ? Math.floor(v / 2) : v; };
-const maxHp = () => 20 + eff('con') + 4 * (S.hero.lvl - 1) + gearSum('hp');
+const maxHp = () => Math.round((20 + eff('con') + 4 * (S.hero.lvl - 1) + gearSum('hp')) * (S.rest === S.day && S.t < EVENING ? 1.1 : 1));   // выспался в спальне — до вечера +10%
 const armorV = () => Math.min(.7, gearSum('arm') + eff('con') * .005);
 const heroSpd = () => 3.2 * (1 + (eff('agi') - 11) * .015) * (1 + gearSum('spd'));
 const heroCd = () => curW().cd * clamp(1 - (eff('agi') - 11) * .02, .5, 1.3) * (curW().ranged ? skCdK(hsk().s) * (hsk().sf === 'rapid' ? .75 : 1) : skCdK(hsk().m));
@@ -2334,7 +2334,7 @@ function hwMove(g) {   // по верху стены: только вдоль н
 const GATEW = 1.25;   // полуширина проезда ворот, в клетках
 const slotAng = i => Math.PI / 2 + i * TAU / NS;
 function slotOf(x, y) { let a = Math.atan2(y, x) - Math.PI / 2; a = ((a % TAU) + TAU) % TAU; return Math.round(a / (TAU / NS)) % NS; }
-const FENCE_MAX = i => { const b = [24, 24, 48, 120, 240, 360, 600][(S.wall && S.wall[i]) || 1] * ecoK().brace * (S.tower && S.tower[i] ? 1.25 : 1);   // пролёт с башней на четверть прочнее
+const FENCE_MAX = i => { const b = [24, 24, 48, 120, 240, 360, 600][(S.wall && S.wall[i]) || 1] * ecoK().brace * (S.tower && S.tower[i] ? 1.25 : 1) * treasK() * (decreeOn('wall') ? 1.25 : 1);   // пролёт с башней на четверть прочнее
   return Math.round(i === GATESLOT || (i === (NS >> 1) && (S.wall[i] || 1) >= 3 && !S.tower[i]) ? (b * [1, 1, 1.5, 2][gateTier()] + 12) * (S.bp && S.bp.hinge ? 1.33 : 1) : b); };
 function fenceBlock(ox, oy, e, hero) {
   const r0 = Math.hypot(ox, oy), r1 = Math.hypot(e.x, e.y);
@@ -3007,6 +3007,7 @@ function hitMon(m, dmg, nx, ny, by) {
   if ((sp.shield || m.shieldB) && m.st !== 'wind' && m.st !== 'flee') { const fx = Math.cos(m.a), fy = Math.sin(m.a); if (-(nx * fx + ny * fy) > .3) { dmg *= .35; m.shb = simTime; burst(m.x - nx * .3, m.y - ny * .3, '#d8d0b0', 4, 2, .05, .3); } }
   if (S.stage >= 8 && inMeja(m.x, m.y)) dmg *= 1.15;
   if (!by && bookSt(m.kind) >= 2) dmg *= 1.15;   // «слабые места» из книги
+  if (!by) dmg *= roomHeroK(m);   // похлёбка, записи светлицы
   if (by && by.ally && S.alarm > 0) dmg *= 1.2;
   if (sp.ai === 'drift') m.angry = true;
   if (m.camp && S.camp && (S.camp.truce || S.camp.parley)) breakTruce();
@@ -3103,6 +3104,7 @@ function findAction() {
   { const da = drgAction(h); if (da) return da; }
   if (near(h, { x: PL.tree.x, y: PL.tree.y + 2.6 }, 1.5)) return { label: 'Лаз под корнями: закрыт', ok: true, dur: 0, fn: () => { GTN = (GTN + 1) % 3; think('gtree' + GTN + '_' + S.day, ['Под корнями — дыра вниз. Корни сплелись поперёк, как пальцы. Руками не разобрать.', 'Из лаза тянет холодом и сырой землёй. И чем-то ещё. Пока не пролезть.', 'Корни тут толще моей ноги. Кто-то заплёл их нарочно. Или что-то.'][GTN], true); } };
   if (S.bell && near(h, BELL, 1.3)) return { label: S.alarm > 0 ? 'Колокол: отбой' : 'Ударить в колокол', ok: true, dur: 0, fn: () => ringBell(false) };
+  if (open && inHut(h.x, h.y)) { const ra = roomAction(h); if (ra) return ra; }   // комнаты дома
   if (open && inHut(h.x, h.y) && near(h, HEARTH, 1) && S.lit && I.fish > 0 && (S.fuel >= 120 || I.wood < 1)) return { label: `Жарить рыбу (${I.fish})`, ok: true, dur: 1.5, fn: () => { I.fish--; I.fishc++; floatTxt(h.x, h.y - .6, '+ жареная рыба', '#e8c87a'); workXp(1, 'cook', .5); } };
   if (open && inHut(h.x, h.y) && near(h, HEARTH, 1)) {
     if (!S.lit) {
@@ -3565,12 +3567,13 @@ function sim(g) {
   if (poisonT > 0) { poisonT -= g; h.hp -= g * 1.2; }
   // время
   const pt = S.t; S.t += g;
+  if (S.lit && (S.heart || 1) >= 3 && S.logAuto !== 0 && S.fuel < 50 && S.inv.wood >= 1) { S.inv.wood--; S.fuel = Math.min(240, S.fuel + 60); if (!S.logTold) { S.logTold = 1; toast('[Поленница: очаг сам взял полено из запаса]'); } }   // чулан
   if (S.lit) { S.fuel -= g * (S.stage >= 7 ? .5 : 1); if (S.fuel <= 0) { S.fuel = 0; S.lit = false; } }
   drgStep(g); artStep(g);
   if (S.day === 1 && P.deaths === 0 && pt < EVENING && S.t >= EVENING) think('door', 'Вязь на двери хибары погасла. Можно войти.', true);
   if (pt < EVENING && S.t >= EVENING && S.day + 1 >= waveDay() && !S.warned) { S.warned = true; if (!(S.plan && S.plan.told)) think('warn' + S.day, 'Барьер мерцает сильнее обычного. Завтра ночью пойдут.', true); }
   if (pt < EVENING && S.t >= EVENING && S.zone === 'pocket') ecoEvening();
-  if (S.t >= EVENING + 40) for (const k in S.bld) { const b = S.bld[k]; if ((b.type === 'fire' || b.type === 'beacon') && !b.lit) { if (b.br === 1 && b.lvl >= 3) b.lit = true; else if (S.inv.wood > 0) { S.inv.wood--; b.lit = true; } else if (b.nw !== S.day) { b.nw = S.day; think('fireout', 'Костровищу нечем гореть. Нужно дерево в запасе.'); } } }   // и то, что достроили уже затемно, и то, для чего дерево нашлось позже
+  if (S.t >= EVENING + 40) for (const k in S.bld) { const b = S.bld[k]; if ((b.type === 'fire' || b.type === 'beacon') && !b.lit) { if ((b.br === 1 && b.lvl >= 3) || decreeOn('fires')) b.lit = true; else if (S.inv.wood > 0) { S.inv.wood--; b.lit = true; } else if (b.nw !== S.day) { b.nw = S.day; think('fireout', 'Костровищу нечем гореть. Нужно дерево в запасе.'); } } }   // и то, что достроили уже затемно, и то, для чего дерево нашлось позже
   if (pt < NIGHT && S.t >= NIGHT) {
     raidT = 20 + dayH(68) * 110; raidsN = 0;
     if (S.day >= waveDay()) {
@@ -3643,6 +3646,7 @@ function sim(g) {
   if (sleeping) h.hp = Math.min(mh, h.hp + .08 * g * (roofOk() ? 1.5 : 1) * (1 + (S.heart - 1) * .12));
   else if (S.lit && Math.hypot(h.x - HEARTH.x, h.y - HEARTH.y) < 2.5) h.hp = Math.min(mh, h.hp + .12 * g);
   if (gearSum('regen')) h.hp = Math.min(mh, h.hp + gearSum('regen') * g);
+  if (S.soup === S.day && h.hp > 0) h.hp = Math.min(mh, h.hp + .2 * g); if (h.hp > mh) h.hp = mh;   // похлёбка лечит до утра; к вечеру отдых спальни кончается
   if (hb === B.HOT) h.hp = Math.min(mh, h.hp + 2 * g);
   if (hb === B.POISON) { h.hp -= 3 * g; think('poisoned', 'Пары. Голова плывёт. Уходить.'); }
   if (h.hp > mh) h.hp = mh;
@@ -4049,8 +4053,9 @@ function discover() {
 }
 
 function dawn() {
+  const slept = sleeping && (S.heart || 1) >= 4 && Math.hypot(S.hero.x - BED.x, S.hero.y - BED.y) < 1.4;   // спал в спальне
   adOff(); agOff(); for (const a of S.allies) if (a.fgb) a.fgb = null;
-  S.t = 0; S.day++; S.warned = false; sleeping = false; S.mem = []; if (P.mem && P.mem.d !== S.day) P.mem = null; MEMSAID = {};
+  S.t = 0; S.day++; S.warned = false; sleeping = false; roomDawn(slept); S.mem = []; if (P.mem && P.mem.d !== S.day) P.mem = null; MEMSAID = {};
   mons = mons.filter(m => S.zone === 'dungeon' || !SP[m.kind].night || m.camp || m.boss);
   const nightRep = waveDawn(); mons = mons.filter(m => S.zone === 'dungeon' || !m.inv || m.boss);
   if (S.waveNight) { const wv = S.waves || 0, wx = 200 + 50 * wv, wsh = 40 + 30 * wv; S.waveNight = false; S.waves++; S.nextWave = Math.ceil(S.day / WAVE_EVERY) * WAVE_EVERY; S.ess.w++; S.ess.o++; S.shards += wsh; toast(`[Волна отражена] [Эссенция: Шёпот ×1, Оклик ×1] [+${wx} опыта] [✦${wsh}]`); gainXp(wx); }
@@ -4437,9 +4442,84 @@ function drawRoomMarks(inside) {   // подписи комнат (поверх 
   if (night) for (const r of P.rooms) { const X = sx((r.x0 + r.x1) / 2), Y = sy(r.y0 + .22); cx.fillStyle = '#3a2a1a'; cx.fillRect(X - k * .05, Y - k * .02, k * .1, k * .1); cx.fillStyle = '#ffd890'; circ(X, Y - k * .05, k * .045); cx.fill(); }
   cx.restore();
 }
+// ---- польза комнат (этап Б, HOUSE_PLAN.md); всё хранится в S и откатывается вместе с днём ----
+function treasK() { return (S.heart || 1) >= 8 ? 1 + .04 * Math.min(S.bossN || 0, 5) : 1; }   // сокровищница: сердце и стены +4% за вид вожака
+function decreeOn(k) { return (S.heart || 1) >= 10 && !!S.decree && S.decree.d === S.day && S.decree.k === k; }
+function roomAllyK() { return (1 + ((S.heart || 1) >= 6 ? .04 * Math.min(5, (S.rack || []).length) : 0)) * (decreeOn('arms') ? 1.2 : 1); }   // оружейная, указ «Все к оружию»
+function roomHeroK(m) { let k = 1; if (S.soup === S.day) k *= 1.1; const st = S.study; if (st && st.d === S.day && m && (st.k === m.kind || (st.k === 'mut' && m.mut && SP[m.kind].ai === 'gus'))) k *= 1.15; return k; }
+const wpName = id => (WEP[id] && WEP[id].name) || itemName(id) || id;
+function furnAt(t, rid) { const P = hplan(), r = rid ? P.rooms.find(q => q.id === rid) : null; for (const f of furnList()) { if (f[0] !== t) continue; const x = f[1] + f[3] / 2, y = f[2] + f[4] / 2; if (!r || (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)) return { x, y, w: f[3], h: f[4] }; } return null; }
+function roomAction(h) {   // действия у мебели комнат
+  const L = S.heart || 1, I = S.inv, here = (roomAt(h.x, h.y) || {}).id, nr = (t, rid, d) => { if (here !== rid) return null; const f = furnAt(t, rid); return f && Math.hypot(h.x - f.x, h.y - f.y) < d + Math.max(f.w, f.h) / 2 ? f : null; };   // только из той же комнаты — не сквозь стену
+  if (L >= 2 && nr('pegs', 'sen', .75)) return { label: 'Переодеться', ok: true, dur: 0, fn: openKit };
+  if (L >= 3 && nr('logs', 'chu', .6)) return { label: S.logAuto === 0 ? 'Поленница: включить' : 'Поленница: выключить', ok: true, dur: 0, fn: () => { S.logAuto = S.logAuto === 0 ? 1 : 0; toast(S.logAuto ? '[Поленница: очаг сам берёт дрова из запаса]' : '[Поленница выключена: дрова подкладываешь сам]'); } };
+  if (L >= 5 && nr('stove', 'kuh', .7)) { if (S.soupD === S.day) return { label: 'Похлёбка уже сварена', ok: false }; const a = I.meat >= 1 && I.veg >= 1, b = I.fish >= 1 && I.grass >= 1;
+    if (!a && !b) return { label: 'Похлёбка: мясо + овощ или рыба + трава', ok: false };
+    return { label: 'Сварить похлёбку', ok: true, dur: 2, fn: () => { if (a) { I.meat--; I.veg--; } else { I.fish--; I.grass--; } S.soupD = S.day; S.soup = S.day; floatTxt(h.x, h.y - .6, 'похлёбка', '#ffd28a'); toast('[Похлёбка: до утра урон +10%, понемногу лечишься]'); } }; }
+  if (L >= 6 && nr('rack', 'oru', .8)) return { label: 'Стойки с оружием', ok: true, dur: 0, fn: openRack };
+  if (L >= 7) { const st = hplan().stair; if (st && here === 'gor' && Math.hypot(h.x - st.x, h.y - st.y) < .75) return { label: 'Подняться в светлицу', ok: true, dur: 0, fn: openStudy }; }
+  if (L >= 8 && nr('ped', 'sok', .6)) return { label: 'Сокровищница', ok: true, dur: 0, fn: openTreas };
+  if (L >= 9 && nr('maptable', 'sov', .7)) return { label: S.councilD === S.day ? 'Совет уже был' : 'Созвать совет', ok: S.councilD !== S.day, dur: 0, fn: council };
+  if (L >= 10 && nr('throne', 'tro', .75)) return { label: S.decree && S.decree.d === S.day ? 'Указ уже издан' : 'Издать указ', ok: !(S.decree && S.decree.d === S.day), dur: 0, fn: openDecree };
+  return null;
+}
+function openKit() {   // сени: два набора снаряжения
+  const K = S.kit || (S.kit = [null, null]), nm = ['На вылазку', 'На оборону'], SL = ['weapon', 'head', 'body', 'hands', 'feet', 'trinket'];
+  const show = k => k ? SL.filter(s => k[s]).map(s => wpName(k[s])).join(', ') || 'пусто' : 'ещё не запомнен';
+  openModal('<h3>Сени · снаряжение</h3><div class="mini">Два набора — надеваются одним касанием. «Запомнить» берёт то, что на тебе сейчас.</div>' + [0, 1].map(i => `<div class="it"><div class="t"><span>${nm[i]}</span></div><div class="d">${show(K[i])}</div><div style="display:flex;gap:6px;margin-top:6px"><button class="btn" id="kitW${i}"${K[i] ? '' : ' disabled'}>Надеть</button><button class="btn" id="kitS${i}">Запомнить надетое</button></div></div>`).join(''), 'sys');
+  for (const i of [0, 1]) { $('kitS' + i).onclick = () => { K[i] = Object.assign({}, S.eq); toast(`[Набор «${nm[i]}» запомнен]`); openKit(); }; $('kitW' + i).onclick = () => { if (!K[i]) return; kitWear(K[i], nm[i]); closeModal(); }; }
+}
+function kitWear(k, nm) { let miss = 0; for (const sl in k) { const id = k[sl]; if (!id || S.eq[sl] === id) continue; const bi = S.bag.indexOf(id); if (bi < 0 || !equipBag(bi)) miss++; } toast(miss ? `[Набор «${nm}»: не нашлось или не надеть — ${miss}]` : `[Набор «${nm}» надет]`); }
+function openRack() {   // оружейная: лишнее оружие на стойки — жители бьют сильнее
+  const R = S.rack || (S.rack = []), bagW = S.bag.map((id, i) => [id, i]).filter(([id]) => ITEMS[id] && ITEMS[id].slot === 'weapon');
+  openModal(`<h3>Оружейная</h3><div class="mini">Оружие на стойках берут жители: каждое — их удар на 4% сильнее (до +20%, сейчас +${Math.min(5, R.length) * 4}%). Снять можно в любой момент.</div>`
+    + `<div class="invh">На стойках</div>` + (R.length ? R.map((id, j) => `<div class="it"><div class="t"><span>${wpName(id)}</span><button class="btn" id="rkO${j}">Снять</button></div></div>`).join('') : '<div class="mini">Пусто.</div>')
+    + `<div class="invh">В сумке</div>` + (bagW.length ? bagW.map(([id, i]) => `<div class="it"><div class="t"><span>${wpName(id)}</span><button class="btn" id="rkI${i}"${R.length >= 5 ? ' disabled' : ''}>Повесить</button></div></div>`).join('') : '<div class="mini">Лишнего оружия в сумке нет.</div>'), 'sys');
+  R.forEach((id, j) => { $('rkO' + j).onclick = () => { R.splice(j, 1); S.bag.push(id); openRack(); }; });
+  for (const [id, i] of bagW) { const b = $('rkI' + i); if (b) b.onclick = () => { if (R.length >= 5 || S.bag[i] !== id) return; S.bag.splice(i, 1); R.push(id); toast(`[${wpName(id)} — на стойке]`); openRack(); }; }
+}
+function openStudy() {   // светлица: записи о твари — до утра бьёшь её вид сильнее
+  const done = S.study && S.study.d === S.day, L = Object.keys(P.kills || {}).filter(k => P.kills[k] >= 10 && (SP[k] || k === 'mut')).sort((a, b) => P.kills[b] - P.kills[a]);
+  const nm = k => k === 'mut' ? 'Гусеница-мутант' : SP[k].name;
+  openModal(`<h3>Светлица</h3><div class="mini">Стол у окна, книга, перо. Разобрать записи о твари, которую убил десять раз и больше: до утра бьёшь её вид на 15% сильнее. Раз в день.${done ? ` Сегодня уже разобрано: ${nm(S.study.k)}.` : ''}</div>`
+    + (L.length ? L.map((k, i) => `<div class="it"><div class="t"><span>${nm(k)} · ${P.kills[k]}</span><button class="btn" id="stQ${i}"${done ? ' disabled' : ''}>Разобрать</button></div></div>`).join('') : '<div class="mini">Пока не о ком: ни одной твари не убито десять раз.</div>'), 'sys');
+  L.forEach((k, i) => { $('stQ' + i).onclick = () => { if (S.study && S.study.d === S.day) return; S.study = { k, d: S.day }; toast(`[Светлица: до утра ${nm(k)} — урон +15%]`); closeModal(); }; });
+}
+function openTreas() {   // сокровищница: трофеи вожаков на постаментах
+  const n = Math.min(S.bossN || 0, BOSS.length);
+  openModal(`<h3>Сокровищница</h3><div class="mini">За каждый побеждённый вид вожака сердце дома и стены на 4% прочнее. Сейчас: +${n * 4}%.</div>` + BOSS.map((b, i) => `<div class="it"><div class="t"><span>${b[1]}</span><span>${i < n ? 'трофей на постаменте' : 'постамент пуст'}</span></div></div>`).join(''), 'sys');
+}
+function council() {   // зал совета: полный план волны без дозорного; в ночь волны стражи до утра встают на стены со стороны угрозы
+  if (S.councilD === S.day) return; const pl = S.plan && S.plan.dirs && S.plan.day >= S.day ? S.plan : null;
+  if (!pl) { openModal(`<h3>Зал совета</h3><div class="mini">Совет посидел над картой. Барьер пока цел — волну ждём через ${waveIn()} ${waveIn() === 1 ? 'ночь' : waveIn() < 5 ? 'ночи' : 'ночей'}; план появится за сутки до неё.</div>`, 'sys'); return; }
+  S.councilD = S.day; const tonight = pl.day === S.day, lines = pl.dirs.map(d => `${compassOf(d.a)}: ${Object.entries(d.u).map(([k, n]) => `${WU[k][2]} ${n}`).join(', ')}`);
+  if (tonight) S.cnc = S.day; const list = tonight ? S.allies.filter(a => (a.job === 'guard' || a.job === 'mentor' || a.job === 'archer') && !a.sick && a.mode !== 'plot' && !a.kept) : [];
+  pl.told = 1; pl.full = 1;   // план виден на карте и в сводке — точными числами
+  openModal(`<h3>Зал совета</h3><div class="mini">${waveWhen(pl)} — волна. Откуда и кто:</div>` + lines.map(l => `<div class="it"><div class="d">${l}</div></div>`).join('')
+    + `<div class="mini">${tonight ? (list.length ? `Стражи (и лучники, кому не хватит вышек) до утра встанут на стены со стороны угрозы: ${list.length}. Если стену проломят — побегут к пролому.` : 'Ставить на стены некого: свободных стражей и лучников нет.') : 'Стражей совет расставит в ночь волны — созови его снова завтра.'}</div>`, 'sys');
+}
+function openDecree() {   // тронный зал: указ до утра
+  if (S.decree && S.decree.d === S.day) return;
+  const D3 = [['wall', 'Ни шагу назад', 'стены и ворота на 25% прочнее'], ['arms', 'Все к оружию', 'жители бьют на 20% сильнее'], ['fires', 'Огни на стенах', 'костровища и сигнальные костры горят без дров']];
+  openModal('<h3>Тронный зал · указ</h3><div class="mini">Один указ в день, действует до утра.</div>' + D3.map(([k, n, d]) => `<div class="it"><div class="t"><span>${n}</span><button class="btn" id="dc_${k}">Издать</button></div><div class="d">${d}</div></div>`).join(''), 'sys');
+  for (const [k, n] of D3) $('dc_' + k).onclick = () => { if (S.decree && S.decree.d === S.day) return; S.decree = { k, d: S.day };
+    if (k === 'wall') for (let i = 0; i < NS; i++) if (S.fence[i] > 0) S.fence[i] = Math.min(FENCE_MAX(i), S.fence[i] * 1.25);
+    if (k === 'fires' && S.t >= EVENING) for (const kk in S.bld) { const b = S.bld[kk]; if (b.type === 'fire' || b.type === 'beacon') b.lit = true; }
+    toast(`[Указ: «${n}» — до утра]`); closeModal(); };
+}
+function councilPost(n) {   // ночь после совета: стражи — на стены со стороны угрозы, по обе стороны от её направления
+  const pl = S.plan; if (S.cnc !== S.day || !pl || pl.day !== S.day || !pl.dirs || !pl.dirs.length) return null;
+  const d = pl.dirs[n % pl.dirs.length], row = Math.floor(n / pl.dirs.length), aa = d.a + (row % 2 ? 1 : -1) * Math.ceil(row / 2) * .14;
+  return { x: Math.cos(aa) * (RF - 1.2), y: Math.sin(aa) * (RF - 1.2) };
+}
+function roomDawn(slept) {   // утро: сон в спальне, конец указа
+  for (let i = 0; i < NS; i++) if (S.fence[i] > FENCE_MAX(i)) S.fence[i] = FENCE_MAX(i);   // «Ни шагу назад» кончился
+  if (slept) { S.rest = S.day; S.hero.hp = maxHp(); toast('[Выспался в спальне: здоровье полное, до вечера +10% к наибольшему]'); }
+}
 function drawFurn(top) {   // top = 0 — то, что лежит на полу (ковры, камень); 1 — мебель
   const k = TS, R4 = (x, y, w, h, c) => { cx.fillStyle = c; cx.fillRect(sx(x), sy(y), w * k, h * k); }, B4 = (x, y, w, h, c) => { cx.strokeStyle = c; cx.lineWidth = Math.max(1, k * .025); cx.strokeRect(sx(x), sy(y), w * k, h * k); };
   const sh = (x, y, w, h) => { cx.fillStyle = 'rgba(0,0,0,.28)'; cx.fillRect(sx(x) + k * .05, sy(y) + k * .07, w * k, h * k); };
+  let pedN = 0;
   for (const [t, x, y, w, h] of furnList()) {
     const flat = t === 'stone' || t === 'rug' || t === 'carpet' || t === 'runner' || t === 'mat' || t === 'sacks'; if (flat !== !top) continue;
     if (t === 'stone') { for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const hv = hash(i * 7 + 3, j * 5 + 1); R4(x + i * w / 5 + .012, y + j * h / 5 + .012, w / 5 - .024, h / 5 - .024, hv < .33 ? '#6c6a66' : hv < .66 ? '#7a7874' : '#5e5c58'); } }
@@ -4465,7 +4545,7 @@ function drawFurn(top) {   // top = 0 — то, что лежит на полу 
     else if (t === 'logs') { sh(x, y, w, h); const n = Math.max(2, Math.round(h / .16)); for (let i = 0; i < n; i++) { cx.fillStyle = i % 2 ? '#8a6a44' : '#7a5a38'; circ(sx(x + w * .5), sy(y + h * (i + .5) / n), k * Math.min(w * .48, h / n * .55)); cx.fill(); cx.strokeStyle = '#4a3420'; cx.lineWidth = 1; cx.stroke(); } }
     else if (t === 'stove') { sh(x, y, w, h); R4(x, y, w, h, '#8a8680'); R4(x + .06, y + .06, w - .12, h - .12, '#a8a49c'); R4(x + w * .3, y + h * .55, w * .4, h * .3, '#1c1a18'); if (S.lit) { cx.fillStyle = 'rgba(255,140,50,.75)'; cx.fillRect(sx(x + w * .34), sy(y + h * .62), w * .32 * k, h * .16 * k); } B4(x, y, w, h, '#3a3834'); }
     else if (t === 'dummy') { cx.fillStyle = 'rgba(0,0,0,.28)'; circ(sx(x + w / 2) + k * .03, sy(y + h / 2) + k * .05, k * w * .5); cx.fill(); cx.fillStyle = '#b8a070'; circ(sx(x + w / 2), sy(y + h / 2), k * w * .48); cx.fill(); cx.strokeStyle = '#5a4428'; cx.lineWidth = Math.max(1, k * .03); cx.beginPath(); cx.moveTo(sx(x), sy(y + h / 2)); cx.lineTo(sx(x + w), sy(y + h / 2)); cx.stroke(); }
-    else if (t === 'ped') { sh(x, y, w, h); R4(x, y, w, h, '#7a7874'); R4(x + .05, y + .05, w - .1, h - .1, '#8e8c86'); B4(x, y, w, h, '#3a3834'); }
+    else if (t === 'ped') { sh(x, y, w, h); R4(x, y, w, h, '#7a7874'); R4(x + .05, y + .05, w - .1, h - .1, '#8e8c86'); B4(x, y, w, h, '#3a3834'); if (pedN++ < Math.min(S.bossN || 0, BOSS.length)) { cx.fillStyle = ['#c8a850', '#8a9a6a', '#8a6a4a', '#b04030', '#6a7a9a'][(pedN - 1) % 5]; circ(sx(x + w / 2), sy(y + h / 2), k * w * .28); cx.fill(); cx.strokeStyle = '#2a2018'; cx.lineWidth = 1; cx.stroke(); } }
   }
 }
 function drawGTree2() {   // Древо-исполин в простой графике: ствол сверху-сбоку, корни, лаз, крона
@@ -10159,7 +10239,7 @@ const hasJob = j => S.allies.some(a => a.job === j && a.hp > 0 && !a.sick);
 const izbaBeds = b => b.ruin ? 0 : [2, 3, 4][Math.min(b.lvl, 3) - 1];
 const masterK = () => hasJob('master') ? .8 : 1;   // мастер при деле: кузня и мастерская дешевле на пятую часть
 const costM = c => { const o = costOf(c), k = masterK(); for (const r in o) o[r] = Math.ceil(o[r] * k); return o; };
-const allyDmgK = a => (S.fedDay === S.day && S.t >= EVENING ? 1.1 : 1) * ((a.job === 'archer' || a.job === 'guard') ? (countW('barracks') ? 1.1 : 1) * jobK(a) : stewK(a)) * sklDmgK(a);
+const allyDmgK = a => roomAllyK() * (S.fedDay === S.day && S.t >= EVENING ? 1.1 : 1) * ((a.job === 'archer' || a.job === 'guard') ? (countW('barracks') ? 1.1 : 1) * jobK(a) : stewK(a)) * sklDmgK(a);
 // --- места работы и посты ---
 const bldKeys = types => Object.keys(S.bld).filter(k => types.includes(S.bld[k].type) && !S.bld[k].ruin);
 function bldFront(k, n) { const q = plotPos(k), B0 = BLD[S.bld[k].type]; return q ? { x: q.x + ((n || 0) % 2 ? .55 : -.55), y: q.y + (B0.d || 1.6) / 2 + .55 } : null; }
@@ -10169,7 +10249,7 @@ const gatePost = n => ({ x: (n % 2 ? 1 : -1) * (1 + Math.floor(n / 2) * .85), y:
 function holdPost(n) {   // страж: к пролому, если стена была замкнута и её пробили; иначе к воротам
   const gaps = []; for (let i = 0; i < NS; i++) if (!(S.fence[i] > 0) && i !== GATESLOT) gaps.push(i);
   if (gaps.length && gaps.length <= 4) { const a = slotAng(gaps[n % gaps.length]); return { x: Math.cos(a) * (RF - 1.2), y: Math.sin(a) * (RF - 1.2) }; }
-  return gatePost(n);
+  return councilPost(n) || gatePost(n);
 }
 function workOf(a) {   // добытчики занимают лесопилки и каменоломни по порядку постройки; подходящие по ремеслу — первыми
   const ws = bldKeys(['sawmill', 'quarry']), gs = S.allies.filter(x => x.job === 'gather' && x.hp > 0 && !x.sick).sort((p, q) => jobFit(q) - jobFit(p)), i = gs.indexOf(a); return i >= 0 && i < ws.length ? ws[i] : null;
@@ -10185,7 +10265,7 @@ function jobTick(a, g) {   // должность → чем житель зан�
   if (j === 'hero') { a.mode = 'follow'; a.civ = 0; return; }
   if (j === 'steward') { a.hide = 1; a.shide = 1; return stay({ x: 1.15 + (n % 2) * .3, y: HUT + 1.35 }, 1); }   // днём у крыльца, с сумерек — в доме
   if (night) {
-    if (j === 'archer') { if (!(a.tw >= 0 && postOk(a.tw) && S.allies.filter(x => x !== a && x.mode === 'tower' && x.tw === a.tw && x.hp > 0).length < twrCap(a.tw))) a.tw = twrFree(); if (a.tw >= 0) { a.mode = 'tower'; a.civ = 0; } else stay(gatePost(n)); return; }
+    if (j === 'archer') { if (!(a.tw >= 0 && postOk(a.tw) && S.allies.filter(x => x !== a && x.mode === 'tower' && x.tw === a.tw && x.hp > 0).length < twrCap(a.tw))) a.tw = twrFree(); if (a.tw >= 0) { a.mode = 'tower'; a.civ = 0; } else stay(councilPost(n) || gatePost(n)); return; }
     if (j === 'guard' || j === 'mentor') return stay(holdPost(n));
     if (j === 'watch') return stay(S.bell ? { x: BELL.x + .75, y: BELL.y + .4 } : gatePost(n + 2), 1);
     if (j === 'master') { const f = fireSpot(); if (f && Math.hypot(f.x - a.x, f.y - a.y) < 2.3) { a.ft = (a.ft || 0) + 1; a.sw = .2; if (a.ft >= 4) { a.ft = 0; douse(f, a); } } else a.ft = 0; return stay(f || homePost(a, n), f ? 1.6 : 1); }   // пожар важнее драки
@@ -10534,7 +10614,7 @@ function raidFor(n) {   // набег спокойной ночи: стая в 3
 }
 function raidGo(nn, rn) { const n0 = mons.length, ra = dayH(70 + rn) * TAU, h = S.hero, far = Math.hypot(h.x, h.y) > 40 ? h : null; daySeeded(60 + rn, () => spawnBand(raidFor(nn), far, ra, 'r' + rn)); if (!far) for (let i = n0; i < mons.length; i++) { const m = mons[i]; m.inv = 1; m.home = { x: rnd(-2, 2), y: rnd(-2, 2) }; m.ev = { id: 'r' + rn, a: ra, txt: 'набег: ' + SP[m.kind].name.toLowerCase() }; } }
 const waveWhen = pl => pl.day > S.day ? 'Завтра ночью' : 'Этой ночью';
-function scoutLines() { const ex = hasScout() || scoutEarly(); return S.plan.dirs.map(d => `${compassOf(d.a)}: ${Object.entries(d.u).map(([k, n]) => ex ? `${WU[k][2]} ${n}` : `${WU[k][2]} — ${n < 4 ? 'немного' : n < 10 ? 'стая' : 'много'}`).join(', ')}`); }
+function scoutLines() { const ex = hasScout() || scoutEarly() || S.plan.full; return S.plan.dirs.map(d => `${compassOf(d.a)}: ${Object.entries(d.u).map(([k, n]) => ex ? `${WU[k][2]} ${n}` : `${WU[k][2]} — ${n < 4 ? 'немного' : n < 10 ? 'стая' : 'много'}`).join(', ')}`); }
 const WTIP = { run: ['Бегуны ищут самый слабый пролёт', 'колья, ямы, залповые вышки'], ram: ['Ломы бьют стены и ворота втрое сильнее', 'каменная стена, ров, баллиста'], fly: ['Летуны перелетают стены и бьют стрелков на вышках', 'меткие вышки, гарпун'], dig: ['Подкопщики ныряют под деревянную стену', 'каменная стена, ямы внутри'],
   climb: ['Лазуны лезут через деревянную стену', 'каменная стена, смола'], burn: ['Поджигатели жгут деревянные стены и постройки', 'камень, колодец во дворе, мастера'], shoot: ['Стрелки бьют жителей на вышках', 'навесы, пращные вышки'], sham: ['Шаманы лечат и разгоняют своих', 'меткие вышки, баллиста'] };
 function scoutShort() { const pl = S.plan, ex = hasScout() || scoutEarly(); return `${waveWhen(pl)} волна: ${pl.dirs.map(d => { const n = Object.values(d.u).reduce((a, b) => a + b, 0); return compassOf(d.a) + ' — ' + (ex ? n : n < 10 ? 'стая' : n < 24 ? 'много' : 'орда'); }).join(', ')}${pl.boss >= 0 ? '. Вожак: ' + BOSS[pl.boss][1] : ''}. Состав — «Стройка», «Оборона»`; }
