@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.74</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.75</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -9533,15 +9533,63 @@ function drgPet(d, g) {   // детёныш: ходит за героем, в б
   if (vx || vy) { const ox = d.x, oy = d.y; [vx, vy] = steer(d, vx, vy, .22, { hut: 1, door: t }); moveEnt(d, vx * g, vy * g, .22); fenceBlock(ox, oy, d, true); fenceBlock2(ox, oy, d, true); pushWalls(d, .22); d.mv = 1; }
   d.cd -= g; if (d.cd <= 0) { d.cd = 1.6 + Math.random(); const E = mons.find(m => hostile(m) && m.hp > 0 && Math.hypot(m.x - d.x, m.y - d.y) < 5); if (E) { d.dir = E.x > d.x ? 1 : -1; d.spit = .3; { const sp = drgHasSpr(d, 0), M = DRGMO[d.st]; burst(d.x + d.dir * (sp ? M[0] : .45), d.y - (sp ? M[1] : .3), '#ffb040', 5, 1.6, .04, .35); } floatTxt(d.x, d.y - .7, 'пш-ш!', '#ffcf8a'); } }
 }
+function drgRoofs(d) {   // крыши, куда можно сесть: постройки шириной от 2 клеток (взрослый — от 2,2), не хибара, не грядки; высота — по снимку 3D-модели
+  const out = []; if (typeof M3S === 'undefined' || !M3S.items || M3S.off) return out; const wmin = d.st >= 3 ? 2.2 : 2;
+  for (const it of M3S.items) { if (!it.b || it.flat || String(it.id)[0] !== 'B') continue; const B0 = BLD[realT(it.b)]; if (!B0 || !B0.w || B0.soft || B0.w < wmin) continue;
+    const s = M3.cache.get(it.k); if (!s || !(s.hgt > .3) || Math.hypot(it.x, it.y) > mejaR() + 1) continue; out.push({ x: it.x, y: it.y, z: s.hgt / .8 }); }   // z дракона: подъём на экране z·k·0,8, у построек — высота·k
+  return out;
+}
+function drgWalkPt(d, home, old) {   // свободная точка для прогулки у логова (древний — у пещеры на горе)
+  const r0 = old ? 1.5 : 1, r1 = old ? 3.4 : 2.5;
+  for (let i = 0; i < 10; i++) { const a = Math.random() * TAU, r = r0 + Math.random() * (r1 - r0), x = home.x + Math.cos(a) * r, y = home.y + Math.sin(a) * r * .8;
+    if (blocked(x, y, .35) || inHut(x, y)) continue; if (!old && Math.hypot(x, y) > mejaR() - .6) continue; return { x, y }; }
+  return null;
+}
+function drgWalk(d, tx, ty, spd, g) {   // шаг по земле к точке; true — дошёл
+  const dx = tx - d.x, dy = ty - d.y, dd = Math.hypot(dx, dy); if (dd < .15) return true;
+  const v = Math.min(spd, dd * 3); let vx = dx / dd * v, vy = dy / dd * v; if (Math.abs(dx) > .05) d.dir = dx > 0 ? 1 : -1;
+  const ox = d.x, oy = d.y; [vx, vy] = steer(d, vx, vy, .3, { hut: 1 }); moveEnt(d, vx * g, vy * g, .3); fenceBlock(ox, oy, d, true); fenceBlock2(ox, oy, d, true); pushWalls(d, .3); d.mv = 1; return false;
+}
+function drgIdleNext(d, home, old) {   // что делать дальше: прогулка, постоять и зевнуть, облёт межи (древний — горы), крыша
+  const r = Math.random();
+  if (r < .5) { const p = drgWalkPt(d, home, old); if (p) { d.idle = { k: 'walk', x: p.x, y: p.y, n: 2 + (Math.random() * 3 | 0), w: 0, t: 12 }; return; } }
+  else if (r < .68) { const c = old ? { x: MLAIR.x, y: MLAIR.y } : { x: 0, y: 0 }; d.idle = { k: 'patrol', t: old ? 15 + Math.random() * 10 : 20 + Math.random() * 15, a: Math.atan2(d.y - c.y, d.x - c.x), cx: c.x, cy: c.y, R: old ? 5.5 : mejaR() + 1 }; return; }
+  else if (r < .86 && !old) { const R = drgRoofs(d); if (R.length) { d.idle = { k: 'roof', r: R[Math.random() * R.length | 0], ph: 0, t: 40 }; return; } }
+  d.idle = { k: 'stand', t: 3 + Math.random() * 4 }; if (Math.random() < .5) d.yawn = .9;
+}
+function drgIdle(d, g, T, home, old) {   // дома, когда нет врагов и не время охоты: гуляет у логова, зевает, облетает межу, садится на крыши; false — лететь домой по-старому
+  if (S.t < 20) { d.idle = null; d.perch = 0; return false; }   // утро — спит у логова
+  let I = d.idle;
+  if (!I) { if (d.mode !== 'home') { d.perch = 0; return false; } I = d.idle = { k: 'stand', t: 2 + Math.random() * 3 }; }   // сначала долетел до дома
+  d.mode = 'home'; I.t -= g; const ws = 1.3 * Math.sqrt(T.K);
+  if (I.k === 'stand') { d.perch = 0; drgZ(d, 0, g); if (I.t <= 0) drgIdleNext(d, home, old); return true; }
+  if (I.k === 'walk') { d.perch = 0; drgZ(d, 0, g); if (d.z > .05) return true;
+    if (I.w > 0) { I.w -= g; return true; }   // постоял на точке
+    if (drgWalk(d, I.x, I.y, ws, g) || I.t <= 0) {
+      if (I.home) { d.idle = { k: 'stand', t: 4 + Math.random() * 4 }; return true; }
+      I.n--; I.w = 1.2 + Math.random() * 2.3; I.t = 12; if (Math.random() < .25) d.yawn = .9;
+      const p = I.n > 0 ? drgWalkPt(d, home, old) : null; if (p) { I.x = p.x; I.y = p.y; } else { I.x = home.x; I.y = home.y; I.home = 1; } }
+    return true; }
+  if (I.k === 'patrol') { d.perch = 0; I.a += g * T.spd * .45 / I.R; drgZ(d, T.z + .6, g); drgFly(d, I.cx + Math.cos(I.a) * I.R, I.cy + Math.sin(I.a) * I.R * .9, T.spd * .8, g, 0); if (I.t <= 0) d.idle = { k: 'ret', t: 30 }; return true; }
+  if (I.k === 'roof') { const r = I.r;
+    if (I.ph === 0) { drgZ(d, Math.max(T.z + .8, r.z + .8), g); if (drgFly(d, r.x, r.y, T.spd * .7, g, 0) && Math.abs(d.z - r.z - .8) < 1) I.ph = 1; if (I.t <= 0) d.idle = { k: 'ret', t: 30 }; return true; }
+    if (I.ph === 1) { drgZ(d, r.z, g); d.x += (r.x - d.x) * Math.min(1, g * 4); d.y += (r.y - d.y) * Math.min(1, g * 4); if (Math.abs(d.z - r.z) < .03) { d.z = r.z; d.perch = 1; I.ph = 2; I.t = 15 + Math.random() * 20; I.ft = 3 + Math.random() * 4; } return true; }
+    d.z = r.z; d.perch = 1; I.ft -= g; if (I.ft <= 0) { I.ft = 3 + Math.random() * 5; if (Math.random() < .6) d.dir = -d.dir; else d.yawn = .9; }   // сидит на коньке: вертится, зевает
+    if (I.t <= 0) { d.perch = 0; d.idle = { k: 'ret', t: 30 }; } return true; }
+  const far = Math.hypot(home.x - d.x, home.y - d.y); d.perch = 0;   // ret: обратно к логову
+  drgZ(d, far > 2.2 ? T.z + .8 : 0, g); if (far > .25) drgFly(d, home.x, home.y, T.spd, g, 0); else if (d.z <= .05 || I.t <= 0) { d.z = Math.min(d.z, .05); d.idle = { k: 'stand', t: 3 + Math.random() * 4 }; }
+  return true;
+}
 function drgYoung(d, g) {   // подросток и взрослый: ночью бой, днём охота, иначе у логова
   const T = DST[d.st], home = drgHome(d), hunt = S.t > 20 && S.t < EVENING - 40; d.cd -= g;
   if (d.away) { if (hunt) return; d.away = 0; const q = drgExit(home); d.x = q.x; d.y = q.y; d.z = 4; d.mode = 'back'; drgHunt(d); if (d.st >= 4) return; }
   if (S.zone !== 'pocket') return;
   drgHurt(d, g); if (d.sleep > 0) return;
   const E = drgFoe(d, mejaR() + 7);
-  if (E) { d.mode = 'fight'; const dd = Math.hypot(E.x - d.x, E.y - d.y); drgZ(d, T.z, g); if (dd > T.rng) drgFly(d, E.x, E.y, T.spd, g, T.rng * .85); else d.dir = E.x > d.x ? 1 : -1;
+  if (E) { d.mode = 'fight'; d.idle = null; d.perch = 0; const dd = Math.hypot(E.x - d.x, E.y - d.y); drgZ(d, T.z, g); if (dd > T.rng) drgFly(d, E.x, E.y, T.spd, g, T.rng * .85); else d.dir = E.x > d.x ? 1 : -1;
     if (dd <= T.rng + .6 && d.cd <= 0 && d.z > T.z * .55) { d.cd = T.cd; drgBall(d, E, T.aoe); } return; }
-  if (hunt) { d.mode = 'leave'; const q = drgExit(home); drgZ(d, 4, g); if (drgFly(d, q.x, q.y, T.spd * 1.5, g, .5)) { d.away = 1; d.mode = 'away'; } return; }
+  if (hunt) { d.mode = 'leave'; d.idle = null; d.perch = 0; const q = drgExit(home); drgZ(d, 4, g); if (drgFly(d, q.x, q.y, T.spd * 1.5, g, .5)) { d.away = 1; d.mode = 'away'; } return; }
+  if (drgIdle(d, g, T, home, 0)) return;   // дома: прогулка, облёт межи, крыши
   const far = Math.hypot(home.x - d.x, home.y - d.y); drgZ(d, far > 2.2 ? T.z + .8 : 0, g); if (far > .25) drgFly(d, home.x, home.y, T.spd * (d.mode === 'back' ? 1.5 : 1), g, 0); else if (d.z <= .05) d.mode = 'home';
 }
 function drgOld(d, g) {   // древний: днём на горе, ночью кружит над двором и проходит огнём вдоль стены
@@ -9549,8 +9597,8 @@ function drgOld(d, g) {   // древний: днём на горе, ночью 
   if (S.zone !== 'pocket') return;
   drgHurt(d, g); if (d.sleep > 0) return;
   const night = S.t >= EVENING - 10, E = drgFoe(d, mejaR() + 9);
-  if (!night && !E) { d.pass = null; const far = Math.hypot(home.x - d.x, home.y - d.y); drgZ(d, far > 4 ? T.z + 1 : 0, g); if (far > .3) drgFly(d, home.x, home.y, T.spd * 1.3, g, 0); else if (d.z <= .05) d.mode = 'home'; return; }
-  d.mode = 'guard';
+  if (!night && !E) { d.pass = null; if (drgIdle(d, g, T, home, 1)) return; const far = Math.hypot(home.x - d.x, home.y - d.y); drgZ(d, far > 4 ? T.z + 1 : 0, g); if (far > .3) drgFly(d, home.x, home.y, T.spd * 1.3, g, 0); else if (d.z <= .05) d.mode = 'home'; return; }
+  d.mode = 'guard'; d.idle = null; d.perch = 0;
   if (d.pass) { const p = d.pass;
     if (!p.on) { drgZ(d, 2.4, g); if (drgFly(d, p.ax, p.ay, T.spd * 1.3, g, .3)) { p.on = 1; const m = DRGT; DRGT = null; if (m && !m.dead && m.hp > 0) { const vx = m.x - d.x, vy = m.y - d.y, vl = Math.hypot(vx, vy) || 1; p.ax = d.x; p.ay = d.y; p.bx = m.x + vx / vl * 9; p.by = m.y + vy / vl * 9; } } return; }
     drgZ(d, 2.2, g); d.breath = 1; const ux = p.bx - p.ax, uy = p.by - p.ay, ul = Math.hypot(ux, uy) || 1, gx = d.x + ux / ul * 1.6, gy = d.y + uy / ul * 1.6;
@@ -9566,11 +9614,11 @@ function drgOld(d, g) {   // древний: днём на горе, ночью 
   d.oa = (d.oa === undefined ? Math.atan2(d.y, d.x) : d.oa) + g * .32; drgZ(d, T.z + .4, g); drgFly(d, Math.cos(d.oa) * R, Math.sin(d.oa) * R, T.spd * .8, g, 0);
 }
 function drgStep(g) {
-  const d = S.drg; if (!d) { if (DRGF.length || DRGB.length) { DRGF.length = 0; DRGB.length = 0; } return; } d.t = (d.t || 0) + g; d.mv = 0; if (d.spit > 0) d.spit -= g; if (d.hitT > 0) d.hitT -= g;
+  const d = S.drg; if (!d) { if (DRGF.length || DRGB.length) { DRGF.length = 0; DRGB.length = 0; } return; } d.t = (d.t || 0) + g; d.mv = 0; if (d.spit > 0) d.spit -= g; if (d.yawn > 0) d.yawn -= g; if (d.hitT > 0) d.hitT -= g;
   if (d.st === 0) { if (S.lit) { const w0 = d.warm; d.warm += g; if (d.warm >= DRG_WARM) drgHatch(); else if (Math.floor(d.warm / DRG_HOUR / 10) > Math.floor(w0 / DRG_HOUR / 10)) toast(`[Яйцо: тепло ${Math.floor(d.warm / DRG_HOUR)} из 30 часов]`); } else if (!d.cold && d.warm > 0) { d.cold = 1; toast('[Очаг погас: яйцо ждёт тепла]'); } if (S.lit) d.cold = 0; return; }
   drgFx(g);
   if (d.st === 1) { if (S.zone !== 'pocket') return; drgPet(d, g); if (d.fed >= 5 && drgLairK() !== undefined) drgGrow(2); return; }
-  if (d.sleep > 0) { const h = drgHome(d); d.x = h.x; d.y = h.y; d.z = 0; d.away = 0; d.mode = 'sleep'; d.pass = null; d.breath = 0; }
+  if (d.sleep > 0) { const h = drgHome(d); d.x = h.x; d.y = h.y; d.z = 0; d.away = 0; d.mode = 'sleep'; d.pass = null; d.breath = 0; d.idle = null; d.perch = 0; }
   if (d.st >= 4) drgOld(d, g); else drgYoung(d, g);
 }
 // ---- вид ----
@@ -9668,17 +9716,19 @@ function drawDrgEnt(e, inside, d3) {   // всё, что стоит на зем�
   if (d.away || d.z > .05 || !inView(d.x, d.y, 400)) return; if (!d3 && inHut(d.x, d.y) && !inside) return;
   const u = k * DST[d.st].K, X = sx(d.x), Y = sy(d.y), slp = d.sleep > 0 || (d.st >= 2 && d.mode === 'home' && S.t < 20);
   cx.fillStyle = 'rgba(0,0,0,.28)'; cx.beginPath(); cx.ellipse(X, Y, u * .75, u * .2, 0, 0, TAU); cx.fill();
-  if (!drgSpr(d, X, Y, 0, d.spit > 0, slp)) drgShape(X, Y - u * (slp ? .34 : .45), u, { st: d.st, dir: d.dir, t: d.t, sleep: slp, walk: d.mv, mouth: d.spit > 0 ? 1 : 0, hit: d.hitT > 0 });
+  if (!drgSpr(d, X, Y, 0, d.spit > 0 || d.yawn > 0, slp)) drgShape(X, Y - u * (slp ? .34 : .45), u, { st: d.st, dir: d.dir, t: d.t, sleep: slp, walk: d.mv, mouth: d.spit > 0 || d.yawn > 0 ? 1 : 0, hit: d.hitT > 0 });
   if (d.sleep > 0) { cx.font = `600 ${Math.max(11, u * .3)}px system-ui,sans-serif`; cx.textAlign = 'center'; cx.fillStyle = 'rgba(220,235,255,.85)'; cx.fillText('z z', X + u * .5, Y - u * (.9 + .12 * Math.sin(d.t * 1.5))); }
 }
 function drawDrgTop() {   // всё, что в воздухе, и огонь
   if (S.zone !== 'pocket') return; const k = TS, d = S.drg;
   for (const b of DRGB) { if (!inView(b.x, b.y, 120)) continue; const a = Math.min(1, b.life / .5), n = b.r > 1 ? 3 : 2; for (let i = 0; i < n; i++) drawFlame(sx(b.x + (i - (n - 1) / 2) * b.r * .5), sy(b.y + (i % 2) * .16), k * (.5 + .12 * i) * a * Math.min(1.5, .7 + b.r * .4), b.x * 3 + i * 2.1, { glow: i === 0 ? 1 : 0 }); }
   if (d && d.st >= 2 && !d.away && d.z > .05 && inView(d.x, d.y, 600)) { const u = k * DST[d.st].K, X = sx(d.x), Y = sy(d.y), up = d.z * k * .8, by = Y - up - u * .45;
-    cx.fillStyle = `rgba(0,0,0,${Math.max(.08, .24 - d.z * .035)})`; cx.beginPath(); cx.ellipse(X, Y, u * (.75 + d.z * .04), u * .2, 0, 0, TAU); cx.fill();
+    if (d.perch) { cx.fillStyle = 'rgba(0,0,0,.22)'; cx.beginPath(); cx.ellipse(X, Y - up, u * .6, u * .15, 0, 0, TAU); cx.fill(); }   // сидит на крыше: тень на коньке
+    else { cx.fillStyle = `rgba(0,0,0,${Math.max(.08, .24 - d.z * .035)})`; cx.beginPath(); cx.ellipse(X, Y, u * (.75 + d.z * .04), u * .2, 0, 0, TAU); cx.fill(); }
     if (d.breath > 0 && d.pass) { const p = d.pass, ux = p.bx - p.ax, uy = p.by - p.ay, ul = Math.hypot(ux, uy) || 1, gx = sx(d.x + ux / ul * 1.6), gy = sy(d.y + uy / ul * 1.6), sp = drgHasSpr(d, 1), mx = sp ? X + d.dir * DRGMO[d.st][2] * k : X + d.dir * 1.4 * u, my = sp ? Y - up - DRGMO[d.st][3] * k : by - .46 * u;   // из пасти 3D-модели, если её кадры есть
       for (let i = 1; i <= 6; i++) { const q = i / 6; drawFlame(mx + (gx - mx) * q, my + (gy - my) * q + k * .2 * q, k * (.35 + .75 * q), i * 1.9 + d.t, { glow: i === 6 ? 1.3 : 0, w: .8 }); } }
-    if (!drgSpr(d, X, Y - up, 1, d.spit > 0 || d.breath > 0, 0)) drgShape(X, by, u, { st: d.st, dir: d.dir, t: d.t, fly: 1, mouth: d.spit > 0 || d.breath > 0 ? 1 : 0, hit: d.hitT > 0 });
+    const pc = d.perch ? 1 : 0, op = d.spit > 0 || d.breath > 0 || (pc && d.yawn > 0);
+    if (!drgSpr(d, X, Y - up, pc ? 0 : 1, op, 0)) drgShape(X, pc ? Y - up - u * .45 : by, u, { st: d.st, dir: d.dir, t: d.t, fly: pc ? 0 : 1, mouth: op ? 1 : 0, hit: d.hitT > 0 });
     if (d.hp < drgMax(d) * .98) { const w = u * 1.1, q = clamp(d.hp / drgMax(d), 0, 1); cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillRect(X - w / 2, by - u * .95, w, 4); cx.fillStyle = '#e8702a'; cx.fillRect(X - w / 2, by - u * .95, w * q, 4); } }
   for (const f of DRGF) { const p = clamp(f.t / f.T, 0, 1), x = f.x0 + (f.tx - f.x0) * p, y = f.y0 + (f.ty - f.y0) * p, X = sx(x), Y = sy(y) - f.z0 * (1 - p) * k * .8; drawFlame(X, Y + k * .14 * f.s, k * .42 * f.s, f.t * 9 + f.x0, { glow: 1.2, w: .8 }); cx.fillStyle = '#fff2c0'; circ(X, Y, k * .07 * f.s); cx.fill(); }
 }
