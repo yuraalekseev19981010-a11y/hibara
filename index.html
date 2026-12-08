@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.73</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.74</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -7447,13 +7447,21 @@ function terOcc(e) {
   return m < Y0 - TS * .12 ? m : null;
 }
 // ---- Объекты из Blender: кроны деревьев, валуны и межевые камни, находки на земле (атласы obj/*.webp, разметка obj/obj.json) ----
-const OBJ = { ok: false, D: 128, spr: null, img: {}, vis: true, n: {} };
+const OBJ = { ok: false, D: 128, spr: null, img: {}, vis: true, n: {}, req: {}, atl: null, bad: '' };
 try { OBJ.vis = localStorage.getItem('hibara_obj') !== '0'; } catch (e) { }
+const OBJ_LAZY = { drg: 1, drg4: 1 };   // атласы дракона (≈40 МБ памяти) — только когда дракон вылупился и только нужного возраста (objNeed)
+function objImg(c, done) {   // один атлас; не загрузился — пропадает только он (раньше без onerror пропадали все предметы)
+  const im = new Image(); im.onload = () => { OBJ.img[c] = im; toBm(im, b => { OBJ.img[c] = b; }); if (done) done(); };
+  im.onerror = () => { OBJ.bad = (OBJ.bad ? OBJ.bad + ', ' : '') + c; try { jrEv('атлас предметов не загрузился: ' + c); } catch (e) { } if (done) done(); };
+  im.src = 'obj/' + c + '.webp';
+}
+function objNeed(c) { if (OBJ.spr && OBJ.atl && OBJ.atl[c] && !OBJ.img[c] && !OBJ.req[c]) { OBJ.req[c] = 1; objImg(c, null); } }
 function objLoad() {
   try { const x = new XMLHttpRequest(); x.open('GET', 'obj/obj.json'); x.responseType = 'text'; x.onload = () => { let m; try { m = JSON.parse(x.response); } catch (e) { return; } if (!m || !m.spr) return;
-    OBJ.D = m.D; OBJ.Dc = m.Dc || {}; OBJ.spr = m.spr; let left = Object.keys(m.atl).length;
+    OBJ.D = m.D; OBJ.Dc = m.Dc || {}; OBJ.spr = m.spr; OBJ.atl = m.atl; const now = Object.keys(m.atl).filter(c => !OBJ_LAZY[c]); let left = now.length;
     for (const k in m.spr) { const b = k.replace(/_\d+$/, ''); OBJ.n[b] = Math.max(OBJ.n[b] || 0, +k.split('_').pop() + 1); }
-    for (const c in m.atl) { const im = new Image(); im.onload = () => { OBJ.img[c] = im; toBm(im, b => { OBJ.img[c] = b; }); if (!--left) { OBJ.ok = true; if (typeof CANS !== 'undefined') CANS.m.clear(); if (typeof GC !== 'undefined') { GC.ok = false; GC.lin = false; } } }; im.src = 'obj/' + c + '.webp'; } }; x.send(); } catch (e) { }
+    const done = () => { if (--left) return; OBJ.ok = true; if (typeof CANS !== 'undefined') CANS.m.clear(); if (typeof GC !== 'undefined') { GC.ok = false; GC.lin = false; } };
+    if (!left) { left = 1; done(); } for (const c of now) objImg(c, done); }; x.send(); } catch (e) { }
 }
 const objOn = () => OBJ.ok && OBJ.vis;
 const toBm = (src, put) => { try { if (window.createImageBitmap) createImageBitmap(src).then(put).catch(() => { }); } catch (e) { } };   // картинка заранее раскодирована — рисуется быстрее
@@ -9504,7 +9512,7 @@ function drgHurt(d, g) {   // урон дракону: стрелки издал
   if (d.st >= 4 && d.hp < M) d.hp = Math.min(M, d.hp + M * .01 * g);
   if (d.hp <= 0) { d.sleep = d.st >= 4 ? 1 : 2; d.hp = 0; d.pass = null; d.breath = 0; const h = drgHome(d); burst(d.x, d.y - d.z * .8, '#ffb040', 24, 3, .08, .9); d.x = h.x; d.y = h.y; d.z = 0; d.mode = 'sleep'; toast(`[${d.name} ранен и уполз в логово: проспит ${d.sleep === 1 ? 'день' : 'два дня'}]`); think('drgdown', 'Дракона сбили. Живой — спит так, что стены гудят. Ночь придётся достоять без него.', true); }
 }
-function drgBall(d, E, aoe) { const T = DST[d.st], u = T.K; DRGF.push({ x0: d.x + d.dir * 1.3 * u, y0: d.y, z0: d.z + .5 * u, tx: E.x, ty: E.y, m: E, t: 0, T: clamp(Math.hypot(E.x - d.x, E.y - d.y) / 13, .22, .7), dmg: drgDmg(d), aoe: aoe || 0, s: d.st >= 3 ? 1.5 : 1 }); d.spit = .3; auThing('shot', d.x, d.y); }
+function drgBall(d, E, aoe) { const T = DST[d.st], u = T.K; const fl = d.z > .05, sp = drgHasSpr(d, fl), M = DRGMO[d.st] || [0, 0, 0, 0]; DRGF.push({ x0: d.x + d.dir * (sp ? M[fl ? 2 : 0] : 1.3 * u), y0: d.y, z0: sp ? d.z + M[fl ? 3 : 1] / .8 : d.z + .5 * u, tx: E.x, ty: E.y, m: E, t: 0, T: clamp(Math.hypot(E.x - d.x, E.y - d.y) / 13, .22, .7), dmg: drgDmg(d), aoe: aoe || 0, s: d.st >= 3 ? 1.5 : 1 }); d.spit = .3; auThing('shot', d.x, d.y); }
 function drgBurnHit(x, y, r, dmg, pid) { for (const m of mons) { if (m.dead || m.hp <= 0 || !hostile(m) || m.dpass === pid) continue; if (Math.hypot(m.x - x, m.y - y) > r + (SP[m.kind].rad || .3)) continue; m.dpass = pid; const dd = Math.hypot(m.x - x, m.y - y) || 1; hitMon(m, dmg, (m.x - x) / dd, (m.y - y) / dd, DRGBY); } }
 function drgFx(g) {   // шары летят, земля горит
   for (const f of DRGF) { f.t += g; if (f.m && !f.m.dead) { f.tx = f.m.x; f.ty = f.m.y; }
@@ -9523,7 +9531,7 @@ function drgPet(d, g) {   // детёныш: ходит за героем, в б
   const t = viaGate(d, freeSpot(anchor)), dx = t.x - d.x, dy = t.y - d.y, dd = Math.hypot(dx, dy); let vx = 0, vy = 0;
   if (dd > .55) { const sv = Math.min(4.6 * (dd > 4 ? 1.15 : .75), dd * 3); vx = dx / dd * sv; vy = dy / dd * sv; if (Math.abs(dx) > .1) d.dir = dx > 0 ? 1 : -1; }
   if (vx || vy) { const ox = d.x, oy = d.y; [vx, vy] = steer(d, vx, vy, .22, { hut: 1, door: t }); moveEnt(d, vx * g, vy * g, .22); fenceBlock(ox, oy, d, true); fenceBlock2(ox, oy, d, true); pushWalls(d, .22); d.mv = 1; }
-  d.cd -= g; if (d.cd <= 0) { d.cd = 1.6 + Math.random(); const E = mons.find(m => hostile(m) && m.hp > 0 && Math.hypot(m.x - d.x, m.y - d.y) < 5); if (E) { d.dir = E.x > d.x ? 1 : -1; d.spit = .3; burst(d.x + d.dir * .45, d.y - .3, '#ffb040', 5, 1.6, .04, .35); floatTxt(d.x, d.y - .7, 'пш-ш!', '#ffcf8a'); } }
+  d.cd -= g; if (d.cd <= 0) { d.cd = 1.6 + Math.random(); const E = mons.find(m => hostile(m) && m.hp > 0 && Math.hypot(m.x - d.x, m.y - d.y) < 5); if (E) { d.dir = E.x > d.x ? 1 : -1; d.spit = .3; { const sp = drgHasSpr(d, 0), M = DRGMO[d.st]; burst(d.x + d.dir * (sp ? M[0] : .45), d.y - (sp ? M[1] : .3), '#ffb040', 5, 1.6, .04, .35); } floatTxt(d.x, d.y - .7, 'пш-ш!', '#ffcf8a'); } }
 }
 function drgYoung(d, g) {   // подросток и взрослый: ночью бой, днём охота, иначе у логова
   const T = DST[d.st], home = drgHome(d), hunt = S.t > 20 && S.t < EVENING - 40; d.cd -= g;
@@ -9577,6 +9585,24 @@ function drgEgg(X, Y, s, warm) {   // s — высота яйца в пиксе�
   cx.fillStyle = 'rgba(255,255,255,.28)'; cx.beginPath(); cx.ellipse(-s * .13, -s * .76, s * .06, s * .12, .4, 0, TAU); cx.fill();
   if (warm > .8) { cx.strokeStyle = '#ffd27a'; cx.lineWidth = Math.max(1, s * .03); cx.beginPath(); cx.moveTo(-s * .05, -s * .9); cx.lineTo(s * .04, -s * .72); cx.lineTo(-s * .06, -s * .58); cx.lineTo(s * .08, -s * .44); if (warm > .93) { cx.moveTo(s * .04, -s * .72); cx.lineTo(s * .2, -s * .66); } cx.stroke(); }
   cx.restore();
+}
+const DRGMO = [null, [.425, .466, .589, .239], [.609, .911, .955, .526], [.982, 1.38, 1.485, .795], [1.73, 2.248, 2.558, 1.292]];   // пасть дракона из 3D-модели, клетки от точки опоры: стоя (вперёд, вверх), в полёте (вперёд, вверх)
+const DRGFLAP = [0, 13, 8.5, 6.5, 4.6];   // частота взмахов, как у старого рисунка
+const drgAtl = st => st >= 4 ? 'drg4' : 'drg';   // древний — в своём атласе
+function drgHasSpr(d, fly) { if (!d || d.st < 1) return false; objNeed(drgAtl(d.st)); return !!objGet('drg' + d.st + (fly ? 'b' : 'o'), 0); }   // кадры этого возраста загружены (заодно просит атлас)
+function drgSpr(d, X, Y, fly, open, sleep) {   // дракон из 3D-модели; X, Y — точка на земле под ним (в полёте — поднятая на высоту полёта); false — кадров нет (рисуем старым drgShape)
+  const st = d.st; if (!(st >= 1)) return false; objNeed(drgAtl(st));
+  const b = 'drg' + st, t = d.t || 0; let base, i = 0;
+  if (sleep) base = b + 'z';
+  else if (fly) { if (open) base = b + 'b'; else { base = b + 'f'; i = Math.floor(t * DRGFLAP[st] / TAU * 8) % 8; } }
+  else if (open) base = b + 'o';
+  else if (d.mv) { base = b + 'w'; i = Math.floor(t * 12 / Math.sqrt(DST[st].K)) % 8; }
+  else base = b + 's';
+  const g = objGet(base, i); if (!g) return false;
+  const [im, s] = g, f = TS / (OBJ.Dc[s[0]] || OBJ.D), A0 = cx.globalAlpha;
+  cx.save(); cx.translate(X, Y); if (d.dir < 0) cx.scale(-1, 1); if (d.hitT > 0) cx.globalAlpha = A0 * .7;
+  cx.drawImage(im, s[1], s[2], s[3], s[4], -s[5] * f, -s[6] * f, s[3] * f, s[4] * f);
+  cx.restore(); return true;
 }
 function drgShape(X, Y, u, o) {   // X, Y — центр тела на экране; u — размер в пикселях; o: st, dir, fly, t, sleep, mouth, walk, hit
   const st = o.st, t = o.t || 0, C = st >= 4 ? DRGC[1] : DRGC[0], baby = st === 1, hk = baby ? 1.4 : 1, wk = baby ? .62 : st === 2 ? .86 : 1;
@@ -9642,7 +9668,7 @@ function drawDrgEnt(e, inside, d3) {   // всё, что стоит на зем�
   if (d.away || d.z > .05 || !inView(d.x, d.y, 400)) return; if (!d3 && inHut(d.x, d.y) && !inside) return;
   const u = k * DST[d.st].K, X = sx(d.x), Y = sy(d.y), slp = d.sleep > 0 || (d.st >= 2 && d.mode === 'home' && S.t < 20);
   cx.fillStyle = 'rgba(0,0,0,.28)'; cx.beginPath(); cx.ellipse(X, Y, u * .75, u * .2, 0, 0, TAU); cx.fill();
-  drgShape(X, Y - u * (slp ? .34 : .45), u, { st: d.st, dir: d.dir, t: d.t, sleep: slp, walk: d.mv, mouth: d.spit > 0 ? 1 : 0, hit: d.hitT > 0 });
+  if (!drgSpr(d, X, Y, 0, d.spit > 0, slp)) drgShape(X, Y - u * (slp ? .34 : .45), u, { st: d.st, dir: d.dir, t: d.t, sleep: slp, walk: d.mv, mouth: d.spit > 0 ? 1 : 0, hit: d.hitT > 0 });
   if (d.sleep > 0) { cx.font = `600 ${Math.max(11, u * .3)}px system-ui,sans-serif`; cx.textAlign = 'center'; cx.fillStyle = 'rgba(220,235,255,.85)'; cx.fillText('z z', X + u * .5, Y - u * (.9 + .12 * Math.sin(d.t * 1.5))); }
 }
 function drawDrgTop() {   // всё, что в воздухе, и огонь
@@ -9650,9 +9676,9 @@ function drawDrgTop() {   // всё, что в воздухе, и огонь
   for (const b of DRGB) { if (!inView(b.x, b.y, 120)) continue; const a = Math.min(1, b.life / .5), n = b.r > 1 ? 3 : 2; for (let i = 0; i < n; i++) drawFlame(sx(b.x + (i - (n - 1) / 2) * b.r * .5), sy(b.y + (i % 2) * .16), k * (.5 + .12 * i) * a * Math.min(1.5, .7 + b.r * .4), b.x * 3 + i * 2.1, { glow: i === 0 ? 1 : 0 }); }
   if (d && d.st >= 2 && !d.away && d.z > .05 && inView(d.x, d.y, 600)) { const u = k * DST[d.st].K, X = sx(d.x), Y = sy(d.y), up = d.z * k * .8, by = Y - up - u * .45;
     cx.fillStyle = `rgba(0,0,0,${Math.max(.08, .24 - d.z * .035)})`; cx.beginPath(); cx.ellipse(X, Y, u * (.75 + d.z * .04), u * .2, 0, 0, TAU); cx.fill();
-    if (d.breath > 0 && d.pass) { const p = d.pass, ux = p.bx - p.ax, uy = p.by - p.ay, ul = Math.hypot(ux, uy) || 1, gx = sx(d.x + ux / ul * 1.6), gy = sy(d.y + uy / ul * 1.6), mx = X + d.dir * 1.4 * u, my = by - .46 * u;
+    if (d.breath > 0 && d.pass) { const p = d.pass, ux = p.bx - p.ax, uy = p.by - p.ay, ul = Math.hypot(ux, uy) || 1, gx = sx(d.x + ux / ul * 1.6), gy = sy(d.y + uy / ul * 1.6), sp = drgHasSpr(d, 1), mx = sp ? X + d.dir * DRGMO[d.st][2] * k : X + d.dir * 1.4 * u, my = sp ? Y - up - DRGMO[d.st][3] * k : by - .46 * u;   // из пасти 3D-модели, если её кадры есть
       for (let i = 1; i <= 6; i++) { const q = i / 6; drawFlame(mx + (gx - mx) * q, my + (gy - my) * q + k * .2 * q, k * (.35 + .75 * q), i * 1.9 + d.t, { glow: i === 6 ? 1.3 : 0, w: .8 }); } }
-    drgShape(X, by, u, { st: d.st, dir: d.dir, t: d.t, fly: 1, mouth: d.spit > 0 || d.breath > 0 ? 1 : 0, hit: d.hitT > 0 });
+    if (!drgSpr(d, X, Y - up, 1, d.spit > 0 || d.breath > 0, 0)) drgShape(X, by, u, { st: d.st, dir: d.dir, t: d.t, fly: 1, mouth: d.spit > 0 || d.breath > 0 ? 1 : 0, hit: d.hitT > 0 });
     if (d.hp < drgMax(d) * .98) { const w = u * 1.1, q = clamp(d.hp / drgMax(d), 0, 1); cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillRect(X - w / 2, by - u * .95, w, 4); cx.fillStyle = '#e8702a'; cx.fillRect(X - w / 2, by - u * .95, w * q, 4); } }
   for (const f of DRGF) { const p = clamp(f.t / f.T, 0, 1), x = f.x0 + (f.tx - f.x0) * p, y = f.y0 + (f.ty - f.y0) * p, X = sx(x), Y = sy(y) - f.z0 * (1 - p) * k * .8; drawFlame(X, Y + k * .14 * f.s, k * .42 * f.s, f.t * 9 + f.x0, { glow: 1.2, w: .8 }); cx.fillStyle = '#fff2c0'; circ(X, Y, k * .07 * f.s); cx.fill(); }
 }
@@ -9679,7 +9705,9 @@ function openDrg() {
   <div class="mini" style="margin-top:8px">${egg ? 'Купленное откатывается вместе с днём, как и всё остальное.' : d.st === 1 ? 'Детёныша нельзя ранить. В бой он не лезет.' : 'Убить его нельзя: сбитый, он уползает спать. Рост откатывается вместе с днём.'}</div>`);
   const c = $('drgc'), g = c.getContext('2d'), o = cx; cx = g;
   try { const bg = g.createRadialGradient(240, 120, 10, 240, 135, 300); bg.addColorStop(0, '#4a3a34'); bg.addColorStop(1, '#141418'); g.fillStyle = bg; g.fillRect(0, 0, 480, 270); g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(240, 222, 150, 20, 0, 0, TAU); g.fill();
-    if (egg) drgEgg(240, 222, 150, clamp(d.warm / DRG_WARM, 0, 1)); else drgShape(250, 168, [0, 96, 100, 104, 108][d.st], { st: d.st, dir: 1, t: 1.2, sleep: d.sleep > 0 }); } finally { cx = o; }
+    if (egg) drgEgg(240, 222, 150, clamp(d.warm / DRG_WARM, 0, 1)); else { if (d.st >= 1) objNeed(drgAtl(d.st)); const q = d.st >= 1 ? objGet('drg' + d.st + (d.sleep > 0 ? 'z' : 's'), 0) : null;
+      if (q) { const [im, s] = q, f = Math.min(212 / s[6], 225 / Math.max(1, s[5]), 225 / Math.max(1, s[3] - s[5]), 3); g.imageSmoothingEnabled = true; g.drawImage(im, s[1], s[2], s[3], s[4], 240 - s[5] * f, 222 - s[6] * f, s[3] * f, s[4] * f); }   // стойка из 3D-модели, вписана в окошко
+      else drgShape(250, 168, [0, 96, 100, 104, 108][d.st], { st: d.st, dir: 1, t: 1.2, sleep: d.sleep > 0 }); } } finally { cx = o; }
   const nb = $('drgNb'); if (nb) nb.onclick = () => { const v = $('drgN').value.trim().slice(0, 12); if (v) { d.name = v; openDrg(); } };
 }
 // <<< DRG
