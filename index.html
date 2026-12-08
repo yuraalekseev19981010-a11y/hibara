@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.76</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.77</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -922,17 +922,49 @@ const GATE = { x: 0, y: -173 }, ALTAR = { x: 0, y: -164 };
 const FORDP = { x: -30, y: 2 };
 const HOTP = [[93, -70], [98, -74], [94, -77]], POISONP = [106, -80];
 let HUT = 1.5;   // половина стороны дома; растёт с уровнем (setHut)
-const HUTS = [1.5, 1.58, 1.66, 1.74, 1.82, 1.88, 1.94, 2, 2.05, 2.1], hutK = () => HUT / 1.5, hutKy = () => 1 + (HUT / 1.5 - 1) * .55;
+const HUTS = [1.5, 1.75, 2, 2.25, 2.5, 2.7, 2.9, 3.1, 3.3, 3.6], hutK = () => HUT / 1.5, hutKy = () => 1 + (HUT / 1.5 - 1) * .55;   // 10.77: 3D-модель середины дома меряется прежним размером (houseCoreK), это — размер плана
 const DOOR = 0.6, MEJA = 8.5, RF0 = 9.9, GATESLOT = 0;
 let RF = 6.6, NS = 14;   // радиус стены и число пролётов растут с домом (syncYard)
 const BELL = { _k: '', _p: { x: -1.95, y: 1.95 }, get p() { const k = solV + '|' + S.heart; if (k !== this._k) { this._k = k; this._p = freeSpot({ x: -HUT - .45, y: HUT + .45 }); } return this._p; }, get x() { return this.p.x; }, get y() { return this.p.y; } };   // верёвка звонницы: у левого угла дома; если там пристройка — перед ней
-const HEARTH = { x: 0, y: -0.3 }, BED = { x: -0.85, y: -0.85 }, STASH = { x: 0.9, y: -0.95 };
+const HEARTH = { x: 0, y: -0.3 }, BED = { x: -0.85, y: -0.85 }, STASH = { x: 0.9, y: -0.95 };   // BED переезжает в спальню (hplan)
 const WELL = { x: 15, y: 0 }, CIRCLE = { x: 0, y: 38 }, MERCH = { x: 22, y: -19 };
 const HUTW = { h: 0, open: null, lock: null };
-function hutWalls(lock) {   // стены дома по его нынешнему размеру; lock — дверь заперта
-  if (HUTW.h !== HUT) { const H = HUT, t = .2; HUTW.h = H; HUTW.open = [{ x0: -H, x1: H, y0: -H, y1: -H + t }, { x0: -H, x1: -H + t, y0: -H, y1: H }, { x0: H - t, x1: H, y0: -H, y1: H }, { x0: -H, x1: -DOOR, y0: H - t, y1: H }, { x0: DOOR, x1: H, y0: H - t, y1: H }]; HUTW.lock = HUTW.open.concat([{ x0: -DOOR, x1: DOOR, y0: H - t, y1: H }]); }
+function hutWalls(lock) {   // стены дома по его нынешнему размеру и плану комнат; lock — дверь заперта
+  const P = hplan(); if (HUTW.h !== P.key) { const H = HUT, t = .2; HUTW.h = P.key; HUTW.open = [{ x0: -H, x1: H, y0: -H, y1: -H + t }, { x0: -H, x1: -H + t, y0: -H, y1: H }, { x0: H - t, x1: H, y0: -H, y1: H }, { x0: -H, x1: -DOOR, y0: H - t, y1: H }, { x0: DOOR, x1: H, y0: H - t, y1: H }].concat(P.walls); HUTW.lock = HUTW.open.concat([{ x0: -DOOR, x1: DOOR, y0: H - t, y1: H }]); }
   return lock ? HUTW.lock : HUTW.open;
 }
+// ---- дом с комнатами (HOUSE_PLAN.md): горница с очагом в середине, комнаты нарастают вокруг по уровням ----
+const ROOMN = { gor: 'Горница', sen: 'Сени', chu: 'Чулан', spa: 'Спальня', kuh: 'Кухня', oru: 'Оружейная', sok: 'Сокровищница', sov: 'Зал совета', tro: 'Тронный зал' };
+const HPT = [null, null, [.75, .8, 0, 0], [.85, .8, 0, 0], [1, .8, 1.05, -1.2], [1.1, .85, 1.1, -1.4], [1.2, .9, 1.2, -1.5], [1.25, .95, 1.25, -1.6], [1.35, 1, 1.3, -1.15], [1.45, 1.05, 1.35, -1.15], [1.5, 1.1, 1.6, -1.1]];   // по уровню: [верх южного ряда, полуширина сеней, граница крыльев, верх крыльев]
+const HPLAN = { key: '', L: 1, H: 1.5, rooms: [], walls: [], bed: { x: -.85, y: -.85 }, stair: null, g: null };
+function hplanOf(L, H) {   // план дома: комнаты-прямоугольники, внутренние стены с проёмами, кровать, лестница в светлицу, горница
+  const P = { L, H, rooms: [], walls: [], bed: { x: -.85, y: -.85 }, stair: null, g: { x0: -H, y0: -H, x1: H, y1: H } }, T = HPT[L];
+  const R = (id, x0, y0, x1, y1, dr) => P.rooms.push({ id, n: ROOMN[id], x0, y0, x1, y1, dr });
+  if (T) { const [rS, sh, c, yW] = T;
+    R('sen', L === 4 || L === 5 ? -c : -sh, rS, sh, H, ['N', 0, 1]);   // без оружейной сени до спальни — иначе между ними щель
+    if (L >= 3) R('chu', sh, rS, H, H, ['W', (rS + H) / 2, .9]);
+    if (L >= 4) R('spa', -H, yW, -c, L >= 6 ? rS : H, ['E', (yW + rS) / 2, 1]);
+    if (L >= 5) R('kuh', c, yW, H, rS, ['W', (yW + rS) / 2, 1]);
+    if (L >= 6) R('oru', -H, rS, -sh, H, ['E', (rS + H) / 2, .9]);
+    if (L >= 8) R('sok', -H, -H, -c, yW, ['E', (-H + yW) / 2, 1]);
+    if (L >= 9) R('sov', c, -H, H, yW, ['W', (-H + yW) / 2, 1]);
+    if (L >= 10) R('tro', -c, -H, c, yW, ['S', 0, 1.3]);
+    const sp = P.rooms.find(r => r.id === 'spa'); if (sp) P.bed = { x: (sp.x0 + sp.x1) / 2, y: sp.y0 + .8 };
+    if (L >= 7) P.stair = { x: c - .5, y: rS - .55 };
+    P.g = { x0: L >= 4 ? -c : -H, x1: L >= 5 ? c : H, y0: L >= 10 ? yW : -H, y1: rS };
+  }
+  const lines = {}, E = 1e-6, add = (o, at, a0, a1) => { const key = o + Math.round(at * 1000); (lines[key] = lines[key] || { o, at, iv: [] }).iv.push([a0, a1]); };   // стороны комнат, что не на внешней стене; общие сливаются
+  for (const r of P.rooms) { if (r.y0 > -H + E) add('h', r.y0, r.x0, r.x1); if (r.y1 < H - E) add('h', r.y1, r.x0, r.x1); if (r.x0 > -H + E) add('v', r.x0, r.y0, r.y1); if (r.x1 < H - E) add('v', r.x1, r.y0, r.y1); }
+  const gaps = []; for (const r of P.rooms) { const [sd, at, w] = r.dr, o = sd === 'N' || sd === 'S' ? 'h' : 'v', c0 = sd === 'N' ? r.y0 : sd === 'S' ? r.y1 : sd === 'W' ? r.x0 : r.x1; gaps.push({ o, c0, a0: at - w / 2, a1: at + w / 2 }); r.door = o === 'h' ? { x: at, y: c0 } : { x: c0, y: at }; }
+  const t = .08;
+  for (const k in lines) { const ln = lines[k]; ln.iv.sort((a, b) => a[0] - b[0]); let u = []; for (const [a, b] of ln.iv) { if (u.length && a <= u[u.length - 1][1] + E) u[u.length - 1][1] = Math.max(u[u.length - 1][1], b); else u.push([a, b]); }
+    for (const g of gaps) if (g.o === ln.o && Math.abs(g.c0 - ln.at) < E) { const nx = []; for (const [a, b] of u) { if (g.a1 <= a || g.a0 >= b) { nx.push([a, b]); continue; } if (g.a0 > a) nx.push([a, g.a0]); if (g.a1 < b) nx.push([g.a1, b]); } u = nx; }
+    for (const [a, b] of u) if (b - a > .02) P.walls.push(ln.o === 'h' ? { x0: a - t, x1: b + t, y0: ln.at - t, y1: ln.at + t, in: 1 } : { x0: ln.at - t, x1: ln.at + t, y0: a - t, y1: b + t, in: 1 }); }
+  return P;
+}
+function hplan() { const L = clamp(S.heart || 1, 1, 10), key = L + '|' + HUT; if (HPLAN.key !== key) { Object.assign(HPLAN, hplanOf(L, HUT), { key }); BED.x = HPLAN.bed.x; BED.y = HPLAN.bed.y; } return HPLAN; }
+const bedPos = L => { L = clamp(L || 1, 1, 10); return hplanOf(L, HUTS[L - 1]).bed; };
+function roomAt(x, y) { if (!inHut(x, y)) return null; for (const r of hplan().rooms) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return r; return { id: 'gor', n: ROOMN.gor }; }
 function segDist(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy; let t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0; t = clamp(t, 0, 1); return Math.hypot(ax + dx * t - px, ay + dy * t - py); }
 function polyDist(px, py, P) { let m = 1e9; for (let i = 0; i < P.length - 1; i++) { const d = segDist(px, py, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); if (d < m) m = d; } return m; }
 function mountD(x, y) { const a = (x - MOUNT.x) / MOUNT.rx, b = (y - MOUNT.y) / MOUNT.ry; return a * a + b * b; }
@@ -1437,7 +1469,8 @@ const YARD = [{ r: 9.9, n: 20 }, { r: 11.7, n: 20 }, { r: 12.4, n: 20 },   // 9.
 const steps = r => Math.round(r * 10 / 8.5);
 // глухие пристройки дома по уровням (горница 3×3 в середине остаётся прежней): [x0, x1, y0, y1]
 const houseAnn = L => houseAnn0(L).map(q => q.map(v => v * HUTS[L - 1] / 1.5));   // пристройки растут вместе с домом
-const houseAnn0 = L => L >= 10 ? [[1.5, 3.15, -1.5, 1.5], [-2, -1, -2, -1], [-2, -1, 1, 2], [2.55, 3.75, -2.1, -.9], [2.65, 3.65, 1, 2]] : L >= 9 ? [[1.5, 3.15, -1.1, 2.3], [2, 3.25, -2.15, -1.1]] : L >= 5 ? [[1.5, 3.15, -1.1, 2.3]] : L >= 4 ? [[1.5, 3.15, -1.1, 1.45]] : [];
+const houseAnn0 = L => [];   // 10.77: глухих пристроек больше нет — комнаты внутри дома (hplan)
+const houseAnn0old = L => L >= 10 ? [[1.5, 3.15, -1.5, 1.5], [-2, -1, -2, -1], [-2, -1, 1, 2], [2.55, 3.75, -2.1, -.9], [2.65, 3.65, 1, 2]] : L >= 9 ? [[1.5, 3.15, -1.1, 2.3], [2, 3.25, -2.15, -1.1]] : L >= 5 ? [[1.5, 3.15, -1.1, 2.3]] : L >= 4 ? [[1.5, 3.15, -1.1, 1.45]] : [];
 // участки внутри стен (по два на уровень дома) и в поле перед стеной (кольцами)
 // первые шесть — у дома (потом внутри детинца), остальные — в посаде между кольцами; амбар встаёт только на места 6–9
 const INP = [[-5.6, 0.2], [0, -5.6], [-4.2, 4.8], [4.2, 4.8], [-4.4, -4.4], [4.6, -4.6], [6.8, 0.2], [-9.42, 3.9], [9.42, 3.9], [-3.9, -9.42], [3.9, -9.42], [-3.9, 9.42], [3.9, 9.42], [-9.42, -3.9], [9.42, -3.9], [-14.39, 3.86], [14.39, 3.86], [-3.86, -14.39], [3.86, -14.39], [-3.86, 14.39], [3.86, 14.39], [-14.39, -3.86], [14.39, -3.86], [-10.54, -10.54], [10.54, -10.54], [-10.54, 10.54], [10.54, 10.54], [-20.6, 0], [-0, -20.6], [20.6, 0]];
@@ -1448,7 +1481,9 @@ const PKEYS = (() => { const o = []; for (let i = 0; i < INP.length; i++) o.push
 const inCap = () => Math.min(INP.length, 3 * (S.heart || 1));
 function plotPos(k) {
   k = String(k);
-  if (k[0] === 'i') { const p = INP[+k.slice(1)]; return p ? { x: p[0], y: p[1] } : null; }
+  if (k[0] === 'i') { const i = +k.slice(1), p = INP[i]; if (!p) return null; if (i >= 7) return { x: p[0], y: p[1] };
+    const ax = Math.abs(p[0]), ay = Math.abs(p[1]), nx = HUT + 2.35, ny = HUT + 2;   // ближний круг отходит от дома, когда тот растёт: постройка шириной до 2,9 — и проход не уже клетки
+    if (ax >= nx || ay >= ny) return { x: p[0], y: p[1] }; const k2 = Math.min(ax > .01 ? nx / ax : 1e9, ay > .01 ? ny / ay : 1e9); return { x: p[0] * k2, y: p[1] * k2 }; }
   if (k[0] !== 'f') return null;
   const [r, i] = k.slice(1).split('_').map(Number), n = fieldN(r); if (!n || !(i < n)) return null; const fo = fdOff();
   const a = Math.PI / 2 + (i + .5) * TAU / n, d = RF + FD[r] + fo; return { x: Math.cos(a) * d, y: Math.sin(a) * d };
@@ -1796,7 +1831,7 @@ function save(force) {
 function load() { try { const d = JSON.parse(localStorage.getItem('hibara_proto_v3') || 'null'); if (d && d.SNAP) return d; } catch (e) { } return null; }
 function takeSnap() {
   const s = JSON.parse(JSON.stringify(S));
-  if (s.zone === 'pocket') { if (s.day === 1) { s.hero.x = CIRCLE.x; s.hero.y = CIRCLE.y; } else { s.hero.x = BED.x; s.hero.y = BED.y + .55; } }
+  if (s.zone === 'pocket') { if (s.day === 1) { s.hero.x = CIRCLE.x; s.hero.y = CIRCLE.y; } else { const bp = bedPos(s.heart); s.hero.x = bp.x; s.hero.y = bp.y + .55; } }
   s.t = 0; SNAP = JSON.stringify(s); save(true);
 }
 function restore() { const d0 = newState(); S = Object.assign(newState(), { v: 0, wlv: 0, fv: 0 }, JSON.parse(SNAP)); for (const k in d0.inv) if (S.inv[k] == null) S.inv[k] = 0; fixState(); if (!P.erased) P.erased = []; campOn = false; channel = null; sleeping = false; still = 0; slowT = 0; poisonT = 0; setupZone(); cam.x = S.hero.x; cam.y = S.hero.y; }
@@ -4364,30 +4399,49 @@ function drawPlaceDecor(d3) {
 }
 
 // ---------- хибара ----------
-// ---- мебель по уровням дома: [вид, x0, y0, ширина, глубина, твёрдая] — координаты от стен, чтобы вставала в новое место ----
-const FURN = { h: 0, L: 0, list: [], sol: [] };
+// ---- мебель по комнатам (hplan): [вид, x0, y0, ширина, глубина, твёрдая] ----
+const FURN = { key: '', list: [], sol: [] };
 function furnList() {
-  const L = S.heart || 1; if (FURN.h === HUT && FURN.L === L) return FURN.list; const H = HUT, w = H - .2, o = [];   // w — внутренняя грань стены
-  if (L >= 8) o.push(['stone', -.62, -.92, 1.24, 1.24, 0]);
-  if (L >= 3 && L < 7) o.push(['rug', -.55, .42, 1.1, w - .62, 0]);
-  if (L >= 7) o.push(['carpet', -.56, .4, 1.14, w - .55, 0]);
-  if (L >= 2 && L < 5) { o.push(['table', w - .62, .5, .56, .46, 1], ['stool', w - .92, .62, .24, .24, 0]); if (L >= 3) o.push(['stool', w - .5, 1.02, .24, .24, 0]); }
-  if (L >= 5) { const tx = w - 1.2, ty = .48; o.push(['bigtable', tx, ty, .95, .56, 1]); for (const [cx0, cy0] of [[tx + .12, ty - .3], [tx + .6, ty - .3], [tx + .12, ty + .6], [tx + .6, ty + .6]]) o.push(['chair', cx0, cy0, .24, .24, 0]); }
-  if (L >= 3) o.push(['shelf', .3, -w, .7, .2, 0]);
-  if (L >= 4) o.push(['chest', w - .44, -.72, .42, .56, 1], ['bench', -w, .18, .3, .95, 1]);
-  if (L >= 6) o.push(['rack', -.72, -w, .8, .22, 0]);
-  if (L >= 7) o.push(['wardrobe', -w, -w + .02, .42, .5, 1]);
-  if (L >= 9) o.push(['maptable', -w + .42, 1.02, .9, .5, 1]);
-  if (L >= 10) o.push(['throne', 1.08, -w + .02, .44, .46, 1], ['banner', -1.4, -w, .28, .5, 0], ['banner', 1.58, -w, .28, .5, 0]);
-  FURN.h = HUT; FURN.L = L; FURN.list = o; FURN.sol = o.filter(f => f[5]).map(f => ({ x0: f[1] + .04, x1: f[1] + f[3] - .04, y0: f[2] + .04, y1: f[2] + f[4] - .04, furn: 1 }));
+  const P = hplan(); if (FURN.key === P.key) return FURN.list; const L = P.L, H = P.H, G = P.g, o = [], rm = id => P.rooms.find(r => r.id === id);
+  if (L >= 8) o.push(['stone', -.62, -.92, 1.24, 1.24, 0]);   // горница
+  if (L >= 3) o.push([L >= 7 ? 'carpet' : 'rug', -.55, .38, 1.1, Math.max(.4, Math.min(1, G.y1 - .62)), 0]);
+  if (L >= 2 && L < 5) { o.push(['table', G.x1 - .78, .32, .56, .42, 1], ['stool', G.x1 - 1.05, .42, .22, .22, 0]); }
+  if (L >= 3) o.push(['shelf', L >= 10 ? .75 : .3, G.y0 + .14, .7, .2, 0]);
+  if (P.stair) o.push(['stair', P.stair.x - .34, P.stair.y - .36, .68, .72, 0]);
+  { const r = rm('sen'); if (r) { const w = r.x1 - r.x0; o.push(['mat', -.35, r.y1 - .55, .7, .4, 0]); if (w > 1.9 && L < 6) o.push(['bench', r.x0 + .12, r.y0 + .22, .3, Math.min(.9, r.y1 - r.y0 - .5), 1]); o.push(['pegs', r.x0 + .12, r.y0 + .1, Math.min(.5, w / 2 - .6), .07, 0]); } }
+  { const r = rm('chu'); if (r) { const w = r.x1 - r.x0, h = r.y1 - r.y0; o.push(['shelf', r.x0 + .15, r.y1 - .28, Math.min(1.2, w - .55), .2, 0], ['logs', r.x1 - .36, r.y0 + .14, .26, h - .3, 1], ['sacks', r.x0 + .2, r.y0 + .16, .42, .3, 0]); } }
+  { const r = rm('spa'); if (r) { o.push(['chest', r.x0 + .12, r.y1 - .52, .42, .38, 1]); if (L >= 7) o.push(['wardrobe', r.x1 - .5, r.y1 - .62, .42, .5, 1]); } }
+  { const r = rm('kuh'); if (r) { const mx = (r.x0 + r.x1) / 2; o.push(['stove', r.x1 - .72, r.y0 + .1, .62, .55, 1]); if (r.x1 - r.x0 > 1.7) { o.push(['bigtable', mx - .48, r.y1 - 1.05, .95, .56, 1]); for (const [a, b] of [[mx - .36, r.y1 - 1.33], [mx + .12, r.y1 - 1.33], [mx - .36, r.y1 - .45], [mx + .12, r.y1 - .45]]) o.push(['chair', a, b, .22, .22, 0]); } else o.push(['table', mx - .28, r.y1 - .85, .56, .42, 1], ['stool', mx - .11, r.y1 - .38, .22, .22, 0]); } }
+  { const r = rm('oru'); if (r) { const w = r.x1 - r.x0; o.push(['rack', r.x0 + .18, r.y0 + .1, Math.min(.85, w - .5), .22, 0], ['dummy', (r.x0 + r.x1) / 2 - .16, (r.y0 + r.y1) / 2 - .2, .32, .32, 1]); } }
+  { const r = rm('sok'); if (r) { for (let i = 0; i < 3; i++) o.push(['ped', r.x0 + .15, r.y0 + .2 + i * .55, .3, .3, 1]); for (let j = 0; j < 2; j++) o.push(['ped', r.x0 + .75 + j * .55, r.y0 + .15, .3, .3, 1]); o.push(['chest', r.x1 - .62, r.y1 - .5, .42, .36, 1]); } }
+  { const r = rm('sov'); if (r) { const mx = (r.x0 + r.x1) / 2, my = (r.y0 + r.y1) / 2; o.push(['maptable', mx - .3, my - .22, .72, .44, 1], ['chair', mx - .11, my - .55, .22, .22, 0], ['chair', mx - .11, my + .3, .22, .22, 0]); } }
+  { const r = rm('tro'); if (r) { o.push(['runner', -.36, r.y0 + .72, .72, r.y1 - r.y0 - .72, 0], ['throne', -.22, r.y0 + .12, .44, .46, 1], ['banner', r.x0 + .2, r.y0, .28, .5, 0], ['banner', r.x1 - .48, r.y0, .28, .5, 0]); } }
+  FURN.key = P.key; FURN.list = o; FURN.sol = o.filter(f => f[5]).map(f => ({ x0: f[1] + .04, x1: f[1] + f[3] - .04, y0: f[2] + .04, y1: f[2] + f[4] - .04, furn: 1 }));
   return o;
 }
 function furnSolids() { furnList(); return FURN.sol; }
+const ROOMF = { sen: ['#4e3c28', 'p'], chu: ['#45362a', 'p'], spa: ['#6a5238', 'p'], kuh: ['#5c5a55', 's'], oru: ['#4a3a2a', 'p'], sok: ['#55534f', 's'], sov: ['#5e4a34', 'p'], tro: ['#5a5854', 's'] };   // пол комнат: цвет и доски/камень
+function drawRooms(inside) {   // полы комнат, подписи, светильники
+  const k = TS, P = hplan(), lw = Math.max(1, k * .02);
+  for (const r of P.rooms) { const f = ROOMF[r.id]; if (!f) continue; const X = sx(r.x0), Y = sy(r.y0), w = (r.x1 - r.x0) * k, h = (r.y1 - r.y0) * k; cx.fillStyle = f[0]; cx.fillRect(X, Y, w, h);
+    cx.strokeStyle = 'rgba(0,0,0,.25)'; cx.lineWidth = lw; cx.beginPath();
+    if (f[1] === 'p') { const nb = Math.max(1, Math.round((r.y1 - r.y0) / .43)); for (let i = 1; i < nb; i++) { cx.moveTo(X, Y + h * i / nb); cx.lineTo(X + w, Y + h * i / nb); } }
+    else { const st = .5 * k; for (let x = st; x < w; x += st) { cx.moveTo(X + x, Y); cx.lineTo(X + x, Y + h); } for (let y = st; y < h; y += st) { cx.moveTo(X, Y + y); cx.lineTo(X + w, Y + y); } }
+    cx.stroke(); }
+}
+function drawRoomMarks(inside) {   // подписи комнат (поверх стен и мебели) и светильники
+  const k = TS, P = hplan(); if (!inside || P.L < 2) return;
+  const night = S.t >= EVENING - 20; cx.save(); cx.textAlign = 'left'; cx.font = `600 ${Math.max(9, k * .2)}px system-ui,sans-serif`;
+  const here = roomAt(S.hero.x, S.hero.y), all = P.rooms.concat([{ id: 'gor', n: ROOMN.gor, x0: P.g.x0, y0: P.g.y0 }]);
+  for (const r of all) { cx.fillStyle = here && here.id === r.id ? 'rgba(255,236,190,.78)' : 'rgba(230,214,180,.38)'; cx.fillText(r.n, sx(r.x0 + .14), sy(r.y0 + .34)); }
+  if (night) for (const r of P.rooms) { const X = sx((r.x0 + r.x1) / 2), Y = sy(r.y0 + .22); cx.fillStyle = '#3a2a1a'; cx.fillRect(X - k * .05, Y - k * .02, k * .1, k * .1); cx.fillStyle = '#ffd890'; circ(X, Y - k * .05, k * .045); cx.fill(); }
+  cx.restore();
+}
 function drawFurn(top) {   // top = 0 — то, что лежит на полу (ковры, камень); 1 — мебель
   const k = TS, R4 = (x, y, w, h, c) => { cx.fillStyle = c; cx.fillRect(sx(x), sy(y), w * k, h * k); }, B4 = (x, y, w, h, c) => { cx.strokeStyle = c; cx.lineWidth = Math.max(1, k * .025); cx.strokeRect(sx(x), sy(y), w * k, h * k); };
   const sh = (x, y, w, h) => { cx.fillStyle = 'rgba(0,0,0,.28)'; cx.fillRect(sx(x) + k * .05, sy(y) + k * .07, w * k, h * k); };
   for (const [t, x, y, w, h] of furnList()) {
-    const flat = t === 'stone' || t === 'rug' || t === 'carpet'; if (flat !== !top) continue;
+    const flat = t === 'stone' || t === 'rug' || t === 'carpet' || t === 'runner' || t === 'mat' || t === 'sacks'; if (flat !== !top) continue;
     if (t === 'stone') { for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const hv = hash(i * 7 + 3, j * 5 + 1); R4(x + i * w / 5 + .012, y + j * h / 5 + .012, w / 5 - .024, h / 5 - .024, hv < .33 ? '#6c6a66' : hv < .66 ? '#7a7874' : '#5e5c58'); } }
     else if (t === 'rug') { R4(x, y, w, h, '#7a4a32'); for (let i = 0; i < 5; i++) R4(x, y + h * (i + .25) / 5, w, h * .1, i % 2 ? '#b8935a' : '#4a2e22'); B4(x, y, w, h, '#3a241a'); }
     else if (t === 'carpet') { R4(x, y, w, h, '#6a2424'); R4(x + .08, y + .08, w - .16, h - .16, '#8a3028'); B4(x + .08, y + .08, w - .16, h - .16, '#d8b060'); const X = sx(x + w / 2), Y = sy(y + h / 2); cx.fillStyle = '#d8b060'; cx.beginPath(); cx.moveTo(X, Y - h * k * .3); cx.lineTo(X + w * k * .22, Y); cx.lineTo(X, Y + h * k * .3); cx.lineTo(X - w * k * .22, Y); cx.closePath(); cx.fill(); cx.fillStyle = '#6a2424'; circ(X, Y, k * .09); cx.fill(); }
@@ -4403,6 +4457,15 @@ function drawFurn(top) {   // top = 0 — то, что лежит на полу 
     else if (t === 'wardrobe') { sh(x, y, w, h); R4(x, y, w, h, '#5a3e24'); B4(x, y, w, h, '#24180c'); R4(x + w - .03, y + .04, .016, h - .08, '#24180c'); cx.fillStyle = '#c8a850'; circ(sx(x + w - .05), sy(y + h * .5), k * .025); cx.fill(); }
     else if (t === 'throne') { sh(x, y, w, h); R4(x, y, w, h * .3, '#3a2414'); R4(x + .03, y + h * .25, w - .06, h * .72, '#7a2a24'); R4(x, y, .07, h, '#4a2e18'); R4(x + w - .07, y, .07, h, '#4a2e18'); B4(x, y, w, h, '#1e1208'); cx.fillStyle = '#d8b060'; circ(sx(x + .035), sy(y + .02), k * .045); cx.fill(); circ(sx(x + w - .035), sy(y + .02), k * .045); cx.fill(); }
     else if (t === 'banner') { R4(x, y, w, .05, '#3a2a18'); const X = sx(x + .03), Y = sy(y + .04), W = (w - .06) * k, Hh = h * k; cx.fillStyle = '#7a2424'; cx.beginPath(); cx.moveTo(X, Y); cx.lineTo(X + W, Y); cx.lineTo(X + W, Y + Hh * .8); cx.lineTo(X + W / 2, Y + Hh); cx.lineTo(X, Y + Hh * .8); cx.closePath(); cx.fill(); cx.fillStyle = '#d8b060'; circ(X + W / 2, Y + Hh * .42, W * .22); cx.fill(); }
+    else if (t === 'runner') { R4(x, y, w, h, '#6a2424'); R4(x + .07, y, w - .14, h, '#8a3028'); cx.strokeStyle = '#d8b060'; cx.lineWidth = Math.max(1, k * .02); cx.strokeRect(sx(x + .07), sy(y), (w - .14) * k, h * k); }
+    else if (t === 'mat') { R4(x, y, w, h, '#6a5a3a'); for (let i = 1; i < 4; i++) R4(x, y + h * i / 4 - .01, w, .02, 'rgba(40,30,16,.45)'); }
+    else if (t === 'sacks') { for (let i = 0; i < 2; i++) { cx.fillStyle = i ? '#b09a70' : '#c2ab80'; ell(sx(x + w * (.3 + i * .4)), sy(y + h * .5), k * w * .26, k * h * .46); cx.fill(); cx.strokeStyle = '#5a4a30'; cx.lineWidth = 1; cx.stroke(); } }
+    else if (t === 'stair') { sh(x, y, w, h); for (let i = 0; i < 5; i++) R4(x, y + h * i / 5, w, h / 5 - .015, i % 2 ? '#6a5034' : '#7a5e3e'); B4(x, y, w, h, '#2e2014'); cx.fillStyle = 'rgba(255,236,190,.5)'; cx.font = `600 ${Math.max(8, k * .16)}px system-ui,sans-serif`; cx.textAlign = 'center'; cx.fillText('↑', sx(x + w / 2), sy(y + h * .62)); }
+    else if (t === 'pegs') { R4(x, y, w, h, '#3a2a18'); for (let i = 0; i < 3; i++) { cx.fillStyle = ['#7a5a3a', '#5a6a7a', '#8a6a4a'][i]; ell(sx(x + w * (i + .5) / 3), sy(y + .16), k * .07, k * .11); cx.fill(); } }
+    else if (t === 'logs') { sh(x, y, w, h); const n = Math.max(2, Math.round(h / .16)); for (let i = 0; i < n; i++) { cx.fillStyle = i % 2 ? '#8a6a44' : '#7a5a38'; circ(sx(x + w * .5), sy(y + h * (i + .5) / n), k * Math.min(w * .48, h / n * .55)); cx.fill(); cx.strokeStyle = '#4a3420'; cx.lineWidth = 1; cx.stroke(); } }
+    else if (t === 'stove') { sh(x, y, w, h); R4(x, y, w, h, '#8a8680'); R4(x + .06, y + .06, w - .12, h - .12, '#a8a49c'); R4(x + w * .3, y + h * .55, w * .4, h * .3, '#1c1a18'); if (S.lit) { cx.fillStyle = 'rgba(255,140,50,.75)'; cx.fillRect(sx(x + w * .34), sy(y + h * .62), w * .32 * k, h * .16 * k); } B4(x, y, w, h, '#3a3834'); }
+    else if (t === 'dummy') { cx.fillStyle = 'rgba(0,0,0,.28)'; circ(sx(x + w / 2) + k * .03, sy(y + h / 2) + k * .05, k * w * .5); cx.fill(); cx.fillStyle = '#b8a070'; circ(sx(x + w / 2), sy(y + h / 2), k * w * .48); cx.fill(); cx.strokeStyle = '#5a4428'; cx.lineWidth = Math.max(1, k * .03); cx.beginPath(); cx.moveTo(sx(x), sy(y + h / 2)); cx.lineTo(sx(x + w), sy(y + h / 2)); cx.stroke(); }
+    else if (t === 'ped') { sh(x, y, w, h); R4(x, y, w, h, '#7a7874'); R4(x + .05, y + .05, w - .1, h - .1, '#8e8c86'); B4(x, y, w, h, '#3a3834'); }
   }
 }
 function drawGTree2() {   // Древо-исполин в простой графике: ствол сверху-сбоку, корни, лаз, крона
@@ -4419,14 +4482,15 @@ function drawHutBase(inside) {
   softRect(X + k * .2, Y + k * .26, s + k * .1, s + k * .1, .42);
   cx.fillStyle = '#5a4630'; cx.fillRect(X, Y, s, s);
   { const nb = Math.round(HUT * 2 / .43); cx.strokeStyle = 'rgba(0,0,0,.28)'; cx.lineWidth = 1; for (let i = 1; i < nb; i++) { cx.beginPath(); cx.moveTo(X, Y + s * i / nb); cx.lineTo(X + s, Y + s * i / nb); cx.stroke(); } }
-  for (const w of curWalls()) { cx.fillStyle = '#3e2e1e'; cx.fillRect(sx(w.x0), sy(w.y0), (w.x1 - w.x0) * k, (w.y1 - w.y0) * k); }
+  drawRooms(inside);
+  for (const w of curWalls()) { cx.fillStyle = w.in ? '#4a3824' : '#3e2e1e'; cx.fillRect(sx(w.x0), sy(w.y0), (w.x1 - w.x0) * k, (w.y1 - w.y0) * k); }
   cx.fillStyle = '#2a1e12'; for (const [a, b] of [[-HUT, -HUT], [HUT - .2, -HUT], [-HUT, HUT - .2], [HUT - .2, HUT - .2]]) cx.fillRect(sx(a) - 1, sy(b) - 1, k * .26, k * .26);
   if (!hutOpen()) { const dX = sx(0), dY = sy(HUT - .1); cx.strokeStyle = `rgba(130,205,255,${.6 + .3 * Math.sin(simTime * 3)})`; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(dX - k * .4, dY); cx.lineTo(dX - k * .15, dY - k * .12); cx.lineTo(dX, dY + k * .05); cx.lineTo(dX + k * .2, dY - k * .1); cx.lineTo(dX + k * .4, dY); cx.stroke(); }
   if (!inside) return;
   drawFurn(0);
   if (!objPut('hut_bed', BED.x, BED.y)) { cx.fillStyle = '#8a7a55'; cx.fillRect(sx(BED.x - .45), sy(BED.y - .3), k * .9, k * .6); cx.fillStyle = '#6a5a3e'; cx.fillRect(sx(BED.x - .45), sy(BED.y + .05), k * .9, k * .25); }
   if ((S.heart || 1) < 2 && !objPut('hut_chest', 1.025, .75)) { cx.fillStyle = '#4a3a24'; cx.fillRect(sx(.75), sy(.55), k * .55, k * .4); cx.strokeStyle = '#2a1e12'; cx.strokeRect(sx(.75), sy(.55), k * .55, k * .4); }   // ящик прежнего хозяина; с Хаты на его месте стол
-  drawFurn(1);
+  drawFurn(1); drawRoomMarks(inside);
   if (bookHint()) { cx.strokeStyle = `rgba(230,210,160,${.5 + .3 * Math.sin(simTime * 2)})`; cx.lineWidth = 1.5; cx.strokeRect(sx(STASH.x - .25), sy(STASH.y - .15), k * .5, k * .3); }
   const HX = sx(HEARTH.x), HY = sy(HEARTH.y);
   if (!objPut('hut_hearth', HEARTH.x, HEARTH.y)) { for (let i = 0; i < 8; i++) { const a = i * TAU / 8; cx.fillStyle = i % 2 ? '#5e5e5a' : '#6e6e68'; circ(HX + Math.cos(a) * k * .34, HY + Math.sin(a) * k * .34, k * .11); cx.fill(); }
@@ -4476,7 +4540,6 @@ function drawHutRoof(inside) {
   cx.save(); cx.globalAlpha = inside ? .14 : 1; cx.setTransform(1, 0, 0, 1, 0, 0);
   if (ROOF.tsd === tsd) cx.drawImage(ROOF.cv, Math.round(X * RS), Math.round(Y * RS)); else cx.drawImage(ROOF.cv, X * RS, Y * RS, s * RS, s * RS);
   cx.restore();
-  if (S.heart >= 4) { const ax = sx(1.5), ay = sy(-1.2), aw = k * 1.75, ah = k * 2.75; softRect(ax + k * .15, ay + k * .2, aw, ah, .35); cx.fillStyle = '#6c5436'; cx.fillRect(ax, ay, aw, ah); cx.fillStyle = '#5a4128'; cx.fillRect(ax + aw / 2 - 1.5, ay, 3, ah); litRect(ax, ay, aw, ah); }
   if (S.lit && pfr(.12)) parts.push({ x: -HUT + .4, y: -HUT + .35, vx: rnd(.1, .3), vy: -rnd(.3, .6), life: 2.5, max: 2.5, col: 'rgba(160,160,165,.45)', size: .2, g: 0, smoke: 1 });
   if (S.t < EVENING + 30 && hutOpen()) {
     const bx = sx(.2), by = sy(HUT + .05) + Math.sin(simTime * 2) * 1.2;
@@ -8066,6 +8129,7 @@ function drawLight(dt) {
     const fk = i => 1 + Math.sin(simTime * 9 + i * 1.7) * .03 + Math.sin(simTime * 23 + i * 3.1) * .02;
     if (pocket) {
       if (S.lit) lgt(HEARTH.x, HEARTH.y, fireR() * 1.25 * fk(0), 'f', 1);
+      if (S.heart >= 2 && night > .15) { let i = 1; for (const r of hplan().rooms) { const rr = Math.max(1.1, Math.min(2.2, Math.min(r.x1 - r.x0, r.y1 - r.y0) * .95)); lgt((r.x0 + r.x1) / 2, r.y0 + Math.min(.9, (r.y1 - r.y0) / 2), rr * fk(i++), 'f', .5); } }   // светильники в комнатах дома
       if (S.nlog && S.riftT && S.plan) for (const d of S.plan.dirs) { const q = riftPos(d.a); lgt(q.x, q.y - 1.2, CINE.on ? 12 : 8, 'c', .9); }   // разлом светит холодным
       if (CINE.on) { const q = cineAt(); lgt(q.x, q.y, 9, 'c', .85); }   // показ камерой: то, на что смотрим, должно быть видно
       for (const b of DRGB) lgt(b.x, b.y, 2.2 + b.r, 'f', .75); for (const f of DRGF) lgt(f.tx, f.ty, 2.4, 'f', .6);
@@ -11074,8 +11138,8 @@ function senI(g, base, h, roofMat, stoneB) {   // сени справа от д�
   sn.add(gable(1.72, 2.45, top, .5, .18, roofMat, MT.planks, { gz: 1.15 + .055 })); sn.add(plane(.5, .82, MT.door, 0, y0 + .43, 1.15 + .09 + .016)); win3(sn, .71 + .09 + .016, y0 + h * .55, -.3, .4, Math.PI / 2);
   sn.position.set(2.33, 0, .17); g.add(sn); return top;
 }
-function house3(L, dmg) {
-  const g = new V3.Group(); let gb, top;
+function house3(L, dmg, core) {   // core — только середина дома (горница): без пристроек, крыльца, поленниц и дворовых мелочей — их место заняли комнаты (houseFull)
+  const g = new V3.Group(), C = !!core; let gb, top;
   if (L <= 2) {   // Хибара и Хата: дощатые стены
     const old = L === 1, h = old ? 1.2 : 1.3, wm = old ? MT.planksOld : MT.planksD, b = new V3.Group();
     b.add(bx(2.9, h, 2.9, wm, 0, 0, 0)); for (const [x, z] of [[-1.45, -1.45], [1.45, -1.45], [-1.45, 1.45], [1.45, 1.45]]) b.add(bx(.14, h + .04, .14, MT.woodD, x, 0, z));
@@ -11089,8 +11153,8 @@ function house3(L, dmg) {
     } else {
       b.add(plane(.9, 1.1, MT.door, 0, .55, 1.455)); win3(b, -.92, .74, 1.455, .5, 0, MT.winP); win3(b, -1.455, .74, -.2, .5, -Math.PI / 2, MT.winP);
       for (const x of [.55, .95, 1.3]) b.add(plane(.2, h - .1, MT.planks, x, h / 2, 1.456));
-      b.add(bx(.9, .05, .26, MT.planks, .95, .3, 1.72)); for (const x of [.58, 1.32]) b.add(bx(.06, .3, .22, MT.woodD, x, 0, 1.72));
-      chimney(b, -.75, h + .3, -.7, .7, true); woodpile(b, -1.5 - .5, .9, Math.PI / 2); roofDamage(b, gb, dmg);
+      if (!C) { b.add(bx(.9, .05, .26, MT.planks, .95, .3, 1.72)); for (const x of [.58, 1.32]) b.add(bx(.06, .3, .22, MT.woodD, x, 0, 1.72)); }
+      chimney(b, -.75, h + .3, -.7, .7, true); if (!C) woodpile(b, -1.5 - .5, .9, Math.PI / 2); roofDamage(b, gb, dmg);
     }
     g.add(b); return g;
   }
@@ -11108,7 +11172,7 @@ function house3(L, dmg) {
       gb = gable(3.5, 3.25, top, 1.75, .3, roofM, MT.planks, { gz: 1.52 + .06 }); g.add(gb);
       // гульбище вдоль второго этажа — оно же навес над дверью
       g.add(bx(3.2, .07, .56, MT.floor, 0, t1 + .06, 1.52 + .36)); for (const x of [-1.5, -.5, .5, 1.5]) g.add(cyl(.035, .04, .5, 6, MT.woodD, x, t1 + .38, 2.12)); g.add(bx(3.2, .05, .05, MT.woodD, 0, t1 + .62, 2.12)); for (const x of [-1.5, 1.5]) g.add(cyl(.06, .07, t1, 8, MT.woodD, x, t1 / 2, 2.1));
-      g.add(bx(1.5, .14, .9, MT.floor, 0, 0, 1.95)); g.add(bx(1.1, .07, .22, MT.planks, 0, 0, 2.5));
+      if (!C) { g.add(bx(1.5, .14, .9, MT.floor, 0, 0, 1.95)); g.add(bx(1.1, .07, .22, MT.planks, 0, 0, 2.5)); }
       const sv = new V3.Group(), sl = logBox(1.16, 1.16, 0, .78, .08); sv.add(sl); sv.add(bx(1.42, .06, 1.42, MT.woodD, 0, sl.userData.top, 0)); sv.add(pyramid(1.6, 1.05, roofM, 0, sl.userData.top + .06, 0)); win3(sv, 0, .42, .58 + .08 + .016, .44);
       sv.add(cyl(.03, .03, .3, 6, MT.gold, 0, sl.userData.top + 1.2, 0)); sv.add(ball(.07, MT.gold, 0, sl.userData.top + 1.4, 0)); sv.position.set(0, top + .78, .55); g.add(sv);
       win3(g, 0, top + .5, 1.52 + .06 + .012, .46); chimney(g, 1.0, top + .5, -.5, 1.5, true); flag(g, -.9, top + 1.2, -.9, 1.1, MT.red, .5);
@@ -11116,26 +11180,26 @@ function house3(L, dmg) {
       top = t1; gb = gable(L >= 6 ? 3.3 : 3.2, 3.02, top, L >= 6 ? 1.3 : 1.05, L >= 6 ? .3 : .25, roofM, MT.planks, { gz: 1.42 + .06 }); g.add(gb);
       win3(g, 0, top + (L >= 6 ? .5 : .38), 1.42 + .06 + .012, L >= 6 ? .46 : .36, 0, win);
       if (L >= 4) { g.add(bx(.08, .26, .34, MT.trim, 0, top + (L >= 6 ? 1.3 : 1.05) + .02, 1.42 + .25 + .1)); }   // конёк
-      porch(g, L >= 6 ? 1.46 : 1.34, L >= 5 ? 1.7 : 1.5, roofM);
+      if (!C) porch(g, L >= 6 ? 1.46 : 1.34, L >= 5 ? 1.7 : 1.5, roofM);
       if (L >= 5) for (const x of [-.76, .76]) { g.add(bx(.04, .36, .8, MT.woodD, x, .14, 1.98)); }
       chimney(g, L >= 6 ? 1.0 : .8, top + .3, -.45, L >= 6 ? 1.25 : .9, true);
       if (L === 6) { const tw = new V3.Group(), tl = logBox(1.1, 1.1, 0, .85, .085); tw.add(tl); tw.add(bx(1.36, .07, 1.36, MT.woodD, 0, tl.userData.top, 0)); tw.add(pyramid(1.56, 1.05, MT.shingle, 0, tl.userData.top + .07, 0)); win3(tw, 0, .46, .55 + .085 + .016, .42); flag(tw, 0, tl.userData.top + 1.1, 0, .7, MT.red, .5); tw.position.set(-.35, top + .58, -.8); g.add(tw); }
     }
-    woodpile(g, -1.5 - .5, 1.0, Math.PI / 2); barrel(g, -1.2, 1.78);
-    if (L >= 4) { const st = senI(g, 0, L === 7 ? 1.55 : L === 6 ? .9 : 1.0, roofM, L >= 6 ? .5 : 0); if (L === 7) g.userData.h2 = st; }
-    if (L >= 5) frontGarden(g, L >= 6 ? 'stakes' : 'wattle');
-    if (L >= 5) { g.add(bx(.7, .5, .6, MT.hay, 2.3, 0, -1.28)); }
+    if (!C) { woodpile(g, -1.5 - .5, 1.0, Math.PI / 2); barrel(g, -1.2, 1.78); }
+    if (L >= 4 && !C) { const st = senI(g, 0, L === 7 ? 1.55 : L === 6 ? .9 : 1.0, roofM, L >= 6 ? .5 : 0); if (L === 7) g.userData.h2 = st; }
+    if (L >= 5 && !C) frontGarden(g, L >= 6 ? 'stakes' : 'wattle');
+    if (L >= 5 && !C) { g.add(bx(.7, .5, .6, MT.hay, 2.3, 0, -1.28)); }
     roofDamage(g, gb, dmg); return g;
   }
   if (L === 8) {   // Детинец: каменный низ, бревенчатый верх
     g.add(bx(3.0, 1.5, 3.0, MT.stone, 0, 0, 0)); g.add(bx(3.2, .12, 3.2, MT.stoneL, 0, 1.5, 0)); g.add(plane(1.05, 1.3, MT.gate, 0, .65, 1.514)); for (const x of [-1.0, 1.0]) slit(g, x, .85, 1.512); slit(g, -1.512, .85, -.3, -Math.PI / 2);
     const l2 = logBox(3.06, 3.06, 1.62, 1.1, .1); g.add(l2); top = l2.userData.top; const z2 = 1.53 + .1 + .016; for (const x of [-.98, 0, .98]) win3(g, x, 1.62 + .62, z2, .58); win3(g, -1.53 - .1 - .016, 2.24, 0, .58, -Math.PI / 2);
     gb = gable(3.6, 3.3, top, 1.45, .3, MT.slate, MT.planksD, { gz: 1.53 + .06 }); g.add(gb); win3(g, 0, top + .5, 1.53 + .06 + .012, .46);
-    porch(g, 1.5, 1.6, MT.slate, true); chimney(g, 1.0, top + .4, -.5, 1.3, true); chimney(g, -1.0, top + .4, .3, 1.1, true);
+    if (!C) porch(g, 1.5, 1.6, MT.slate, true); chimney(g, 1.0, top + .4, -.5, 1.3, true); chimney(g, -1.0, top + .4, .3, 1.1, true);
     // каменное крыло с зубцами
-    g.add(bx(1.6, 2.1, 2.5, MT.stone, 2.33, 0, .17)); g.add(bx(1.72, .1, 2.62, MT.stoneD, 2.33, 2.1, .17)); g.add(crenel(1.72, 2.62, 2.2, MT.stoneL, 2.33, .17)); slit(g, 2.33, 1.2, 1.432); slit(g, 3.142, 1.2, .2, Math.PI / 2); g.add(plane(.5, .82, MT.door, 2.33, .41, 1.432));
-    const bn = new V3.Mesh(new V3.PlaneGeometry(.4, .9), MT.red); bn.position.set(1.2, 1.0, 1.52); g.add(bn); torch(g, -.62, .95, 1.56); torch(g, .62, .95, 1.56);
-    for (const [a, b, c, d] of [[1.62, 2.25, 3.1, 2.25], [3.1, 1.5, 3.1, 2.25], [1.62, 1.5, 1.62, 2.25]]) fenceRun(g, a, b, c, d, 'stone'); barrel(g, 2.1, 1.85); g.add(bx(.6, .4, .44, MT.hay, 2.7, 0, 1.85));
+    if (!C) { g.add(bx(1.6, 2.1, 2.5, MT.stone, 2.33, 0, .17)); g.add(bx(1.72, .1, 2.62, MT.stoneD, 2.33, 2.1, .17)); g.add(crenel(1.72, 2.62, 2.2, MT.stoneL, 2.33, .17)); slit(g, 2.33, 1.2, 1.432); slit(g, 3.142, 1.2, .2, Math.PI / 2); g.add(plane(.5, .82, MT.door, 2.33, .41, 1.432)); }
+    const bn = new V3.Mesh(new V3.PlaneGeometry(.4, .9), MT.red); bn.position.set(1.2, 1.0, 1.52); g.add(bn); if (!C) { torch(g, -.62, .95, 1.56); torch(g, .62, .95, 1.56); }
+    if (!C) { for (const [a, b, c, d] of [[1.62, 2.25, 3.1, 2.25], [3.1, 1.5, 3.1, 2.25], [1.62, 1.5, 1.62, 2.25]]) fenceRun(g, a, b, c, d, 'stone'); barrel(g, 2.1, 1.85); g.add(bx(.6, .4, .44, MT.hay, 2.7, 0, 1.85)); }
     roofDamage(g, gb, dmg); return g;
   }
   if (L === 9) {   // Хоромы: каменный дом с башней
@@ -11143,28 +11207,68 @@ function house3(L, dmg) {
     for (const [x, z] of [[-1.5, 1.5], [1.5, 1.5], [-1.5, -1.5]]) g.add(bx(.2, 2.7, .2, MT.stone, x, 0, z));
     g.add(plane(1.05, 1.32, MT.gate, 0, .66, 1.514)); for (const x of [-.95, .95]) win3(g, x, .8, 1.512, .56); for (const x of [-.98, 0, .98]) win3(g, x, 2.06, 1.512, .6); for (const z of [-.6, .6]) win3(g, -1.512, 2.06, z, .56, -Math.PI / 2);
     g.add(pyramid(3.44, 1.5, MT.slate, 0, 2.84, 0)); flag(g, 0, 4.3, 0, .55, MT.gold, .34); if (dmg) hipHole(g, .75, 3.62, .2, .9);
-    g.add(bx(1.6, .12, .9, MT.stoneD, 0, 1.5, 1.96)); for (const x of [-.66, .66]) g.add(cyl(.09, .1, 1.5, 10, MT.stoneL, x, .75, 2.3)); g.add(pyramid(1.7, .4, MT.slate, 0, 1.62, 1.96, .95)); g.add(bx(1.5, .12, .9, MT.stoneD, 0, 0, 1.96));
+    if (!C) { g.add(bx(1.6, .12, .9, MT.stoneD, 0, 1.5, 1.96)); for (const x of [-.66, .66]) g.add(cyl(.09, .1, 1.5, 10, MT.stoneL, x, .75, 2.3)); g.add(pyramid(1.7, .4, MT.slate, 0, 1.62, 1.96, .95)); g.add(bx(1.5, .12, .9, MT.stoneD, 0, 0, 1.96)); }
     for (const x of [-1.25, 1.25]) { const bn = new V3.Mesh(new V3.PlaneGeometry(.36, 1.0), MT.red); bn.position.set(x, 1.95, 1.522); g.add(bn); }
     // крыло и башня
-    g.add(bx(1.6, 1.9, 2.5, MT.stone, 2.33, 0, .17)); const wg = gable(1.8, 2.6, 1.9, .6, .14, MT.slate, MT.stone); wg.position.set(2.33, 0, .17); g.add(wg); g.add(plane(.5, .82, MT.door, 2.33, .41, 1.432)); win3(g, 2.33, 1.25, 1.432, .46); win3(g, 3.142, 1.2, .2, .46, Math.PI / 2);
+    if (!C) { g.add(bx(1.6, 1.9, 2.5, MT.stone, 2.33, 0, .17)); const wg = gable(1.8, 2.6, 1.9, .6, .14, MT.slate, MT.stone); wg.position.set(2.33, 0, .17); g.add(wg); g.add(plane(.5, .82, MT.door, 2.33, .41, 1.432)); win3(g, 2.33, 1.25, 1.432, .46); win3(g, 3.142, 1.2, .2, .46, Math.PI / 2); }
     const T = new V3.Group(); T.add(bx(1.15, 4.6, 1.15, MT.stone, 0, 0, 0)); T.add(bx(1.3, .14, 1.3, MT.stoneD, 0, 4.6, 0)); T.add(pyramid(1.5, 1.4, MT.slate, 0, 4.74, 0)); for (const y of [1.4, 2.6]) slit(T, 0, y, .582); win3(T, 0, 3.9, .582, .5); win3(T, .582, 3.9, 0, .5, Math.PI / 2);
-    T.add(cyl(.02, .02, .7, 5, MT.dark, 0, 6.45, 0)); T.add(ball(.07, MT.gold, 0, 6.82, 0)); const vn = new V3.Mesh(new V3.PlaneGeometry(.46, .16), MT.gold); vn.material.side = V3.DoubleSide; vn.position.set(.2, 6.55, 0); T.add(vn); T.position.set(2.62, 0, -1.56); g.add(T);
-    chimney(g, -.9, 3.3, -.7, 1.3, true); for (const [a, b, c, d] of [[1.62, 2.25, 3.1, 2.25], [3.1, 1.5, 3.1, 2.25], [1.62, 1.5, 1.62, 2.25]]) fenceRun(g, a, b, c, d, 'stone'); barrel(g, 2.1, 1.85);
-    torch(g, -.62, 1.0, 1.56); torch(g, .62, 1.0, 1.56); return g;
+    T.add(cyl(.02, .02, .7, 5, MT.dark, 0, 6.45, 0)); T.add(ball(.07, MT.gold, 0, 6.82, 0)); const vn = new V3.Mesh(new V3.PlaneGeometry(.46, .16), MT.gold); vn.material.side = V3.DoubleSide; vn.position.set(.2, 6.55, 0); T.add(vn); T.position.set(2.62, 0, -1.56); if (C) g.userData.tower = T; else g.add(T);
+    chimney(g, -.9, 3.3, -.7, 1.3, true); if (!C) { for (const [a, b, c, d] of [[1.62, 2.25, 3.1, 2.25], [3.1, 1.5, 3.1, 2.25], [1.62, 1.5, 1.62, 2.25]]) fenceRun(g, a, b, c, d, 'stone'); barrel(g, 2.1, 1.85); }
+    if (!C) { torch(g, -.62, 1.0, 1.56); torch(g, .62, 1.0, 1.56); } return g;
   }
   // Кремль: цитадель с угловыми башнями и колокольней
   g.add(bx(3.0, 3.2, 3.0, MT.stoneL, 0, 0, 0)); for (const y of [1.2, 2.25]) g.add(bx(3.1, .1, 3.1, MT.stoneD, 0, y, 0)); g.add(bx(3.24, .16, 3.24, MT.stoneD, 0, 3.2, 0)); g.add(crenel(3.24, 3.24, 3.36, MT.stoneL, 0, 0));
   g.add(pyramid(2.6, 1.25, MT.redroof, 0, 3.36, 0)); g.add(cyl(.03, .03, .5, 6, MT.gold, 0, 4.85, 0)); g.add(ball(.09, MT.gold, 0, 5.15, 0)); if (dmg) hipHole(g, .6, 3.95, .15, .8);
   g.add(plane(1.12, 1.45, MT.gate, 0, .725, 1.514)); for (const x of [-.98, .98]) win3(g, x, .78, 1.512, .5); for (const y of [1.78, 2.78]) for (const x of [-.98, 0, .98]) win3(g, x, y, 1.512, .54); for (const z of [-.6, .6]) win3(g, -1.512, 1.78, z, .5, -Math.PI / 2);
   for (const x of [-.72, .72]) { const bn = new V3.Mesh(new V3.PlaneGeometry(.3, 1.1), MT.red); bn.position.set(x, 2.2, 1.524); g.add(bn); }
-  g.add(bx(1.65, 2.4, 3.0, MT.stone, 2.33, 0, 0)); g.add(bx(1.75, .12, 3.1, MT.stoneD, 2.33, 2.4, 0)); g.add(crenel(1.75, 3.1, 2.52, MT.stoneL, 2.33, 0, 'se')); g.add(pyramid(1.3, .7, MT.redroof, 2.33, 2.5, 0, 2.5)); win3(g, 2.2, 1.3, 1.512, .5); g.add(plane(.5, .85, MT.door, 2.2, .43, 1.512));
+  if (!C) { g.add(bx(1.65, 2.4, 3.0, MT.stone, 2.33, 0, 0)); g.add(bx(1.75, .12, 3.1, MT.stoneD, 2.33, 2.4, 0)); g.add(crenel(1.75, 3.1, 2.52, MT.stoneL, 2.33, 0, 'se')); g.add(pyramid(1.3, .7, MT.redroof, 2.33, 2.5, 0, 2.5)); win3(g, 2.2, 1.3, 1.512, .5); g.add(plane(.5, .85, MT.door, 2.2, .43, 1.512)); }
   const rt = (x, z, h) => { g.add(cyl(.5, .54, h, 16, MT.stone, x, h / 2, z)); g.add(cyl(.58, .58, .3, 16, MT.stoneL, x, h + .05, z)); g.add(cone(.68, 1.15, 16, MT.redroof, x, h + .2, z)); g.add(cyl(.015, .015, .4, 5, MT.dark, x, h + 1.5, z)); const f = new V3.Mesh(new V3.PlaneGeometry(.3, .16), MT.red); f.position.set(x + .16, h + 1.6, z); g.add(f); for (const y of [h * .45, h * .75]) slit(g, x, y, z + .53, 0, .4); };
-  rt(-1.5, -1.5, 4.0); rt(-1.5, 1.5, 4.0); rt(3.15, 1.5, 3.6);
+  if (!C) { rt(-1.5, -1.5, 4.0); rt(-1.5, 1.5, 4.0); rt(3.15, 1.5, 3.6); }
   const T = new V3.Group(); T.add(bx(1.2, 4.3, 1.2, MT.stoneL, 0, 0, 0)); for (const y of [1.5, 2.9]) { T.add(bx(1.28, .1, 1.28, MT.stoneD, 0, y, 0)); slit(T, 0, y - .5, .607); } T.add(bx(1.36, .14, 1.36, MT.stoneD, 0, 4.3, 0));
   for (const [x, z] of [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) T.add(bx(.2, .95, .2, MT.stoneL, x, 4.44, z)); T.add(bx(1.36, .14, 1.36, MT.stoneD, 0, 5.39, 0));
-  T.add(cyl(.06, .26, .36, 12, MT.bronze, 0, 4.98, 0)); T.add(cyl(.02, .02, .2, 5, MT.dark, 0, 5.26, 0)); T.add(ball(.05, MT.bronze, 0, 4.76, 0)); T.add(pyramid(1.5, 1.7, MT.redroof, 0, 5.53, 0)); T.add(cyl(.025, .025, .5, 6, MT.gold, 0, 7.45, 0)); T.add(ball(.09, MT.gold, 0, 7.75, 0)); T.position.set(3.15, 0, -1.5); g.add(T);
-  g.add(bx(1.6, .14, .9, MT.stoneD, 0, 0, 1.96)); torch(g, -.7, 1.0, 1.56); torch(g, .7, 1.0, 1.56); chimney(g, -.9, 3.36, -1.0, .9, true);
+  T.add(cyl(.06, .26, .36, 12, MT.bronze, 0, 4.98, 0)); T.add(cyl(.02, .02, .2, 5, MT.dark, 0, 5.26, 0)); T.add(ball(.05, MT.bronze, 0, 4.76, 0)); T.add(pyramid(1.5, 1.7, MT.redroof, 0, 5.53, 0)); T.add(cyl(.025, .025, .5, 6, MT.gold, 0, 7.45, 0)); T.add(ball(.09, MT.gold, 0, 7.75, 0)); T.position.set(3.15, 0, -1.5); if (C) g.userData.tower = T; else g.add(T);
+  if (!C) g.add(bx(1.6, .14, .9, MT.stoneD, 0, 0, 1.96)); if (!C) { torch(g, -.7, 1.0, 1.56); torch(g, .7, 1.0, 1.56); } chimney(g, -.9, 3.36, -1.0, .9, true);
   return g;
+}
+
+// ---- дом целиком (10.77): середина — прежняя модель уровня (горница), вокруг — крылья над комнатами плана (hplanOf), крыльцо у двери, башни по углам ----
+const HUTS0 = [1.5, 1.58, 1.66, 1.74, 1.82, 1.88, 1.94, 2, 2.05, 2.1];   // прежний размер дома: в нём снята середина
+function houseCoreK(L) { return HUTS0[clamp(L || 1, 1, 10) - 1] / 1.5; }
+function houseCoreZ(L) { const P = hplanOf(L, HUTS[L - 1]), half = 1.5 * houseCoreK(L); return L <= 1 ? 0 : clamp((P.g.y0 + P.g.y1) / 2, -P.H + half, P.H - half); }
+function wingSeg(g, x0, z0, x1, z1, L, H, hi) {   // крыло над комнатой: стены, двускатная кровля вдоль длинной стороны, окна на внешних стенах
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, alongX = w >= d, stone = L >= 8, logs = L >= 3 && L < 8, h = (stone ? 1.45 : logs ? 1.0 : .95) + (hi || 0), E = .02;
+  let top, ext = .03;
+  if (logs) { const lb = logBox(w - .14, d - .14, 0, h, .07); lb.position.set(cx, 0, cz); g.add(lb); top = lb.userData.top; ext = .06; }
+  else { g.add(bx(w - .06, h, d - .06, stone ? MT.stone : MT.planksD, cx, 0, cz)); if (stone) g.add(bx(w + .04, .1, d + .04, MT.stoneD, cx, h, cz)); top = h + (stone ? .1 : 0); }
+  const roofM = L >= 10 ? MT.redroof : L >= 8 ? MT.slate : L === 7 ? MT.greenroof : MT.shingle, endM = stone ? MT.stone : MT.planks, span = alongX ? d : w, len = alongX ? w : d;
+  const gb = gable(span, len, top, Math.min(1.05, span * .42), .12, roofM, endM, {}); if (alongX) gb.rotation.y = Math.PI / 2; gb.position.set(cx, 0, cz); g.add(gb);
+  const wy = Math.min(top - .35, h * .58), ws = stone ? .42 : .46, mat = L >= 4 ? MT.win : MT.winP;
+  const row = (a0, a1, f) => { const n = Math.max(1, Math.floor((a1 - a0) / 1.25)); for (let i = 0; i < n; i++) f(a0 + (a1 - a0) * (i + .5) / n); };
+  if (z1 > H - E) row(x0 + .2, x1 - .2, x => { if (Math.abs(x) > .75) win3(g, x, wy, z1 - .03 + ext, ws, 0, mat); });   // юг: у двери окон нет
+  if (z0 < -H + E) row(x0 + .2, x1 - .2, x => win3(g, x, wy, z0 + .03 - ext, ws, Math.PI, mat));
+  if (x0 < -H + E) row(z0 + .2, z1 - .2, z => win3(g, x0 + .03 - ext, wy, z, ws, -Math.PI / 2, mat));
+  if (x1 > H - E) row(z0 + .2, z1 - .2, z => win3(g, x1 - .03 + ext, wy, z, ws, Math.PI / 2, mat));
+  return top;
+}
+function wingRun(g, x0, z0, x1, z1, L, H) {   // полоса между серединой и внешней стеной — несколько крыльев, чтобы крыши не шли одной лентой
+  const w = x1 - x0, d = z1 - z0, alongX = w >= d, len = alongX ? w : d, n = Math.max(1, Math.round(len / 2.6));
+  for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, hi = (i % 2) * .15; if (alongX) wingSeg(g, x0 + w * a, z0, x0 + w * b, z1, L, H, hi); else wingSeg(g, x0, z0 + d * a, x1, z0 + d * b, L, H, hi); }
+}
+function rtower(g, x, z, h) { g.add(cyl(.5, .54, h, 16, MT.stone, x, h / 2, z)); g.add(cyl(.58, .58, .3, 16, MT.stoneL, x, h + .05, z)); g.add(cone(.68, 1.15, 16, MT.redroof, x, h + .2, z)); g.add(cyl(.015, .015, .4, 5, MT.dark, x, h + 1.45, z)); }
+function houseFull(L, dmg) {
+  const root = new V3.Group(), k = houseCoreK(L), ky = 1 + (k - 1) * .55;
+  const c = house3(L, dmg, L >= 2); c.scale.set(k, ky, k);
+  if (L <= 1) { root.add(c); return root; }
+  const H = HUTS[L - 1], half = 1.5 * k, cz = houseCoreZ(L); c.position.z = cz; root.add(c);
+  const C0 = { x0: -half + .08, x1: half - .08, z0: cz - half + .08, z1: cz + half - .08 };
+  for (const [x0, z0, x1, z1] of [[-H, -H, H, C0.z0], [-H, C0.z1, H, H], [-H, C0.z0, C0.x0, C0.z1], [C0.x1, C0.z0, H, C0.z1]]) if (x1 - x0 > .4 && z1 - z0 > .4) wingRun(root, x0, z0, x1, z1, L, H);
+  const stone = L >= 8, dz = H + (L >= 3 && L < 8 ? .06 : .03);   // дверь и крыльцо — на внешней южной стене
+  root.add(plane(stone ? 1.05 : .9, stone ? 1.3 : 1.1, stone ? MT.gate : MT.door, 0, stone ? .65 : .55, dz + .005));
+  if (L >= 3) { const pg = new V3.Group(); porch(pg, stone ? 1.5 : 1.34, stone ? 1.6 : 1.5, L >= 10 ? MT.redroof : L >= 8 ? MT.slate : L === 7 ? MT.greenroof : MT.shingle, stone); pg.position.z = dz - 1.5; root.add(pg); }
+  if (stone) { torch(root, -.75, 1.0, dz + .04); torch(root, .75, 1.0, dz + .04); }
+  if (c.userData.tower) { const T = c.userData.tower; T.position.set(H - .6, 0, -H + .6); root.add(T); }   // башня Хором, колокольня Кремля — в северо-восточный угол
+  if (L >= 10) { rtower(root, -H + .3, -H + .3, 3.8); rtower(root, -H + .3, H - .3, 3.6); rtower(root, H - .3, H - .3, 3.6); }
+  return root;
 }
 // ---- постройки двора и поля ----
 function izba3(lvl) { const g = new V3.Group(), W = 2.0, D = 1.6, r = .095, lb = logBox(W, D, .14, lvl >= 3 ? 1.36 : .82, r); g.add(bx(W + .12, .14, D + .12, MT.stoneD, 0, 0, 0)); g.add(lb); const top = lb.userData.top, zf = D / 2 + r + .015, wm = lvl >= 2 ? MT.win : MT.winP;
@@ -11577,8 +11681,8 @@ function m3Ring(it, R, N, F, Wl, T, fmax, pre, op) {   // пролёты одн�
 }
 function m3Build() {
   const it = [], L = clamp(S.heart || 1, 1, 10), dm = roofOk() ? 0 : 1, R = RF;
-  it.push({ id: 'house', k: 'H|' + L + '|' + dm, x: 0, y: 0, sy: HUT - .02, mk: () => { const hg = house3(L, dm); hg.scale.set(hutK(), hutKy(), hutK()); return hg; }, house: 1 });   // дом растёт с уровнем
-  if (S.bell) it.push({ id: 'bell', k: 'belfry|' + L, x: 0, y: 0, sy: HUT, mk: () => { const bg = belfry3(L); bg.position.y = belfryY(L) * (hutKy() - 1); return bg; }, bell: 1, bh: belfryY(L) * hutKy() });   // звонница на крыше главного дома
+  it.push({ id: 'house', k: 'H|' + L + '|' + dm, x: 0, y: 0, sy: HUT - .02, mk: () => houseFull(L, dm), house: 1 });   // дом растёт с уровнем
+  if (S.bell) it.push({ id: 'bell', k: 'belfry|' + L, x: 0, y: 0, sy: HUT, mk: () => { const bg = belfry3(L), kk = houseCoreK(L); bg.position.y = belfryY(L) * (kk - 1) * .55; bg.position.z = houseCoreZ(L); return bg; }, bell: 1, bh: belfryY(L) * (1 + (houseCoreK(L) - 1) * .55) });   // звонница на крыше главного дома
   it.push({ id: 'gtree', k: 'gtree', x: PL.tree.x, y: PL.tree.y, sy: PL.tree.y + 2.2, mk: () => gtree3() }, { id: 'gtreeC', k: 'gtreeC', x: PL.tree.x, y: PL.tree.y, sy: PL.tree.y + 2.3, mk: () => gtreeC3() });   // Древо-исполин: ствол и крона отдельно — крона просвечивает, когда герой под ней
   { const st = S.winch ? 2 : S.bucket ? 1 : 0; it.push({ id: 'well', k: 'well|' + st, x: WELL.x, y: WELL.y, sy: WELL.y + .55, mk: () => well3(st) }); }
   for (const k in S.bld) { const b = S.bld[k], q = plotPos(k), rt = realT(b), B0 = BLD[rt], f = BM3[rt]; if (!q || !f || !B0) continue; const lv = Math.min(b.lvl, LV3[rt] ? 3 : 2), st = bldSt(b), low = rt === 'pit' || rt === 'tar', ru = b.ruin ? 1 : 0;   // стройка снимается как будущая постройка
@@ -11707,7 +11811,7 @@ function frame(now) {
   }
   shake = clamp(shake - dt * 2.2, 0, 1);   // толпа бьёт разом — тряска не копится выше обычной (иначе экран ходил ходуном, а земля перерисовывалась каждый кадр)
   shX = (Math.random() - .5) * shake * 10; shY = (Math.random() - .5) * shake * 10;
-  { const hh = S.hero, hut = S.zone === 'pocket' && inHut(hh.x, hh.y); let zt = S.zone !== 'pocket' ? 1 : hut ? ZOOM_HUT : inMeja(hh.x, hh.y) ? ZOOM_MEJA : 1;
+  { const hh = S.hero, hut = S.zone === 'pocket' && inHut(hh.x, hh.y); let zt = S.zone !== 'pocket' ? 1 : hut ? ZOOM_HUT * clamp(3 / (HUT + .6), .8, 1) : inMeja(hh.x, hh.y) ? ZOOM_MEJA : 1;   // большой дом — камера отходит, чтобы были видны комнаты
     if (running && !paused) {   // бой: когда рядом толпа или вожак, камера немного отъезжает; стихло — возвращается
       CAMF.t -= dt; CAMF.on -= dt;
       if (CAMF.t <= 0) { CAMF.t = .4; let n = 0, boss = 0; for (const m of mons) { if (m.dead) continue; const d = Math.hypot(m.x - hh.x, m.y - hh.y); if (d > 12) continue; if (m.boss) boss = 1; if (d < 9 && (hostile(m) || (m.lh && m.st && m.st !== 'idle' && m.st !== 'flee' && m.st !== 'hide' && m.st !== 'lurk'))) n++; } if (n >= 4 || boss) CAMF.on = 3.5; }
