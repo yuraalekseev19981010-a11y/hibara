@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.75</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.76</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -1429,7 +1429,7 @@ const HOUSE = [
   { n: 'Терем', hp: 300, c: { wood: 55, stone: 90 }, look: 'два этажа, высокая крыша, светлица' },
   { n: 'Детинец', hp: 350, c: { wood: 70, stone: 135 }, look: 'каменный низ, деревянный верх' },
   { n: 'Хоромы', hp: 420, c: { wood: 85, stone: 110 }, lt: 1, look: 'каменный дом с башней, флюгер, знамя' },
-  { n: 'Кремль', hp: 500, c: { wood: 100, stone: 220 }, lt: 2, look: 'цитадель с угловыми башнями и колокольней' }];
+  { n: 'Кремль', hp: 500, c: { wood: 100, stone: 220 }, lt: 1, look: 'цитадель с угловыми башнями и колокольней' }];
 for (const hq of HOUSE) hq.hp *= 2;   // сердце владения вдвое крепче (версия 9.52)
 // стена растёт с домом: радиус (в клетках) и число пролётов
 const YARD = [{ r: 9.9, n: 20 }, { r: 11.7, n: 20 }, { r: 12.4, n: 20 },   // 9.56: ограда на шаг дальше — между постройкой и стеной проход не уже клетки
@@ -2993,7 +2993,7 @@ function hitMon(m, dmg, nx, ny, by) {
 function kill(m, by) { habKill(m);
   if (m.dead) return; m.dead = 1; corpseAdd(m);
   if (S.nlog && S.zone === 'pocket' && m.inv && !m.boss) { S.nlog.kills++; if (by && (by.tower || by.mode === 'tower')) S.nlog.tw++; else if (by && (by.ally || by.dog)) S.nlog.al++; }
-  if (m.boss) { S.inv.lt = (S.inv.lt || 0) + 1; S.bossN = (S.bossN || 0) + 1; if (S.nlog) S.nlog.bossDead = 1; toast(`[${BOSS[m.boss - 1][1]} повержен] [Трофей вожака ×1]`); }
+  if (m.boss) { if (S.bossDue && S.bossDue.up) S.bossDue = null; S.inv.lt = (S.inv.lt || 0) + 1; S.bossN = (S.bossN || 0) + 1; if (S.nlog) S.nlog.bossDead = 1; toast(`[${BOSS[m.boss - 1][1]} повержен] [Трофей вожака ×1]`); }
   const sp = SP[m.kind], key = (m.mut && sp.ai === 'gus') ? 'mut' : m.kind, before = P.kills[key] || 0;
   P.kills[key] = before + 1;
   if (m.kind === 'gus' && !m.mut) think('kill1', 'Мягкая. Это хорошо.');
@@ -3551,7 +3551,7 @@ function sim(g) {
   // появление
   const night = S.t >= NIGHT;
   if (S.zone === 'pocket') {
-    spawnT -= g; localT -= g; apexT -= g;
+    spawnT -= g; localT -= g; apexT -= g; bossTick();
     if (night) {
       const cap = S.tut && S.nights === 0 ? 2 : 4 + S.day + Math.floor(P.deaths / 2), ng = mons.filter(m => SP[m.kind].ai === 'gus').length, nn = S.nights + 1;
       if (spawnT <= 0 && ng < cap + (S.waveNight ? 40 : 0)) { spawnT = Math.max(2.5, 7 - S.day * .4); spawnGusAround(S.day >= 3 && Math.random() < .06); }
@@ -3584,7 +3584,7 @@ function sim(g) {
     const dd = Math.hypot(ddx, ddy), mn = (SP[a.kind].rad || .3) + (SP[b.kind].rad || .3);
     if (dd < mn && dd > 1e-3) { const p = (mn - dd) / 2; a.x -= ddx / dd * p; a.y -= ddy / dd * p; b.x += ddx / dd * p; b.y += ddy / dd * p; }
   }
-  if (S.zone === 'pocket') mons = mons.filter(m => !m.gone && (m.persist || Math.hypot(m.x - h.x, m.y - h.y) < (SP[m.kind].night ? 70 : 48)));
+  if (S.zone === 'pocket') mons = mons.filter(m => !m.gone && (m.persist || m.inv || Math.hypot(m.x - h.x, m.y - h.y) < (SP[m.kind].night ? 70 : 48)));
   // стрелы
   for (const a of arrows) {
     a.x += a.vx * g; a.y += a.vy * g; a.life -= g; if (a.z > 0) a.z = Math.max(0, a.z - a.zk * g);
@@ -4016,8 +4016,8 @@ function discover() {
 function dawn() {
   adOff(); agOff(); for (const a of S.allies) if (a.fgb) a.fgb = null;
   S.t = 0; S.day++; S.warned = false; sleeping = false; S.mem = []; if (P.mem && P.mem.d !== S.day) P.mem = null; MEMSAID = {};
-  mons = mons.filter(m => S.zone === 'dungeon' || !SP[m.kind].night || m.camp);
-  const nightRep = waveDawn(); mons = mons.filter(m => S.zone === 'dungeon' || !m.inv);
+  mons = mons.filter(m => S.zone === 'dungeon' || !SP[m.kind].night || m.camp || m.boss);
+  const nightRep = waveDawn(); mons = mons.filter(m => S.zone === 'dungeon' || !m.inv || m.boss);
   if (S.waveNight) { const wv = S.waves || 0, wx = 200 + 50 * wv, wsh = 40 + 30 * wv; S.waveNight = false; S.waves++; S.nextWave = Math.ceil(S.day / WAVE_EVERY) * WAVE_EVERY; S.ess.w++; S.ess.o++; S.shards += wsh; toast(`[Волна отражена] [Эссенция: Шёпот ×1, Оклик ×1] [+${wx} опыта] [✦${wsh}]`); gainXp(wx); }
   S.nights++;
   if (S.nights === 1 && !S.giant && !S.giantDone) { S.giant = makeGiant(); if (S.zone === 'pocket') mons.push(S.giant); think('giant0', 'Ночью совсем рядом что-то рыло землю. Что-то большое.', true); }   // запасной путь: если ночью не вылезла
@@ -10491,15 +10491,30 @@ function startWave() {   // разломы открыты; волна идёт �
   pl.dirs.forEach((d, di) => { const list = []; for (const k in d.u) for (let i = 0; i < d.u[k]; i++) list.push(k); list.sort(() => Math.random() - .5); let i0 = 0, acc = 0;
     cut.forEach(([t0, part], pi) => { acc += part; const i1 = pi === cut.length - 1 ? list.length : Math.round(list.length * acc); for (let i = i0; i < i1; i++) S.wq.push({ k: list[i], a: d.a, t: t0, p: pi, n: i - i0, di }); i0 = i1; });
     for (let i = 0; i < (d.mut || 0); i++) S.wq.push({ k: S.nights + 1 >= 4 && Math.random() < .3 ? 'adult' : 'gus', a: d.a, t: cut[0][0], p: 0, n: 40 + i, di, mut: 1 }); });
-  if (pl.boss >= 0) { const tb = cut[cut.length - 1][0] + 5; S.wq.push({ k: '_boss', a: pl.dirs[0].a, t: tb, p: cut.length - 1, n: 0 }); if (BOSS[pl.boss][0] === 'orc') for (let i = 0; i < 4; i++) S.wq.push({ k: 'gob_guard', a: pl.dirs[0].a, t: tb, p: cut.length - 1, n: 60 + i }); }
+  if (pl.boss >= 0) S.bossDue = { n: pl.boss, a: pl.dirs[0].a, day: S.day, t: BOSS_T, up: 0 };   // вожак выйдет в 02:00 и не уйдёт, пока жив (bossTick)
   S.wq.sort((a, b) => a.t - b.t);
-  S.nlog = { type: 'big', kills: 0, tw: 0, al: 0, breach: 0, br: {}, lost: [], dogs: [], roof0: S.roof, boss: pl.boss, bossDead: 0, n: S.wq.filter(e => e.k !== '_boss').length, vals: cut.length };
+  S.nlog = { type: 'big', kills: 0, tw: 0, al: 0, breach: 0, br: {}, lost: [], dogs: [], roof0: S.roof, boss: pl.boss, bossDead: 0, n: S.wq.filter(e => e.k !== '_boss').length + (pl.boss >= 0 && BOSS[pl.boss][0] === 'orc' ? 4 : 0), vals: cut.length };
   const seen = pl.told; pl.told = 1; S.riftT = S.t; sleeping = false; shake = Math.max(shake, .7); auThing('wall', S.hero.x, S.hero.y);
   toast(`[Разлом в барьере: ${pl.dirs.map(d => compassOf(d.a)).join(', ')}]`); if (!seen) think('rift0', 'Треснуло. Был бы дозорный — знал бы со вчера, где.', true);
 }
 function logBreach(bi) { sootAdd(Math.cos(slotAng(bi)) * RF, Math.sin(slotAng(bi)) * RF + .3, 1.1); const L = S.nlog; if (!L) return; L.breach++; const c = compassOf(slotAng(bi)); L.br[c] = (L.br[c] || 0) + 1; }
 function weakSpan() { let bi = 0, bq = 9; for (let i = 0; i < NS; i++) { const q = S.fence[i] > 0 ? S.fence[i] / FENCE_MAX(i) + (S.tower[i] ? .3 : 0) : -1; if (q < bq) { bq = q; bi = i; } } return bi; }
-function makeBoss(n, x, y) { const kind = BOSS[n][0], sp = SP[kind], nn = S.nights + 1, m = makeMon(kind, x, y, sp.ai === 'gus' ? 8 : sp.lv ? sp.lv[1] : 8); m.boss = n + 1; m.inv = 1; m.wv = 'ram'; m.home = n === 2 ? { x: 0, y: RF - 2 } : { x: 0, y: 0 }; m.hp = m.maxhp = Math.round(m.maxhp * (kind === 'adult' ? 8 : 2.5) + 40 + nn * 5); m.dmgK = 1.3; if (n === 4) m.shieldB = 1; return m; }
+function makeBoss(n, x, y) { const kind = BOSS[n][0], sp = SP[kind], nn = S.nights + 1, m = makeMon(kind, x, y, sp.ai === 'gus' ? 8 : sp.lv ? sp.lv[1] : 8); m.boss = n + 1; m.inv = 1; m.wv = 'ram'; m.home = n === 2 ? { x: 0, y: RF - 2 } : { x: 0, y: 0 }; m.hp = m.maxhp = Math.round(m.maxhp * (kind === 'adult' ? 8 : 2.5) + 40 + nn * 5); m.dmgK = 1.3; m.persist = 1; if (n === 4) m.shieldB = 1; return m; }
+const BOSS_T = 525;   // 02:00 по игровым часам (день начинается в 05:00, час — 25 единиц): вожак волны выходит из разлома
+function bossSpawn(b) {   // вожак встаёт у разлома; если места нет — ищет шире, в следующем кадре снова
+  const d0 = riftD(), px = -Math.sin(b.a), py = Math.cos(b.a);
+  for (let tr = 0; tr < 60; tr++) { const w = 1 + tr / 12, lat = rnd(-2.5, 2.5) * w, dd = Math.max(RF + 4, Math.min(R - 5, d0 + .6 + rnd(-1.5, 2) * w)), x = Math.cos(b.a) * dd + px * lat, y = Math.sin(b.a) * dd + py * lat;
+    if (blocked(x, y, .45) || isWater(x, y)) continue;
+    const m = makeBoss(b.n, x, y); m.ev = { id: 'boss', a: b.a, txt: 'вожак' }; m.vcap = 2.4; m.a = Math.atan2(-y, -x); mons.push(m); return m; }
+  return null;
+}
+function bossTick() {   // вожак волны обязан прийти: ждёт 02:00, встаёт, пока не найдёт место; не уходит ни утром, ни после перезагрузки, пока его не убьют
+  const b = S.bossDue; if (!b || S.zone !== 'pocket' || (S.day === b.day && S.t < b.t) || mons.some(m => m.boss && m.hp > 0 && !m.dead)) return;
+  const m = bossSpawn(b); if (!m) return;
+  if (!b.up) { b.up = 1; toast(`[Вожак: ${BOSS[b.n][1]}]`); shake = Math.max(shake, .5); auThing('wall', S.hero.x, S.hero.y); cineStart([{ m, x: m.x, y: m.y, T: 2.6, cap: `Вожак · ${BOSS[b.n][1]}` }]);
+    if (BOSS[b.n][0] === 'orc') for (let i = 0; i < 4; i++) { const g2 = waveSpawn({ k: 'gob_guard', a: b.a, t: 0, p: 2, n: 60 + i }); if (g2) g2.ev = m.ev; } }
+  else toast(`[${BOSS[b.n][1]} снова идёт на крепость]`);
+}
 function waveSpawn(e) {   // тварь вала встаёт на своё место в строю у разлома
   const nn = S.nights + 1, d0 = riftD(), n = e.n || 0, col = n % 7, row = Math.floor(n / 7), px = -Math.sin(e.a), py = Math.cos(e.a);
   for (let tr = 0; tr < 12; tr++) { const lat = (col - 3) * .85 + (tr ? rnd(-1.2, 1.2) : rnd(-.15, .15)), dd = Math.min(R - 5, d0 + .6 + row * .9 + (tr ? rnd(0, 2) : 0)), x = Math.cos(e.a) * dd + px * lat, y = Math.sin(e.a) * dd + py * lat; if (blocked(x, y, .45) || isWater(x, y)) continue;
@@ -10511,7 +10526,7 @@ function waveSpawn(e) {   // тварь вала встаёт на своё ме
 }
 function waveStep(g) {
   if (!S.wq || !S.wq.length) return; S.wt += g; let np = -1, boss = null;
-  while (S.wq.length && S.wq[0].t <= S.wt) { const e = S.wq.shift(); if (e.p > (S.wp === undefined ? -1 : S.wp)) { S.wp = e.p; np = e.p; } const m = waveSpawn(e); if (e.k === '_boss') boss = m; }
+  while (S.wq.length && S.wq[0].t <= S.wt) { const e = S.wq.shift(); if (e.p > (S.wp === undefined ? -1 : S.wp)) { S.wp = e.p; np = e.p; } const m = waveSpawn(e); if (e.k === '_boss') { if (m) boss = m; else { e.t = S.wt + 1; S.wq.push(e); S.wq.sort((a, b) => a.t - b.t); } } }
   if (np >= 0) { const pl = S.plan; shake = Math.max(shake, .5); auThing('wall', S.hero.x, S.hero.y); for (const d of pl.dirs) { const q = riftPos(d.a); burst(q.x, q.y, '#bfe4ff', 26, 3.2, .08, .9); }
     if (np === 0) { toast('[Первый вал]'); cineStart(pl.dirs.map((d, i) => { const q = riftPos(d.a), b = riftD() - 3; return { x: Math.cos(d.a) * b, y: Math.sin(d.a) * b, T: pl.dirs.length > 1 ? 2.2 : 3.6, cap: `Разлом · ${compassOf(d.a)}` + (i === 0 && pl.dirs.length > 1 ? ` · всего ${pl.dirs.length}` : '') }; })); }
     else toast(np === 1 ? '[Второй вал]' : '[Третий вал]'); }
@@ -10554,7 +10569,7 @@ function waveDawn() {   // утро после волны: награда и л�
   S.ess.w += ew; S.ess.o += eo; if (xp) gainXp(xp);
   const rw = [xp ? `+${xp} опыта` : '', `эссенция: Шёпот ×1, Оклик ×1, +${200 + 50 * wv} опыта, ✦${40 + 30 * wv}`, ew ? `Шёпот ×${ew}` : '', eo ? `Оклик ×${eo}` : '', L.bossDead ? 'трофей вожака ×1' : ''].filter(Boolean).join(' · ');
   return `<h3>Летопись ночи · волна ${wv + 1}</h3>
-  <div class="it"><div class="t"><span>Убито из волны</span><span>${Math.min(L.kills, L.n)} из ${L.n}</span></div><div class="d">Вышки и ловушки — ${L.tw}, жители и собаки — ${L.al}, ты — ${Math.max(0, L.kills - L.tw - L.al)}.${L.boss >= 0 ? ` ${BOSS[L.boss][1]}: ${L.bossDead ? 'повержен' : 'ушёл'}.` : ''}</div></div>
+  <div class="it"><div class="t"><span>Убито из волны</span><span>${Math.min(L.kills, L.n)} из ${L.n}</span></div><div class="d">Вышки и ловушки — ${L.tw}, жители и собаки — ${L.al}, ты — ${Math.max(0, L.kills - L.tw - L.al)}.${L.boss >= 0 ? ` ${BOSS[L.boss][1]}: ${L.bossDead ? 'повержен' : 'не ушёл — идёт на крепость, трофей за ним'}.` : ''}</div></div>
   <div class="it"><div class="t"><span>Потери</span><span>${lost.length ? lost.length : 'никого'}</span></div><div class="d">${lost.length ? lost.join(', ') + '.' : 'Все жители живы.'}${L.dogs.length ? ' Псы: ' + L.dogs.join(', ') + '.' : ''} Сердце владения: ${roofD ? '−' + roofD : 'не тронуто'}.</div></div>
   <div class="it"><div class="t"><span>Где прорвали</span><span>${L.breach || 'нигде'}</span></div><div class="d">${L.breach ? where + '. Там стена слабее всего — усилить или поставить вышку.' : 'Стены выдержали.'}${L.burnt ? ` Сгорело построек: ${L.burnt} — поднять заново можно за полцены.` : ''}</div></div>
   <div class="it"><div class="t"><span>Награда</span><span>${clean ? 'чистая ночь ×1,5' : ''}</span></div><div class="d">${rw || '—'}${clean ? '' : ' Чистая ночь (сердце не тронуто, никто не погиб) даёт в полтора раза больше.'}</div></div>`;
