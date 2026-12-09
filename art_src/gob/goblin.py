@@ -2992,6 +2992,7 @@ def seat_on_wolf(mats):
     d = V(sad.x - 0.06, 0, sad.z - seat + 0.004)
     for o in gob:
         deform(o, lambda p: p + d)
+    bpy.context.scene["seat_d"] = [d.x, d.y, d.z]
     print(f"[gob] seat {seat:.3f} -> saddle {sad.z:.3f}")
 
 
