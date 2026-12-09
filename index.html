@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.80</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.81</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -1486,7 +1486,7 @@ const HOUSE = [
   { n: 'Детинец', hp: 350, c: { wood: 70, stone: 135 }, look: 'каменный низ, деревянный верх' },
   { n: 'Хоромы', hp: 420, c: { wood: 85, stone: 110 }, lt: 1, look: 'каменный дом с башней, флюгер, знамя' },
   { n: 'Кремль', hp: 500, c: { wood: 100, stone: 220 }, lt: 1, look: 'цитадель с угловыми башнями и колокольней' },
-  { n: 'Цитадель', hp: 800, c: { wood: 160, stone: 400 }, lt: 3, look: 'огромный замок с двором, Огненная башня с Великим огнём, ров с мостом и барбаканом' }];
+  { n: 'Цитадель', hp: 800, c: { wood: 160, stone: 400 }, lt: 1, look: 'огромный замок с двором, Огненная башня с Великим огнём, ров с мостом и барбаканом' }];
 for (const hq of HOUSE) hq.hp *= 2;   // сердце владения вдвое крепче (версия 9.52)
 // стена растёт с домом: радиус (в клетках) и число пролётов
 const YARD = [{ r: 10.8, n: 20 }, { r: 11.7, n: 20 }, { r: 13.2, n: 20 },   // 10.79: на ур. 1 и 3 шире — чтобы между постройками и стеной был проход в 2 клетки
