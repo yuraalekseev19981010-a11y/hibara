@@ -123,6 +123,11 @@ if os.environ.get("OUTLINE"):              # чернильный контур, 
     ls.select_crease = True
     ls.select_contour = True
     ls.select_external_contour = True
+    nl = bpy.data.collections.get("NoLine")
+    if nl:                                  # пламя и свечение — без контура
+        ls.select_by_collection = True
+        ls.collection = nl
+        ls.collection_negation = "EXCLUSIVE"
     st = ls.linestyle or bpy.data.linestyles.new("Ink")
     ls.linestyle = st
     st.color = (0.05, 0.045, 0.04)
