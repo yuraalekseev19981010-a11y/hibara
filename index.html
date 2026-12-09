@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.79</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.82</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -922,25 +922,49 @@ const GATE = { x: 0, y: -173 }, ALTAR = { x: 0, y: -164 };
 const FORDP = { x: -30, y: 2 };
 const HOTP = [[93, -70], [98, -74], [94, -77]], POISONP = [106, -80];
 let HUT = 1.5;   // половина стороны дома; растёт с уровнем (setHut)
-const HUTS = [1.5, 1.75, 2, 2.25, 2.5, 2.7, 2.9, 3.1, 3.3, 3.6], hutK = () => HUT / 1.5, hutKy = () => 1 + (HUT / 1.5 - 1) * .55;   // 10.77: 3D-модель середины дома меряется прежним размером (houseCoreK), это — размер плана
-const DOOR = 0.6, MEJA = 8.5, RF0 = 9.9, GATESLOT = 0;
+const HMAX = 11, HUTS = [1.5, 1.75, 2, 2.25, 2.5, 2.7, 2.9, 3.1, 3.3, 3.6, 13], hutK = () => HUT / 1.5, hutKy = () => 1 + (HUT / 1.5 - 1) * .55;   // 10.77: 3D-модель середины дома меряется прежним размером (houseCoreK), это — размер плана
+let DOOR = 0.6; const MEJA = 8.5, RF0 = 9.9, GATESLOT = 0;   // DOOR — полуширина входа; у Цитадели — проезд ворот
 let RF = 6.6, NS = 14;   // радиус стены и число пролётов растут с домом (syncYard)
-const BELL = { _k: '', _p: { x: -1.95, y: 1.95 }, get p() { const k = solV + '|' + S.heart; if (k !== this._k) { this._k = k; this._p = freeSpot({ x: -HUT - .45, y: HUT + .45 }); } return this._p; }, get x() { return this.p.x; }, get y() { return this.p.y; } };   // верёвка звонницы: у левого угла дома; если там пристройка — перед ней
+const BELL = { _k: '', _p: { x: -1.95, y: 1.95 }, get p() { const k = solV + '|' + S.heart; if (k !== this._k) { this._k = k; this._p = (S.heart || 1) >= 11 ? { x: 4.3, y: -1.5 } : freeSpot({ x: -HUT - .45, y: HUT + .45 }); } return this._p; }, get x() { return this.p.x; }, get y() { return this.p.y; } };   // верёвка звонницы: у левого угла дома; если там пристройка — перед ней
 const HEARTH = { x: 0, y: -0.3 }, BED = { x: -0.85, y: -0.85 }, STASH = { x: 0.9, y: -0.95 };   // BED переезжает в спальню (hplan)
-const WELL = { x: 15, y: 0 }, CIRCLE = { x: 0, y: 38 }, MERCH = { x: 22, y: -19 };
+const citLvl = () => { try { return (S.heart || 1) >= 11; } catch (e) { return false; } }, WELL = { get x() { return citLvl() ? 25 : 15; }, y: 0 }, CIRCLE = { x: 0, get y() { return citLvl() ? 44 : 38; } }, MERCH = { x: 22, y: -19 };   // у Цитадели колодец за рвом, круг призыва — за отошедшей стеной
+// ---- Цитадель (дом ур. 11, CITADEL_PLAN.md): квадрат 26×26 с двором 10×10, ров вплотную к стенам (квадрат со скруглёнными углами), мост и барбакан на юге ----
+const CITG = { H: 13, C: 5, T: 12.5, MS: 18.9, MR: 6.4, GW: 1.3, FT: { x0: -3, x1: 3, y0: -16, y1: -10 }, LST: { x0: -2.6, x1: 2.6, y0: -15.8, y1: -13 } };
+const isCit = () => (S.heart || 1) >= 11;
+function citFootD(x, y) {   // расстояние до тела цитадели (стены, угловые и надвратные башни, ворота, Огненная башня); внутри — отрицательное
+  const box = (x0, y0, x1, y1) => { const dx = Math.max(x0 - x, 0, x - x1), dy = Math.max(y0 - y, 0, y - y1); return dx || dy ? Math.hypot(dx, dy) : -Math.min(x - x0, x1 - x, y - y0, y1 - y); }, G = CITG, F = G.FT;
+  let m = box(-G.H - .15, -G.H - .15, G.H + .15, G.H + .15); for (const sx of [-1, 1]) for (const sy of [-1, 1]) m = Math.min(m, Math.hypot(x - sx * G.T, y - sy * G.T) - 3.32);
+  m = Math.min(m, box(-2.3, G.C, 2.3, G.H + 1.55)); for (const sx of [-1, 1]) m = Math.min(m, Math.hypot(x - sx * 3.45, y - G.H - .55) - 2.3); return Math.min(m, box(F.x0 - .25, F.y0 - .25, F.x1 + .25, F.y1));
+}
+const citInSq = (x, y) => { const c = CITG.MS - CITG.MR; return Math.hypot(Math.max(Math.abs(x) - c, 0), Math.max(Math.abs(y) - c, 0)) <= CITG.MR && Math.abs(x) <= CITG.MS && Math.abs(y) <= CITG.MS; };
+const citBridge = (x, y) => Math.abs(x) < 1.45 && y > CITG.H + 1.3 && y < CITG.MS + .4;
+function citWet(x, y) { return isCit() && citInSq(x, y) && !citBridge(x, y) && citFootD(x, y) > -.05; }   // вода рва
+const FTH = 23.86, FTC = { x: 0, y: -13 };   // высота площадки Огненной башни и центр чаши
+const gfireOn = () => isCit() && !!S.gfire && S.gfireN === S.day && S.t >= EVENING;   // Великий огонь горит этой ночью
+const yardSpot = n => { const a = n * 1.7 + .4, r = 2.4 + (n % 3) * .7; return { x: Math.cos(a) * r, y: Math.sin(a) * r * .85 + .3 }; };   // ночью мирные жители — во дворе вокруг очага
+const atHome = (x, y) => inHut(x, y) || (isCit() && Math.abs(x) < CITG.C && Math.abs(y) < CITG.C);   // дом или двор цитадели — там очаг, яйцо, тайник
 const HUTW = { h: 0, open: null, lock: null };
 function hutWalls(lock) {   // стены дома по его нынешнему размеру и плану комнат; lock — дверь заперта
-  const P = hplan(); if (HUTW.h !== P.key) { const H = HUT, t = .2; HUTW.h = P.key; HUTW.open = [{ x0: -H, x1: H, y0: -H, y1: -H + t }, { x0: -H, x1: -H + t, y0: -H, y1: H }, { x0: H - t, x1: H, y0: -H, y1: H }, { x0: -H, x1: -DOOR, y0: H - t, y1: H }, { x0: DOOR, x1: H, y0: H - t, y1: H }].concat(P.walls); HUTW.lock = HUTW.open.concat([{ x0: -DOOR, x1: DOOR, y0: H - t, y1: H }]); }
+  const P = hplan(); if (HUTW.h !== P.key && P.yard) { const H = HUT, t = .2, D = DOOR, L = CITG.LST; HUTW.h = P.key;   // Цитадель: проезд ворот на юге, дверь к лестнице на севере, стены лестничной башни
+    HUTW.open = [{ x0: -H, x1: 1.4, y0: -H, y1: -H + t }, { x0: 2.4, x1: H, y0: -H, y1: -H + t }, { x0: -H, x1: -H + t, y0: -H, y1: H }, { x0: H - t, x1: H, y0: -H, y1: H }, { x0: -H, x1: -D, y0: H - t, y1: H }, { x0: D, x1: H, y0: H - t, y1: H },
+      { x0: L.x0 - t, x1: L.x1 + t, y0: L.y0 - t, y1: L.y0 }].concat(P.walls); HUTW.lock = HUTW.open.concat([{ x0: -D, x1: D, y0: H - t, y1: H }]); }
+  if (HUTW.h !== P.key) { const H = HUT, t = .2; HUTW.h = P.key; HUTW.open = [{ x0: -H, x1: H, y0: -H, y1: -H + t }, { x0: -H, x1: -H + t, y0: -H, y1: H }, { x0: H - t, x1: H, y0: -H, y1: H }, { x0: -H, x1: -DOOR, y0: H - t, y1: H }, { x0: DOOR, x1: H, y0: H - t, y1: H }].concat(P.walls); HUTW.lock = HUTW.open.concat([{ x0: -DOOR, x1: DOOR, y0: H - t, y1: H }]); }
   return lock ? HUTW.lock : HUTW.open;
 }
 // ---- дом с комнатами (HOUSE_PLAN.md): горница с очагом в середине, комнаты нарастают вокруг по уровням ----
-const ROOMN = { gor: 'Горница', sen: 'Сени', chu: 'Чулан', spa: 'Спальня', kuh: 'Кухня', oru: 'Оружейная', sok: 'Сокровищница', sov: 'Зал совета', tro: 'Тронный зал' };
+const ROOMN = { gor: 'Горница', sen: 'Сени', chu: 'Чулан', spa: 'Спальня', kuh: 'Кухня', oru: 'Оружейная', sok: 'Сокровищница', sov: 'Зал совета', tro: 'Тронный зал', pok: 'Покои', kar: 'Караульня', kaz: 'Казарма', gar: 'Гардеробная', pir: 'Пиршественный зал', let: 'Летописная', lst: 'Лестница Огненной башни', vor: 'Проездные ворота', yard: 'Двор' };
 const HPT = [null, null, [.75, .8, 0, 0], [.85, .8, 0, 0], [1, .8, 1.05, -1.2], [1.1, .85, 1.1, -1.4], [1.2, .9, 1.2, -1.5], [1.25, .95, 1.25, -1.6], [1.35, 1, 1.3, -1.15], [1.45, 1.05, 1.35, -1.15], [1.5, 1.1, 1.6, -1.1]];   // по уровню: [верх южного ряда, полуширина сеней, граница крыльев, верх крыльев]
 const HPLAN = { key: '', L: 1, H: 1.5, rooms: [], walls: [], bed: { x: -.85, y: -.85 }, stair: null, g: null };
 function hplanOf(L, H) {   // план дома: комнаты-прямоугольники, внутренние стены с проёмами, кровать, лестница в светлицу, горница
   const P = { L, H, rooms: [], walls: [], bed: { x: -.85, y: -.85 }, stair: null, g: { x0: -H, y0: -H, x1: H, y1: H } }, T = HPT[L];
   const R = (id, x0, y0, x1, y1, dr) => P.rooms.push({ id, n: ROOMN[id], x0, y0, x1, y1, dr });
-  if (T) { const [rS, sh, c, yW] = T;
+  if (L >= 11) {   // Цитадель: залы в крыльях вокруг двора 10×10; у каждого одна дверь — во двор или в соседний зал
+    R('pok', -13, -13, -5, -5, ['E', -9, 1.2]); R('tro', -5, -13, 5, -5, ['S', 0, 2.4]); R('sok', 5, -13, 13, -9, ['S', 9, 1.2]); R('sov', 5, -9, 13, -5, ['W', -7, 1.2]);
+    R('lst', CITG.LST.x0, CITG.LST.y0, CITG.LST.x1, CITG.LST.y1, ['S', 1.9, 1.0]);
+    R('pir', -13, -5, -5, 1, ['E', -2, 1.6]); R('kuh', -13, 1, -5, 5, ['E', 3, 1.2]); R('chu', 5, -5, 13, -1, ['W', -3, 1.2]); R('let', 5, -1, 13, 5, ['W', 2, 1.2]);
+    R('kaz', -13, 5, -6, 13, ['E', 9, 1.2]); R('kar', -6, 5, -1.5, 13, ['N', -3.75, 1.2]); R('vor', -1.5, 5, 1.5, 13, ['N', 0, 3.0]); R('gar', 1.5, 5, 6, 13, ['N', 3.75, 1.2]); R('oru', 6, 5, 13, 13, ['W', 9, 1.2]);
+    P.rooms.find(r => r.id === 'chu').n = 'Кладовые'; P.bed = { x: -10.5, y: -11.6 }; P.stash = { x: -7.2, y: -11.8 }; P.g = { x0: -CITG.C, y0: -CITG.C, x1: CITG.C, y1: CITG.C }; P.yard = 1;
+  } else if (T) { const [rS, sh, c, yW] = T;
     R('sen', L === 4 || L === 5 ? -c : -sh, rS, sh, H, ['N', 0, 1]);   // без оружейной сени до спальни — иначе между ними щель
     if (L >= 3) R('chu', sh, rS, H, H, ['W', (rS + H) / 2, .9]);
     if (L >= 4) R('spa', -H, yW, -c, L >= 6 ? rS : H, ['E', (yW + rS) / 2, 1]);
@@ -962,9 +986,9 @@ function hplanOf(L, H) {   // план дома: комнаты-прямоуго
     for (const [a, b] of u) if (b - a > .02) P.walls.push(ln.o === 'h' ? { x0: a - t, x1: b + t, y0: ln.at - t, y1: ln.at + t, in: 1 } : { x0: ln.at - t, x1: ln.at + t, y0: a - t, y1: b + t, in: 1 }); }
   return P;
 }
-function hplan() { const L = clamp(S.heart || 1, 1, 10), key = L + '|' + HUT; if (HPLAN.key !== key) { Object.assign(HPLAN, hplanOf(L, HUT), { key }); BED.x = HPLAN.bed.x; BED.y = HPLAN.bed.y; } return HPLAN; }
-const bedPos = L => { L = clamp(L || 1, 1, 10); return hplanOf(L, HUTS[L - 1]).bed; };
-function roomAt(x, y) { if (!inHut(x, y)) return null; for (const r of hplan().rooms) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return r; return { id: 'gor', n: ROOMN.gor }; }
+function hplan() { const L = clamp(S.heart || 1, 1, HMAX), key = L + '|' + HUT; if (HPLAN.key !== key) { HPLAN.stash = null; HPLAN.yard = 0; Object.assign(HPLAN, hplanOf(L, HUT), { key }); BED.x = HPLAN.bed.x; BED.y = HPLAN.bed.y; const st = HPLAN.stash || { x: .9, y: -.95 }; STASH.x = st.x; STASH.y = st.y; } return HPLAN; }
+const bedPos = L => { L = clamp(L || 1, 1, HMAX); return hplanOf(L, HUTS[L - 1]).bed; };
+function roomAt(x, y) { if (isCit() && Math.abs(x) < CITG.C && Math.abs(y) < CITG.C) return { id: 'yard', n: ROOMN.yard, open: 1 }; if (!inHut(x, y)) return null; for (const r of hplan().rooms) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return r; return { id: 'gor', n: ROOMN.gor }; }
 function segDist(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy; let t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0; t = clamp(t, 0, 1); return Math.hypot(ax + dx * t - px, ay + dy * t - py); }
 function polyDist(px, py, P) { let m = 1e9; for (let i = 0; i < P.length - 1; i++) { const d = segDist(px, py, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); if (d < m) m = d; } return m; }
 function mountD(x, y) { const a = (x - MOUNT.x) / MOUNT.rx, b = (y - MOUNT.y) / MOUNT.ry; return a * a + b * b; }
@@ -1408,7 +1432,7 @@ function buildTime(type, kind, lvl) {   // сколько стоят леса, �
 }
 function bldUpDone(b) { const rt = realT(b), B0 = BLD[rt]; b.lvl++; delete b.soot; if (rt === 'forge' && b.lvl === 3) { for (let i = 0; i < NS; i++) if (S.fence[i] > 0) S.fence[i] = Math.min(FENCE_MAX(i), Math.round(S.fence[i] * 1.2)); toast('[Железные скобы: стены прочнее на пятую часть]'); } workXp(Math.ceil((BLV[rt] || 2) * 1.5), 'bu_' + rt); toast(`[${B0.n} ${'I'.repeat(b.lvl)}]`); }
 // ================= стройка стен и башен: по времени, в лесах =================
-const WJT = [0, 2, 4, 5, 6, 5, 7];   // сколько секунд ставят пролёт: изгородь, частокол, брёвна, камень (из них 40 % — разбор брёвен), зубцы
+const WJT = [0, 2, 4, 5, 6, 5, 7, 9];   // сколько секунд ставят пролёт: изгородь, частокол, брёвна, камень (из них 40 % — разбор брёвен), зубцы
 const wjBusy = i => !!(S.wj && (S.wj[i] || S.wj['t' + i]));
 const wjPos = key => { const i = +String(key).replace(/^\D+/, ''), a = slotAng(i); return { x: Math.cos(a) * RF, y: Math.sin(a) * RF }; };
 function wallDone(i, to) { S.wall[i] = to; S.fence[i] = FENCE_MAX(i); yardV++; }
@@ -1461,12 +1485,13 @@ const HOUSE = [
   { n: 'Терем', hp: 300, c: { wood: 55, stone: 90 }, look: 'два этажа, высокая крыша, светлица' },
   { n: 'Детинец', hp: 350, c: { wood: 70, stone: 135 }, look: 'каменный низ, деревянный верх' },
   { n: 'Хоромы', hp: 420, c: { wood: 85, stone: 110 }, lt: 1, look: 'каменный дом с башней, флюгер, знамя' },
-  { n: 'Кремль', hp: 500, c: { wood: 100, stone: 220 }, lt: 1, look: 'цитадель с угловыми башнями и колокольней' }];
+  { n: 'Кремль', hp: 500, c: { wood: 100, stone: 220 }, lt: 1, look: 'цитадель с угловыми башнями и колокольней' },
+  { n: 'Цитадель', hp: 800, c: { wood: 160, stone: 400 }, lt: 1, look: 'огромный замок с двором, Огненная башня с Великим огнём, ров с мостом и барбаканом' }];
 for (const hq of HOUSE) hq.hp *= 2;   // сердце владения вдвое крепче (версия 9.52)
 // стена растёт с домом: радиус (в клетках) и число пролётов
 const YARD = [{ r: 10.8, n: 20 }, { r: 11.7, n: 20 }, { r: 13.2, n: 20 },   // 10.79: на ур. 1 и 3 шире — чтобы между постройками и стеной был проход в 2 клетки
     // 9.56: ограда на шаг дальше — между постройкой и стеной проход не уже клетки
-  { r: 17.6, n: 26 }, { r: 18.2, n: 26 }, { r: 18.2, n: 36 }, { r: 23.4, n: 36 }, { r: 24.6, n: 42 }, { r: 25.5, n: 42 }, { r: 26.25, n: 42 }];   // 9.63: всё в полтора раза шире; радиусы подобраны так, чтобы колодец (15 клеток от дома) не оказался на стене
+  { r: 17.6, n: 26 }, { r: 18.2, n: 26 }, { r: 18.2, n: 36 }, { r: 23.4, n: 36 }, { r: 24.6, n: 42 }, { r: 25.5, n: 42 }, { r: 26.25, n: 42 }, { r: 36, n: 54 }];   // 9.63: всё в полтора раза шире; радиусы подобраны так, чтобы колодец (15 клеток от дома) не оказался на стене
 const steps = r => Math.round(r * 10 / 8.5);
 // глухие пристройки дома по уровням (горница 3×3 в середине остаётся прежней): [x0, x1, y0, y1]
 const houseAnn = L => houseAnn0(L).map(q => q.map(v => v * HUTS[L - 1] / 1.5));   // пристройки растут вместе с домом
@@ -1487,8 +1512,9 @@ const INPL = [
   [[6.25, 0], [-6.25, 0], [2.5, -6], [-2.5, -6], [2.5, 7], [-2.5, 7], [7, -4], [7.25, 4.25], [-7.25, -4.25], [-12.5, 0], [12, -4.5], [-12, 4.5], [12.25, 4], [3.25, -12], [3.25, 12], [-12, -4.25], [-3.5, -11.75], [-3.5, 11.75], [9.25, 8.5], [9, -8.75], [-9.25, -8.5]],
   [[13.75, 8.25], [-9, 8.75], [8, -12.75], [-8, -12.5], [8, 12.5], [-8, 12.75], [13.5, -8.75], [17.25, 4], [-14, -8.5], [-12.5, 0], [12, -4.5], [-12, 4.5], [12.25, 4], [3.25, -12], [3.25, 12], [-12, -4.25], [-3.5, -11.75], [-3.5, 11.75], [9.25, 8.5], [9, -8.75], [-9.25, -8.5], [-13.5, 8.75], [-2.5, -15.75], [-2.5, 15.75]],
   [[13.75, 8.25], [-9, 8.75], [8, -12.75], [-8, -12.5], [8, 12.5], [-8, 12.75], [13.5, -8.75], [17.25, 4], [-14, -8.5], [-12.5, 0], [12, -4.5], [-12, 4.5], [12.25, 4], [3.25, -12], [3.25, 12], [-12, -4.25], [-3.5, -11.75], [-3.5, 11.75], [9.25, 8.5], [9, -8.75], [-9.25, -8.5], [-13.5, 8.75], [-2.5, -15.75], [-2.5, 15.75], [-16.5, -4.25], [2.5, -16.25], [2.5, 16.25]],
-  [[13.75, 8.25], [-9, 8.75], [8, -12.75], [-8, -12.5], [8, 12.5], [-8, 12.75], [13.5, -8.75], [17.25, 4], [-14, -8.5], [-12.5, 0], [12, -4.5], [-12, 4.5], [12.25, 4], [3.25, -12], [3.25, 12], [-12, -4.25], [-3.5, -11.75], [-3.5, 11.75], [9.25, 8.5], [9, -8.75], [-9.25, -8.5], [-13.5, 8.75], [-2.5, -15.75], [-2.5, 15.75], [-16.5, -4.25], [2.5, -16.25], [2.5, 16.25], [-17.25, 0], [16.75, -4], [-16.75, 4.25]]];
-const INP = INPL[9];
+  [[13.75, 8.25], [-9, 8.75], [8, -12.75], [-8, -12.5], [8, 12.5], [-8, 12.75], [13.5, -8.75], [17.25, 4], [-14, -8.5], [-12.5, 0], [12, -4.5], [-12, 4.5], [12.25, 4], [3.25, -12], [3.25, 12], [-12, -4.25], [-3.5, -11.75], [-3.5, 11.75], [9.25, 8.5], [9, -8.75], [-9.25, -8.5], [-13.5, 8.75], [-2.5, -15.75], [-2.5, 15.75], [-16.5, -4.25], [2.5, -16.25], [2.5, 16.25], [-17.25, 0], [16.75, -4], [-16.75, 4.25]],
+  [[22.25, 8.25], [-22.25, 8.75], [8, -22], [-8, -22], [8, 22], [-8, 22], [22.25, -8.75], [27, 4.25], [-22.5, -8.5], [-22.5, 0], [22.5, -4.5], [-22.5, 4.5], [22.5, 12.5], [3.25, -22], [12.75, 22], [-22.25, -4.25], [-3.5, -22], [-12.5, 22], [22.25, 4.25], [12.5, -22], [-22.25, -12.75], [-22.25, 12.75], [-2.5, -26], [-2.5, 26.5], [-26.75, -4.25], [2.5, -26.25], [2.5, 26.5], [-27.25, 0], [22.25, -12.75], [-27.25, 4.25], [-12.5, -22], [27.25, -4], [-21.5, -16.75]]];
+const INP = INPL[INPL.length - 1];   // 33 места — у Цитадели
 const bigPlot = k => k[0] === 'i' && +k.slice(1) >= 7 && +k.slice(1) <= 14;
 const FD = [2.6, 4.8, 7], FNMAX = 72, FSTEP = 3, fieldN = r => r < FD.length ? Math.min(FNMAX, Math.max(8, Math.floor(TAU * (RF + FD[r] + fdOff()) / FSTEP))) : 0;   // три плотных кольца: место через три шага по всей окружности
 const FD_OLD = [2, 3.8, 5.6, 7.4, 9.2], FN_OLD = [12, 14, 16, 18, 20];
@@ -1496,7 +1522,7 @@ const PKEYS = (() => { const o = []; for (let i = 0; i < INP.length; i++) o.push
 const inCap = () => Math.min(INP.length, 3 * (S.heart || 1));
 function plotPos(k) {
   k = String(k);
-  if (k[0] === 'i') { const i = +k.slice(1), p = INPL[clamp(S.heart || 1, 1, 10) - 1][i] || (S.bld && S.bld[k] ? INP[i] : null); return p ? { x: p[0], y: p[1] } : null; }
+  if (k[0] === 'i') { const i = +k.slice(1), p = INPL[clamp(S.heart || 1, 1, HMAX) - 1][i] || (S.bld && S.bld[k] ? INP[i] : null); return p ? { x: p[0], y: p[1] } : null; }
   if (k[0] !== 'f') return null;
   const [r, i] = k.slice(1).split('_').map(Number), n = fieldN(r); if (!n || !(i < n)) return null; const fo = fdOff();
   const a = Math.PI / 2 + (i + .5) * TAU / n, d = RF + FD[r] + fo; return { x: Math.cos(a) * d, y: Math.sin(a) * d };
@@ -1519,6 +1545,12 @@ function solids() {   // стены построек и пристроек до�
   const o = [];
   for (const k in S.bld) { const b = S.bld[k], B0 = BLD[b.type], q = plotPos(k); if (!q || !B0 || !B0.w || B0.soft) continue; o.push({ x0: q.x - B0.w / 2 + .12, x1: q.x + B0.w / 2 - .12, y0: q.y - B0.d / 2 + .12, y1: q.y + B0.d / 2 - .12, k }); }
   for (const [x0, x1, y0, y1] of houseAnn(S.heart)) o.push({ x0, x1, y0, y1, k: 'house' });   // сени, крыло, башни
+  if (isCit()) { const H = CITG.H;   // тело цитадели вне квадрата стен: угловые и надвратные башни, Огненная башня; барбакан, звери у входа
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const x = sx * CITG.T, y = sy * CITG.T, r = 3.2, e = H + .15;   // только наружная часть башни: внутри квадрата — круглая палата зала
+      o.push({ x0: sx > 0 ? e : x - r, x1: sx > 0 ? x + r : -e, y0: y - r * .45, y1: y + r * .45, k: 'house' }, { x0: x - r * .45, x1: x + r * .45, y0: sy > 0 ? e : y - r, y1: sy > 0 ? y + r : -e, k: 'house' }); }
+    for (const sx of [-1, 1]) o.push({ x0: sx > 0 ? 1.55 : -5.5, x1: sx > 0 ? 5.5 : -1.55, y0: H, y1: H + 2.6, k: 'house' });
+    o.push({ x0: CITG.FT.x0 - .2, x1: CITG.FT.x1 + .2, y0: CITG.FT.y0 - .2, y1: CITG.LST.y0 - .2, k: 'house' });
+    const b0 = CITG.MS, b1 = b0 + 2.2; for (const sx of [-1, 1]) { o.push({ x0: sx > 0 ? 1.12 : -3.35, x1: sx > 0 ? 3.35 : -1.12, y0: b0, y1: b1 + .1, k: 'barb' }); o.push({ x0: sx * 2.4 - .5, x1: sx * 2.4 + .5, y0: b1 + .7, y1: b1 + 1.9, k: 'barb' }); } }
   o.push({ x0: PL.tree.x - 1.9, x1: PL.tree.x + 1.9, y0: PL.tree.y - 1.6, y1: PL.tree.y + 1.7, k: 'gtree' });   // ствол Древа-исполина
   _sol = o; _solK = key; return o;
 }
@@ -1542,7 +1574,7 @@ function hp2Fix() {   // версия 9.52: всё построенное ста
 }
 function syncYard() {
   hp2Fix();
-  S.heart = clamp(S.heart || 1, 1, 10); setHut(S.heart); const y = YARD[S.heart - 1];
+  S.heart = clamp(S.heart || 1, 1, HMAX); setHut(S.heart); const y = YARD[S.heart - 1];
   if (!Array.isArray(S.fence)) S.fence = Array(14).fill(0); if (!Array.isArray(S.wall)) S.wall = Array(S.fence.length).fill(1); if (!Array.isArray(S.tower)) S.tower = Array(S.fence.length).fill(0);
   if (S.fence.length !== y.n) ringResize(y.n);
   if (!Array.isArray(S.moat) || S.moat.length !== y.n) S.moat = Array(y.n).fill(0); if (!Array.isArray(S.spk) || S.spk.length !== y.n) S.spk = Array(y.n).fill(0); if (!Array.isArray(S.fence2) || S.fence2.length !== N2) S.fence2 = Array(N2).fill(0); if (!Array.isArray(S.wall2) || S.wall2.length !== N2) S.wall2 = Array(N2).fill(S.wlv ? 4 : 3);
@@ -1597,7 +1629,9 @@ function houseNeed(L) {
   if (H.tv) o.push([`трофеи ценностью ${H.tv} (есть ${trophSum()})`, trophSum() >= H.tv]);
   if (H.ess) o.push([`эссенция: ${H.ess} (есть ${essN()})`, essN() >= H.ess]);
   if (H.lt) o.push([`трофеи вожаков: ${H.lt} (есть ${S.inv.lt || 0})`, (S.inv.lt || 0) >= H.lt]);
-  o.push([`ступень ${L} «${STAGES[L - 1].n}»`, S.stage >= L]); o.push(['сердце не повреждено', roofOk()]);
+  { const st = Math.min(L, 10); o.push([`ступень ${st} «${STAGES[st - 1].n}»`, S.stage >= st]); }
+  if (L >= 11) { const n2 = (S.fence2 || []).filter(v => v > 0).length; o.push([`все пролёты детинца стоят (${n2}/${N2})`, n2 >= N2]); }
+  o.push(['сердце не повреждено', roofOk()]);
   return o;
 }
 function housePay(L) {
@@ -1609,14 +1643,15 @@ function housePay(L) {
 }
 function houseOpens(L) {   // что открывает уровень дома — только то, что уже есть в игре
   const o = Object.values(BLD).filter(b => b.hl === L).map(b => b.n.toLowerCase());
-  if (L === 5) o.push('бревенчатая стена'); if (L === 6) o.push('каменная стена', 'ров перед стеной'); if (L === 8) o.push('внутреннее кольцо — детинец');
+  if (L === 5) o.push('бревенчатая стена'); if (L === 6) o.push('каменная стена', 'ров перед стеной'); if (L === 8) o.push('внутреннее кольцо — детинец'); if (L === 11) o.push('замок с двором и 14 залами', 'Огненная башня и Великий огонь на всю межу', 'ров с мостом и барбаканом', 'стена межи шире');
   return o;
 }
 function houseUp() {
-  const L = S.heart + 1; if (L > 10 || !houseNeed(L).every(r => r[1])) return false;
+  const L = S.heart + 1; if (L > HMAX || !houseNeed(L).every(r => r[1])) return false;
   housePay(L); const n0 = NS; S.heart = L; consStart('house', 4, 1); syncYard(); reseatField(); if (L === 2 && !P.book && P.deaths < 1) think('stash2', 'Пока перекладывал пол, одна половица у матраса так и не легла на место. Под ней пусто звенит.', true); if (NS !== n0) delete S.sootW;   // пролётов стало больше — старые отметки копоти уже не про те пролёты
   S.roof = roofMax(); if (S.fence[GATESLOT] > 0) S.fence[GATESLOT] = FENCE_MAX(GATESLOT); unstickAll();
   if (L === 8 && Object.keys(S.bld).some(k => k[0] === 'i')) toast('[Детинец: постройки со двора перенесены в посад — внутри стены только дом]');
+  if (L === 11) { const n2 = (S.fence2 || []).filter(v => v > 0).length; S.fence2 = Array(N2).fill(0); S.inv.stone += n2 * 4; toast(`[Цитадель: стена детинца разобрана — камень пошёл в замок, ${n2 * 4} вернулось в запас]`); for (const a of S.allies) delete a.home; }
   workXp(10 + L * 2, 'heart' + L); toast(`[Дом: ${HOUSE[L - 1].n}] [Сердце: ${roofMax()}]`);
   setTimeout(() => toast(`[Стена: ${steps(RF)} шагов${NS !== n0 ? `, пролётов ${NS} — новые пустуют` : ''}] [Мест во дворе: ${inCap()}]`), 1200);
   burst(0, 0, '#d8c48a', 40, 3.5, .1, 1.2); shake = .5;
@@ -1640,7 +1675,7 @@ function buildAt(k, type) {
   return true;
 }
 const HUTBOX = { x0: -HUT, x1: HUT, y0: -HUT, y1: HUT, k: 'hut' };
-function setHut(L) { const v = HUTS[clamp(L || 1, 1, 10) - 1]; if (v === HUT) return; HUT = v; HUTBOX.x0 = HUTBOX.y0 = -v; HUTBOX.x1 = HUTBOX.y1 = v; try { solV++; ROOF.key = ''; } catch (e) { } }
+function setHut(L) { const v = HUTS[clamp(L || 1, 1, HMAX) - 1]; DOOR = v > 12 ? CITG.GW : .6; if (v === HUT) return; HUT = v; HUTBOX.x0 = HUTBOX.y0 = -v; HUTBOX.x1 = HUTBOX.y1 = v; try { solV++; ROOF.key = ''; } catch (e) { } }
 function houseRects() { const o = [HUTBOX]; for (const w of solids()) if (w.k === 'house') o.push(w); return o; }   // дом целиком: горница и глухие пристройки
 function houseDist(x, y) { let d = 1e9; for (const w of houseRects()) d = Math.min(d, Math.hypot(Math.max(w.x0 - x, 0, x - w.x1), Math.max(w.y0 - y, 0, y - w.y1))); return d; }
 // ================= поиск пути по двору: мелкая сетка, обход дома, построек и ограды =================
@@ -1649,7 +1684,7 @@ const NAVS = new WeakMap();   // состояние пути у каждого �
 const navKey = () => solV + '|' + yardV + '|' + (hutOpen() ? 1 : 0) + '|' + RF + '|' + NS + '|' + (ring2() ? 1 : 0) + '|' + mejaR() + '|' + (northGate() ? 1 : 0);
 function navBuild() {
   const key = navKey(); if (NAV.key === key && NAV.base) return;
-  const c = NAV.c, R = Math.min(34, Math.max(Math.min(mejaR(), RF + 8), RF, ring2() ? R2 : 0) + 5), n = Math.ceil(R / c) * 2, half = n / 2, PAD = .34;
+  const c = NAV.c, R = Math.min(isCit() ? 44 : 34, Math.max(Math.min(mejaR(), RF + 8), RF, ring2() ? R2 : 0) + 5), n = Math.ceil(R / c) * 2, half = n / 2, PAD = .34;
   if (NAV.terN !== n || !NAV.ter) { const t = new Uint8Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (solidAt((i - half + .5) * c, (j - half + .5) * c)) t[j * n + i] = 1; NAV.ter = t; NAV.terN = n; NAV.G = new Float32Array(n * n); NAV.PR = new Int32Array(n * n); NAV.SEEN = new Int32Array(n * n); NAV.CLOSED = new Int32Array(n * n); NAV.stamp = 0; }
   const base = new Uint8Array(NAV.ter), ring = new Uint8Array(n * n);
   for (const w of hutBlocks().concat(solids())) {
@@ -1745,7 +1780,7 @@ function steer(e, vx, vy, r, o) {   // обойти дом и постройки
 }
 
 const mejaR = () => STAGES[(S.stage || 1) - 1].r;
-const roofMax = () => Math.round(HOUSE[clamp(S.heart || 1, 1, 10) - 1].hp * treasK());   // сокровищница: +4% за каждый побеждённый вид вожака
+const roofMax = () => Math.round(HOUSE[clamp(S.heart || 1, 1, HMAX) - 1].hp * treasK());   // сокровищница: +4% за каждый побеждённый вид вожака
 const roofOk = () => S.roof >= roofMax() * .76;
 const costOf = c => { const k = S.stage >= 3 ? .75 : 1, o = {}; for (const r in c) o[r] = Math.ceil(c[r] * k); return o; };
 const canPay = c => Object.entries(c).every(([r, v]) => S.inv[r] >= v);
@@ -1758,7 +1793,7 @@ const ECO = { v: -1, s: null, brace: 1 };
 function ecoK() { if (ECO.v !== solV || ECO.s !== S) { ECO.v = solV; ECO.s = S; ECO.brace = countW('forge', 3) ? 1.2 : 1; } return ECO; }
 const nTowers = () => S.tower.filter(Boolean).length;
 const nWall = l => S.wall.filter((v, i) => S.fence[i] > 0 && v >= l).length;
-const allyCap = () => 2 + Object.values(S.bld).reduce((a, b) => a + (b.ruin ? 0 : b.type === 'izba' ? [2, 3, 4][Math.min(b.lvl, 3) - 1] : b.type === 'barracks' ? 2 : 0), 0);   // потолка нет: сколько изб — столько и людей
+const allyCap = () => 2 + (isCit() ? 6 : 0) + Object.values(S.bld).reduce((a, b) => a + (b.ruin ? 0 : b.type === 'izba' ? [2, 3, 4][Math.min(b.lvl, 3) - 1] : b.type === 'barracks' ? 2 : 0), 0);   // потолка нет: сколько изб — столько и людей
 function stageReq(n) {
   const na = S.allies.length, built = S.fence.filter(v => v > 0).length;
   const R2 = {
@@ -1826,7 +1861,7 @@ function heroDmg() {
   return Math.max(1, Math.round(d * 10) / 10);
 }
 const fireR = () => 2.4 + 2.6 * Math.min(1, S.fuel / 120);
-const inHut = (x, y) => Math.abs(x) < HUT && Math.abs(y) < HUT;
+const inHut = (x, y) => HUT > 12 ? ((Math.abs(x) < HUT && Math.abs(y) < HUT && !(Math.abs(x) < CITG.C && Math.abs(y) < CITG.C) && !(Math.abs(x) < 1.5 && y > CITG.C - .1)) || (x > CITG.LST.x0 && x < CITG.LST.x1 && y > CITG.LST.y0 && y <= -HUT)) : Math.abs(x) < HUT && Math.abs(y) < HUT;   // у Цитадели двор и проезд ворот — под открытым небом, лестничная башня — внутри
 const inMeja = (x, y) => S.zone === 'pocket' && Math.hypot(x, y) < mejaR();
 const waveDay = () => S.nextWave;   // волна — каждая пятая ночь, от числа смертей больше не зависит
 const monHp = (sp, l) => (8 + 6 * l) * sp.kHp;
@@ -2307,13 +2342,17 @@ function solidAt(x, y) {
   if (S.zone === 'dungeon') { if (!D) return true; const i = Math.floor(x), j = Math.floor(y); if (i < 0 || j < 0 || i >= D.N || j >= D.N) return true; return D.g[j * D.N + i] !== 0; }
   if (mtnIn(x, y)) return !mtnWalkAt(x, y);   // Одинокая гора: проходимость из модели
   if (!terWalk(x, y)) return true;   // обрыв, слишком круто
+  if (!WADE && citWet(x, y)) return true;   // ров цитадели: вброд идут только твари
   const b = bioAt(x, y); return b === B.ROCK || b === B.CRACK || b === B.OUT;
 }
+let WADE = 0;
 function blocked(x, y, r) { return solidAt(x - r, y - r) || solidAt(x + r, y - r) || solidAt(x - r, y + r) || solidAt(x + r, y + r); }
 function moveEnt(e, ddx, ddy, r) {
+  WADE = e.kind !== undefined && SP[e.kind] ? 1 : 0; if (WADE && citWet(e.x, e.y)) { ddx *= .45; ddy *= .45; }   // твари во рву вязнут
   if (S.zone === 'pocket' && TER.ok) { const k = terSlopeK(e.x, e.y, ddx, ddy); ddx *= k; ddy *= k; }   // в гору медленнее
   const steps = Math.ceil(Math.max(Math.abs(ddx), Math.abs(ddy)) / .3) || 1;
   for (let s = 0; s < steps; s++) { const ix = ddx / steps, iy = ddy / steps; if (!blocked(e.x + ix, e.y, r)) e.x += ix; if (!blocked(e.x, e.y + iy, r)) e.y += iy; }
+  WADE = 0;
 }
 const curWalls = () => hutWalls(!hutOpen());
 const hutBlocks = () => { const f = furnSolids(); return f.length ? curWalls().concat(f) : curWalls(); };   // стены и мебель
@@ -2348,13 +2387,23 @@ function wallGo(m) {   // широкую стену не взять — твар
 const HW_H = 2.25, hwOk = i => S.fence[i] > 0 && (S.wall[i] || 1) >= 6;   // по широкой стене (и над её воротами) можно ходить
 function hwUp() { const h = S.hero, a = Math.atan2(h.y, h.x); if (S.zone !== 'pocket' || !hwOk(slotOf(h.x, h.y))) return; h.x = Math.cos(a) * RF; h.y = Math.sin(a) * RF; S.hw = 1; HV.x = HV.y = 0; AG.on && agOff(''); toast('[Ты на стене. Спуститься — кнопкой действия]'); burst(h.x, h.y, '#b8b0a0', 8, 1.4, .07, .4); }
 function hwDown(fall) { const h = S.hero, a = Math.atan2(h.y, h.x); S.hw = 0; h.x = Math.cos(a) * (RF - 1.5); h.y = Math.sin(a) * (RF - 1.5); HV.x = HV.y = 0; if (fall) { toast('[Стена под ногами рухнула]'); hurt(8, null); shake = Math.max(shake, .5); } }
+function hfMove(g) {   // площадка Огненной башни: между зубцами и чашей
+  const h = S.hero; h.x = clamp(h.x + HV.x * g, FTC.x - 2.35, FTC.x + 2.35); h.y = clamp(h.y + HV.y * g, FTC.y - 2.35, FTC.y + 2.35);
+  const dx = h.x - FTC.x, dy = h.y - FTC.y, d = Math.hypot(dx, dy) || 1; if (d < 1.95) { h.x = FTC.x + dx / d * 1.95; h.y = FTC.y + dy / d * 1.95; } }
+function hfUp() { const h = S.hero; S.hf = 1; S.hw = 0; h.x = FTC.x + 1.75; h.y = FTC.y + 1.75; HV.x = HV.y = 0; toast(S.gfire ? '[Площадка Огненной башни]' : '[Площадка Огненной башни. Чашу ещё ни разу не зажигали]'); }
+function hfDown() { const h = S.hero; S.hf = 0; h.x = 1.9; h.y = -13.7; HV.x = HV.y = 0; }
+function gfireLight() {   // первый раз Великий огонь зажигают руками; дальше он загорается сам каждый вечер
+  const c = { wood: 10, grass: 5 }; if (!canPay(c)) return; pay(c); S.gfire = 1; if (S.t >= EVENING) S.gfireN = S.day;
+  toast('[Великий огонь зажжён. Теперь он сам загорается каждый вечер и берёт 3 дерева из запаса]'); think('gfire1', 'Огонь над всей межой. Теперь они увидят нас издалека. Пусть.', true); burst(S.hero.x, S.hero.y - 1, '#ffb050', 30, 3, .1, .9); }
+function gfireDusk() {   // вечер: Великий огонь берёт 3 дерева; нечем гореть — мысль героя
+  if (!isCit() || !S.gfire || S.gfireN === S.day) return; if ((S.inv.wood || 0) >= 3) { S.inv.wood -= 3; S.gfireN = S.day; } else if (S.gfireW !== S.day) { S.gfireW = S.day; think('gfirew' + S.day, 'Великому огню нечем гореть. В запасе нет трёх поленьев.', true); } }
 function hwMove(g) {   // по верху стены: только вдоль неё
   const h = S.hero, a = Math.atan2(h.y, h.x); if (!hwOk(slotOf(h.x, h.y))) { hwDown(1); return; }
   const v = -HV.x * Math.sin(a) + HV.y * Math.cos(a); let na = a + v * g / RF; if (!hwOk(slotOf(Math.cos(na) * RF, Math.sin(na) * RF))) na = a; h.x = Math.cos(na) * RF; h.y = Math.sin(na) * RF; }
 const GATEW = 1.25;   // полуширина проезда ворот, в клетках
 const slotAng = i => Math.PI / 2 + i * TAU / NS;
 function slotOf(x, y) { let a = Math.atan2(y, x) - Math.PI / 2; a = ((a % TAU) + TAU) % TAU; return Math.round(a / (TAU / NS)) % NS; }
-const FENCE_MAX = i => { const b = [24, 24, 48, 120, 240, 360, 600][(S.wall && S.wall[i]) || 1] * ecoK().brace * (S.tower && S.tower[i] ? 1.25 : 1) * treasK() * (decreeOn('wall') ? 1.25 : 1);   // пролёт с башней на четверть прочнее
+const FENCE_MAX = i => { const b = [24, 24, 48, 120, 240, 360, 600, 900][(S.wall && S.wall[i]) || 1] * ecoK().brace * (S.tower && S.tower[i] ? 1.25 : 1) * treasK() * (decreeOn('wall') ? 1.25 : 1);   // пролёт с башней на четверть прочнее
   return Math.round(i === GATESLOT || (i === (NS >> 1) && (S.wall[i] || 1) >= 3 && !S.tower[i]) ? (b * [1, 1, 1.5, 2][gateTier()] + 12) * (S.bp && S.bp.hinge ? 1.33 : 1) : b); };
 function fenceBlock(ox, oy, e, hero) {
   const r0 = Math.hypot(ox, oy), r1 = Math.hypot(e.x, e.y);
@@ -2365,7 +2414,7 @@ function fenceBlock(ox, oy, e, hero) {
   return -1;
 }
 // внутреннее кольцо (детинец): с дома ур. 8, каменное, свои ворота на юге; первые шесть мест двора остаются внутри
-const R2 = 8.6, N2 = 12, ring2 = () => (S.heart || 1) >= 8, ang2 = i => Math.PI / 2 + i * TAU / N2;
+const R2 = 8.6, N2 = 12, ring2 = () => (S.heart || 1) >= 8 && (S.heart || 1) < 11, ang2 = i => Math.PI / 2 + i * TAU / N2;
 function slot2(x, y) { let a = Math.atan2(y, x) - Math.PI / 2; a = ((a % TAU) + TAU) % TAU; return Math.round(a / (TAU / N2)) % N2; }
 const F2MAX = i => (i === GATESLOT ? 12 : 0) + (S.wall2[i] >= 5 ? 360 : 240), C2 = i => costOf(i === GATESLOT ? { wood: 5, stone: 8 } : { wood: 3, stone: 8 });
 function fenceBlock2(ox, oy, e, hero) {
@@ -2636,7 +2685,7 @@ function monStep(m, g) {
   const toward = (tx, ty, s) => { const ddx = tx - m.x, ddy = ty - m.y, d = Math.hypot(ddx, ddy) || 1; vx = ddx / d * s; vy = ddy / d * s; };
   const wander = (s) => { m.wt -= g; if (m.wt <= 0 || Math.hypot(m.tx - m.x, m.ty - m.y) < .5) { m.wt = rnd(2, 5); const a = Math.random() * TAU, d = Math.random() * 6; m.tx = m.home.x + Math.cos(a) * d; m.ty = m.home.y + Math.sin(a) * d; } toward(m.tx, m.ty, s); };
   const dmg = () => monDmg(sp, m.lvl) * (m.mut ? 1.5 : 1) * (m.dmgK || 1) * (m.weak || 1) * (m.rage > 0 ? 1.3 : 1);
-  const hitT = (d, fx) => { if (!m.air && (wideCut(m.x, m.y, T.x, T.y) || (isHero && S.hw))) return;   /* через широкую стену не достать */ if (isHero) hurt(d * (sp.ai === 'gus' ? 1 : 1.15), m, fx); else { const fly = sp.ai === 'swoop'; allyHurt(T, d, fly); if (fly && T.mode === 'tower' && T.hp > 0) { T.cd = Math.max(T.cd || 0, 2.5); floatTxt(T.x, T.y - 1.1, 'сбит с ног', '#ffd0a0'); } } };
+  const hitT = (d, fx) => { if (!m.air && (wideCut(m.x, m.y, T.x, T.y) || (isHero && (S.hw || S.hf)))) return;   /* через широкую стену не достать */ if (isHero) hurt(d * (sp.ai === 'gus' ? 1 : 1.15), m, fx); else { const fly = sp.ai === 'swoop'; allyHurt(T, d, fly); if (fly && T.mode === 'tower' && T.hp > 0) { T.cd = Math.max(T.cd || 0, 2.5); floatTxt(T.x, T.y - 1.1, 'сбит с ног', '#ffd0a0'); } } };
   const strike = (mult, reachAdd) => { const RR = sp.reach + (reachAdd === undefined ? .45 : reachAdd); let hit = dh < RR; if (hit && isHero && m.tel === 1 && dh > .55 && Math.cos(m.lk - m.ta) < TEL_COS) hit = false;   // герой ушёл из дуги удара
     if (hit) hitT(dmg() * (mult || 1), sp.poison ? 'poison' : (sp.root || sp.web) ? 'slow' : null); else if (isHero) { hsk().ce++; if (dh < RR + 1.5 && simTime - ROLL.dg > .3) { ROLL.dg = simTime; floatTxt(T.x, T.y - .9, 'мимо', '#bfe6ff'); auMisc('dodge'); } } };
   const raid = s => {
@@ -3125,8 +3174,8 @@ function findAction() {
   if (near(h, { x: PL.tree.x, y: PL.tree.y + 2.6 }, 1.5)) return { label: 'Лаз под корнями: закрыт', ok: true, dur: 0, fn: () => { GTN = (GTN + 1) % 3; think('gtree' + GTN + '_' + S.day, ['Под корнями — дыра вниз. Корни сплелись поперёк, как пальцы. Руками не разобрать.', 'Из лаза тянет холодом и сырой землёй. И чем-то ещё. Пока не пролезть.', 'Корни тут толще моей ноги. Кто-то заплёл их нарочно. Или что-то.'][GTN], true); } };
   if (S.bell && near(h, BELL, 1.3)) return { label: S.alarm > 0 ? 'Колокол: отбой' : 'Ударить в колокол', ok: true, dur: 0, fn: () => ringBell(false) };
   if (open && inHut(h.x, h.y)) { const ra = roomAction(h); if (ra) return ra; }   // комнаты дома
-  if (open && inHut(h.x, h.y) && near(h, HEARTH, 1) && S.lit && I.fish > 0 && (S.fuel >= 120 || I.wood < 1)) return { label: `Жарить рыбу (${I.fish})`, ok: true, dur: 1.5, fn: () => { I.fish--; I.fishc++; floatTxt(h.x, h.y - .6, '+ жареная рыба', '#e8c87a'); workXp(1, 'cook', .5); } };
-  if (open && inHut(h.x, h.y) && near(h, HEARTH, 1)) {
+  if (open && atHome(h.x, h.y) && near(h, HEARTH, 1) && S.lit && I.fish > 0 && (S.fuel >= 120 || I.wood < 1)) return { label: `Жарить рыбу (${I.fish})`, ok: true, dur: 1.5, fn: () => { I.fish--; I.fishc++; floatTxt(h.x, h.y - .6, '+ жареная рыба', '#e8c87a'); workXp(1, 'cook', .5); } };
+  if (open && atHome(h.x, h.y) && near(h, HEARTH, 1)) {
     if (!S.lit) {
       if (I.grass >= 1 && I.wood >= 1) return { label: 'Разжечь очаг', ok: true, dur: 1.5, fn: () => { I.grass--; I.wood--; S.lit = true; S.fuel = 60; workXp(1, 'hearth'); think('fire', 'Огонь. Теперь можно и поспать.'); } };
       think('trut', 'Трут отсырел. Нужна сухая трава и хоть одна деревяшка.');
@@ -3146,7 +3195,7 @@ function findAction() {
     if (I.wood >= 1) return { label: `Чинить крышу ${S.roof}/${roofMax()}`, ok: true, dur: 1, fn: () => { I.wood--; S.roof = Math.min(roofMax(), S.roof + 4 + (S.heart - 1) * 2); workXp(1, 'roof', .5); } };
     if (!inHut(h.x, h.y)) return { label: 'Крыша: нужно дерево', ok: false };
   }
-  if (open && !inHut(h.x, h.y) && Math.hypot(h.x, h.y) < 2.8) return { label: `${HOUSE[S.heart - 1].n}: стройка`, ok: true, dur: 0, fn: openHut };
+  if (open && !inHut(h.x, h.y) && Math.hypot(h.x, h.y) < 2.8 && S.heart < HMAX) return { label: `${HOUSE[S.heart - 1].n}: стройка`, ok: true, dur: 0, fn: openHut };
   if (near(h, CIRCLE, 2.4)) {
     const E = S.ess;
     if (E.o > 0 && S.circleLv >= 1) return { label: `Призвать · Оклик (${E.o})`, ok: true, dur: 2, fn: () => summon('o') };
@@ -3171,6 +3220,10 @@ function findAction() {
     return { label: 'Арка закрыта', ok: false };
   }
   if (S.hw) return { label: 'Спуститься со стены', ok: true, dur: .3, fn: () => hwDown() };
+  if (S.hf) { const hb = Math.hypot(h.x - FTC.x - 1.75, h.y - FTC.y - 1.75); if (hb < .45) return { label: 'Спуститься', ok: true, dur: .3, fn: hfDown };   // люк в углу площадки
+    if (Math.hypot(h.x - FTC.x, h.y - FTC.y) < 2.6) { if (!S.gfire) { const c = { wood: 10, grass: 5 }; return { label: canPay(c) ? 'Зажечь Великий огонь: 10 дерева + 5 травы' : 'Великий огонь: нужно 10 дерева и 5 травы', ok: canPay(c), dur: 2.5, fn: gfireLight }; }
+      return { label: gfireOn() ? 'Великий огонь горит' : S.t >= EVENING ? 'Великий огонь: нет дров' : 'Великий огонь загорится вечером', ok: false }; }
+    return { label: 'Спуститься', ok: true, dur: .3, fn: hfDown }; }
   const rr = Math.hypot(h.x, h.y), dWall = Math.abs(rr - RF);
   // ближняя постройка или свободное место (расстояние — до края участка)
   let bp = null, bd = 1.15;
@@ -3485,7 +3538,7 @@ function allyStep(a, g) {
   if (!a.kept && S.roof > 0 && (a.wnd || (a.hide && S.t >= EVENING))) {   // раненый — в любое время; по приказу — с сумерек до рассвета: сидит в доме, не дерётся, и его не трогают, пока цела крыша
     if (!a.hid) { a.hideT = (a.hideT || 0) + g; const dx = 0 - a.x, dy = HUT + .7 - a.y, dd = Math.hypot(dx, dy); if (dd < .7 || a.hideT > 14) { a.hid = 1; a.hideT = 0; const n = S.allies.indexOf(a); a.x = -.9 + (n % 4) * .55; a.y = .5 + ((n / 4) | 0) * .4; a.moving = false; toast(a.wnd ? `[${a.name}: у очага, лечится]` : `[${a.name}: в доме до утра]`); }
       else { const nw = navTo(a, 0, HUT + .7), wx = nw ? nw[0] - a.x : dx, wy = nw ? nw[1] - a.y : dy, wd = Math.hypot(wx, wy) || 1, ox = a.x, oy = a.y; a.a = Math.atan2(wy, wx); moveEnt(a, wx / wd * 3 * g, wy / wd * 3 * g, .3); if (nw) { fenceBlock(ox, oy, a, true); fenceBlock2(ox, oy, a, true); pushWalls(a, .28); } a.moving = true; a.walk += g; } }
-    else { a.moving = false; a.hp = Math.min(a.maxhp, a.hp + (a.wnd ? (S.lit ? 1.2 : .5) : .15) * g); }
+    else { a.moving = false; a.hp = Math.min(a.maxhp, a.hp + (a.wnd ? (S.lit ? 1.2 : .5) * (isCit() ? 2 : 1) : .15) * g); }   // в Цитадели раненых выхаживают в караульне — вдвое быстрее
     return; }
   if (a.job === 'forage' && !a.kept && S.roof > 0 && forageStep(a, g)) return;   // собиратель: сбор, склад, а при опасности и ночью — хижина
   if (a.hid) { a.hid = 0; a.hideT = 0; a.x = rnd(-.6, .6); a.y = HUT + 1; }   // утро (или крышу снесли) — выходит
@@ -3577,7 +3630,7 @@ function sim(g) {
   if (ATK) atkStep(g);
   const rolling = rollStep(g);
   { const rate = (heroMoving ? 34 : 24) * g * mtnGrip(), dvx = tvx - HV.x, dvy = tvy - HV.y, dl = Math.hypot(dvx, dvy); if (rolling) { } else if (dl <= rate) { HV.x = tvx; HV.y = tvy; } else { HV.x += dvx / dl * rate; HV.y += dvy / dl * rate; }
-    if (S.hw) { if (S.zone === 'pocket') hwMove(g); else S.hw = 0; } else if (HV.x || HV.y) { let ox = h.x, oy = h.y; const rk = rolling ? 4 : 1;
+    if (S.hf) { if (S.zone === 'pocket' && isCit()) hfMove(g); else S.hf = 0; } else if (S.hw) { if (S.zone === 'pocket') hwMove(g); else S.hw = 0; } else if (HV.x || HV.y) { let ox = h.x, oy = h.y; const rk = rolling ? 4 : 1;
       for (let q = 1; q < rk; q++) { moveEnt(h, HV.x * g / rk, HV.y * g / rk, .3); if (S.zone === 'pocket') { fenceBlock(ox, oy, h, true); fenceBlock2(ox, oy, h, true); pushWalls(h, .3); } ox = h.x; oy = h.y; }   // рывок быстрый: идёт мелкими шагами, чтобы не проскочить стену
       moveEnt(h, HV.x * g / rk, HV.y * g / rk, .3);
       if (S.zone === 'pocket') { fenceBlock(ox, oy, h, true); fenceBlock2(ox, oy, h, true); pushWalls(h, .3); if (Math.hypot(h.x, h.y) > R - 8) think('barrier', 'Стена из света. Дальше хода нет.'); }
@@ -3593,6 +3646,7 @@ function sim(g) {
   if (S.day === 1 && P.deaths === 0 && pt < EVENING && S.t >= EVENING) think('door', 'Вязь на двери хибары погасла. Можно войти.', true);
   if (pt < EVENING && S.t >= EVENING && S.day + 1 >= waveDay() && !S.warned) { S.warned = true; if (!(S.plan && S.plan.told)) think('warn' + S.day, 'Барьер мерцает сильнее обычного. Завтра ночью пойдут.', true); }
   if (pt < EVENING && S.t >= EVENING && S.zone === 'pocket') ecoEvening();
+  if (S.t >= EVENING) gfireDusk();
   if (S.t >= EVENING + 40) for (const k in S.bld) { const b = S.bld[k]; if ((b.type === 'fire' || b.type === 'beacon') && !b.lit) { if ((b.br === 1 && b.lvl >= 3) || decreeOn('fires')) b.lit = true; else if (S.inv.wood > 0) { S.inv.wood--; b.lit = true; } else if (b.nw !== S.day) { b.nw = S.day; think('fireout', 'Костровищу нечем гореть. Нужно дерево в запасе.'); } } }   // и то, что достроили уже затемно, и то, для чего дерево нашлось позже
   if (pt < NIGHT && S.t >= NIGHT) {
     raidT = 20 + dayH(68) * 110; raidsN = 0;
@@ -4428,6 +4482,7 @@ function drawPlaceDecor(d3) {
 const FURN = { key: '', list: [], sol: [] };
 function furnList() {
   const P = hplan(); if (FURN.key === P.key) return FURN.list; const L = P.L, H = P.H, G = P.g, o = [], rm = id => P.rooms.find(r => r.id === id);
+  if (P.yard) { citFurn(o); FURN.key = P.key; FURN.list = o; FURN.sol = o.filter(f => f[5]).map(f => ({ x0: f[1] + .04, x1: f[1] + f[3] - .04, y0: f[2] + .04, y1: f[2] + f[4] - .04, furn: 1 })); return o; }
   if (L >= 8) o.push(['stone', -.62, -.92, 1.24, 1.24, 0]);   // горница
   if (L >= 3) o.push([L >= 7 ? 'carpet' : 'rug', -.55, .38, 1.1, Math.max(.4, Math.min(1, G.y1 - .62)), 0]);
   if (L >= 2 && L < 5) { o.push(['table', G.x1 - .78, .32, .56, .42, 1], ['stool', G.x1 - 1.05, .42, .22, .22, 0]); }
@@ -4445,9 +4500,27 @@ function furnList() {
   return o;
 }
 function furnSolids() { furnList(); return FURN.sol; }
-const ROOMF = { sen: ['#4e3c28', 'p'], chu: ['#45362a', 'p'], spa: ['#6a5238', 'p'], kuh: ['#5c5a55', 's'], oru: ['#4a3a2a', 'p'], sok: ['#55534f', 's'], sov: ['#5e4a34', 'p'], tro: ['#5a5854', 's'] };   // пол комнат: цвет и доски/камень
+function citFurn(o) {   // обстановка залов Цитадели: [вид, x, y, ширина, глубина, твёрдая]
+  o.push(['carpet', -11.4, -10.2, 3.0, 2.0, 0], ['chest', -12.7, -12.7, .55, .42, 1], ['wardrobe', -12.7, -8.4, .5, .7, 1], ['table', -8.4, -7.4, .8, .55, 1], ['stool', -8.8, -7.0, .24, .24, 0], ['shelf', -9.6, -12.85, 1.5, .24, 0]);   // покои
+  o.push(['runner', -.5, -12.1, 1.0, 7.1, 0], ['throne', -.38, -12.8, .76, .62, 1], ['banner', -4.6, -13, .32, .62, 0], ['banner', 4.28, -13, .32, .62, 0]);   // тронный зал
+  for (const x of [-2.9, 2.4]) for (const y of [-11.2, -9.0, -6.8]) o.push(['stone', x, y, .5, .5, 1]);
+  for (let i = 0; i < 5; i++) o.push(['ped', 5.7 + i * 1.35, -12.5, .48, .48, 1]); o.push(['chest', 11.9, -10.1, .55, .42, 1], ['chest', 11.2, -10.1, .55, .42, 1]);   // сокровищница
+  o.push(['maptable', 8.2, -7.6, 1.5, .95, 1]); for (const [x, y] of [[8.4, -8.2], [9.3, -8.2], [8.4, -6.4], [9.3, -6.4], [7.55, -7.3], [9.95, -7.3]]) o.push(['chair', x, y, .26, .26, 0]);   // зал совета
+  o.push(['stair', -.7, -15.4, 1.4, 1.5, 0]);   // лестница на Огненную башню
+  for (const y of [-3.4, -.7]) { o.push(['bigtable', -12.0, y, 5.6, .8, 1], ['bench', -12.0, y - .42, 5.6, .3, 1], ['bench', -12.0, y + .92, 5.6, .3, 1]); }   // пиршественный зал
+  o.push(['stove', -12.85, 1.15, .95, .75, 1], ['stove', -11.6, 1.15, .95, .75, 1], ['table', -9.6, 2.6, 1.3, .7, 1], ['sacks', -12.8, 4.2, .6, .5, 0], ['shelf', -8.2, 1.12, 1.6, .24, 0]);   // кухня
+  o.push(['shelf', 5.25, -4.85, 3.2, .26, 0], ['shelf', 8.9, -4.85, 3.2, .26, 0], ['logs', 12.55, -4.7, .32, 3.4, 1], ['sacks', 6.0, -2.3, .7, .5, 0], ['sacks', 7.0, -2.3, .6, .5, 0], ['chest', 10.6, -1.7, .55, .42, 1]);   // кладовые
+  o.push(['shelf', 5.25, -.85, 3.6, .26, 0], ['shelf', 9.2, -.85, 3.6, .26, 0], ['shelf', 12.65, -.6, .26, 3.0, 0], ['table', 8.6, 2.0, 1.2, .7, 1], ['chair', 9.05, 2.8, .26, .26, 0], ['carpet', 7.6, 1.2, 3.0, 2.4, 0]);   // летописная
+  for (let i = 0; i < 4; i++) for (const x of [-12.75, -9.3]) o.push(['bench', x, 5.5 + i * 1.85, 2.0, .62, 1]);   // казарма: койки
+  o.push(['chest', -7.0, 12.4, .55, .42, 1], ['chest', -7.0, 5.4, .55, .42, 1]);
+  o.push(['table', -4.6, 8.2, 1.2, .7, 1], ['stool', -4.9, 7.8, .24, .24, 0], ['stool', -3.5, 8.95, .24, .24, 0], ['rack', -5.75, 10.0, .26, 1.6, 1], ['mat', -4.2, 11.6, 1.2, .6, 0]);   // караульня
+  o.push(['pegs', 1.8, 5.12, 1.6, .08, 0], ['pegs', 3.9, 5.12, 1.6, .08, 0], ['wardrobe', 5.4, 9.0, .45, .75, 1], ['wardrobe', 5.4, 10.4, .45, .75, 1], ['bench', 2.2, 11.9, 2.4, .32, 1], ['mat', 3.1, 6.3, 1.2, .55, 0]);   // гардеробная
+  for (let i = 0; i < 4; i++) o.push(['rack', 6.5 + i * 1.6, 5.12, 1.3, .24, 0], ['rack', 6.5 + i * 1.6, 12.6, 1.3, .24, 0]); o.push(['dummy', 9.2, 9.0, .34, .34, 1], ['dummy', 10.8, 9.0, .34, .34, 1]);   // оружейная: 8 стоек
+}
+const ROOMF = { sen: ['#4e3c28', 'p'], chu: ['#45362a', 'p'], spa: ['#6a5238', 'p'], kuh: ['#5c5a55', 's'], oru: ['#4a3a2a', 'p'], sok: ['#55534f', 's'], sov: ['#5e4a34', 'p'], tro: ['#5a5854', 's'], pok: ['#6a5238', 'p'], kar: ['#4a4744', 's'], kaz: ['#4e3c28', 'p'], gar: ['#5a4630', 'p'], pir: ['#5e4a34', 'p'], let: ['#5a4a3a', 'p'], lst: ['#55534f', 's'], vor: ['#625e58', 's'] };   // пол комнат: цвет и доски/камень
 function drawRooms(inside) {   // полы комнат, подписи, светильники
   const k = TS, P = hplan(), lw = Math.max(1, k * .02);
+  if (P.yard) { const C = CITG.C; cx.fillStyle = '#7a7266'; cx.fillRect(sx(-C), sy(-C), 2 * C * k, 2 * C * k); cx.fillStyle = 'rgba(40,34,26,.25)'; for (let i = -C; i < C; i += .5) for (let j = -C; j < C; j += .5) if (((i + j) * 2) % 2 === 0) cx.fillRect(sx(i), sy(j), k * .5, k * .5); cx.fillStyle = '#4a4440'; circ(sx(HEARTH.x), sy(HEARTH.y), k * 1.35); cx.fill(); }   // двор цитадели
   for (const r of P.rooms) { const f = ROOMF[r.id]; if (!f) continue; const X = sx(r.x0), Y = sy(r.y0), w = (r.x1 - r.x0) * k, h = (r.y1 - r.y0) * k; cx.fillStyle = f[0]; cx.fillRect(X, Y, w, h);
     cx.strokeStyle = 'rgba(0,0,0,.25)'; cx.lineWidth = lw; cx.beginPath();
     if (f[1] === 'p') { const nb = Math.max(1, Math.round((r.y1 - r.y0) / .43)); for (let i = 1; i < nb; i++) { cx.moveTo(X, Y + h * i / nb); cx.lineTo(X + w, Y + h * i / nb); } }
@@ -4465,13 +4538,16 @@ function drawRoomMarks(inside) {   // подписи комнат (поверх 
 // ---- польза комнат (этап Б, HOUSE_PLAN.md); всё хранится в S и откатывается вместе с днём ----
 function treasK() { return (S.heart || 1) >= 8 ? 1 + .04 * Math.min(S.bossN || 0, 5) : 1; }   // сокровищница: сердце и стены +4% за вид вожака
 function decreeOn(k) { return (S.heart || 1) >= 10 && !!S.decree && S.decree.d === S.day && S.decree.k === k; }
-function roomAllyK() { return (1 + ((S.heart || 1) >= 6 ? .04 * Math.min(5, (S.rack || []).length) : 0)) * (decreeOn('arms') ? 1.2 : 1); }   // оружейная, указ «Все к оружию»
+function roomAllyK() { return (1 + ((S.heart || 1) >= 6 ? .04 * Math.min(rackCap(), (S.rack || []).length) : 0)) * (decreeOn('arms') ? 1.2 : 1); }   // оружейная, указ «Все к оружию»
 function roomHeroK(m) { let k = 1; if (S.soup === S.day) k *= 1.1; const st = S.study; if (st && st.d === S.day && m && (st.k === m.kind || (st.k === 'mut' && m.mut && SP[m.kind].ai === 'gus'))) k *= 1.15; return k; }
 const wpName = id => (WEP[id] && WEP[id].name) || itemName(id) || id;
 function furnAt(t, rid) { const P = hplan(), r = rid ? P.rooms.find(q => q.id === rid) : null; for (const f of furnList()) { if (f[0] !== t) continue; const x = f[1] + f[3] / 2, y = f[2] + f[4] / 2; if (!r || (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)) return { x, y, w: f[3], h: f[4] }; } return null; }
 function roomAction(h) {   // действия у мебели комнат
-  const L = S.heart || 1, I = S.inv, here = (roomAt(h.x, h.y) || {}).id, nr = (t, rid, d) => { if (here !== rid) return null; const f = furnAt(t, rid); return f && Math.hypot(h.x - f.x, h.y - f.y) < d + Math.max(f.w, f.h) / 2 ? f : null; };   // только из той же комнаты — не сквозь стену
-  if (L >= 2 && nr('pegs', 'sen', .75)) return { label: 'Переодеться', ok: true, dur: 0, fn: openKit };
+  const L = S.heart || 1, I = S.inv, here = (roomAt(h.x, h.y) || {}).id, nr = (t, rid, d) => { if (here !== rid) return null; const r = hplan().rooms.find(q => q.id === rid); for (const f of furnList()) { if (f[0] !== t) continue; const x = f[1] + f[3] / 2, y = f[2] + f[4] / 2; if (r && !(x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)) continue; if (Math.hypot(h.x - x, h.y - y) < d + Math.max(f[3], f[4]) / 2) return { x, y, w: f[3], h: f[4] }; } return null; };   // только из той же комнаты — не сквозь стену; любой предмет этого вида
+  if (L >= 2 && nr('pegs', isCit() ? 'gar' : 'sen', .75)) return { label: 'Переодеться', ok: true, dur: 0, fn: openKit };
+  if (isCit() && nr('stair', 'lst', .8)) return { label: 'Подняться к Великому огню', ok: true, dur: .6, fn: hfUp };
+  if (isCit() && nr('table', 'let', .7)) return { label: 'Разобрать записи', ok: true, dur: 0, fn: openStudy };
+  if (isCit() && nr('bigtable', 'pir', .55)) return feastAct(h);
   if (L >= 3 && nr('logs', 'chu', .6)) return { label: S.logAuto === 0 ? 'Поленница: включить' : 'Поленница: выключить', ok: true, dur: 0, fn: () => { S.logAuto = S.logAuto === 0 ? 1 : 0; toast(S.logAuto ? '[Поленница: очаг сам берёт дрова из запаса]' : '[Поленница выключена: дрова подкладываешь сам]'); } };
   if (L >= 5 && nr('stove', 'kuh', .7)) { if (S.soupD === S.day) return { label: 'Похлёбка уже сварена', ok: false }; const a = I.meat >= 1 && I.veg >= 1, b = I.fish >= 1 && I.grass >= 1;
     if (!a && !b) return { label: 'Похлёбка: мясо + овощ или рыба + трава', ok: false };
@@ -4483,6 +4559,13 @@ function roomAction(h) {   // действия у мебели комнат
   if (L >= 10 && nr('throne', 'tro', .75)) return { label: S.decree && S.decree.d === S.day ? 'Указ уже издан' : 'Издать указ', ok: !(S.decree && S.decree.d === S.day), dur: 0, fn: openDecree };
   return null;
 }
+function feastAct(h) {   // пиршественный зал: пир раз в 5 дней — все жители полностью лечатся, до утра бьют на 10% сильнее, хозяину — опыт за каждого
+  const I = S.inv, left = S.feastLast ? 5 - (S.day - S.feastLast) : 0; if (left > 0) return { label: `Пир: можно через ${left} ${left === 1 ? 'день' : 'дня'}`, ok: false };
+  const a = (I.meat || 0) >= 6 && (I.veg || 0) >= 6, b = (I.fish || 0) >= 8 && (I.veg || 0) >= 4; if (!a && !b) return { label: 'Пир: 6 мяса + 6 овощей или 8 рыбы + 4 овоща', ok: false };
+  return { label: 'Устроить пир', ok: true, dur: 2.5, fn: () => { if (a) { I.meat -= 6; I.veg -= 6; } else { I.fish -= 8; I.veg -= 4; } S.feastLast = S.day; S.feastD = S.day; let n = 0; for (const al of S.allies) if (al.hp > 0) { al.hp = al.maxhp; al.wnd = 0; n++; }
+    gainXp(3 * n); floatTxt(h.x, h.y - .7, 'пир!', '#ffd28a'); toast(`[Пир: жителей за столом — ${n}. Все здоровы, до утра бьют на 10% сильнее]`); } };
+}
+const rackCap = () => isCit() ? 8 : 5;
 function openKit() {   // сени: два набора снаряжения
   const K = S.kit || (S.kit = [null, null]), nm = ['На вылазку', 'На оборону'], SL = ['weapon', 'head', 'body', 'hands', 'feet', 'trinket'];
   const show = k => k ? SL.filter(s => k[s]).map(s => wpName(k[s])).join(', ') || 'пусто' : 'ещё не запомнен';
@@ -4492,11 +4575,11 @@ function openKit() {   // сени: два набора снаряжения
 function kitWear(k, nm) { let miss = 0; for (const sl in k) { const id = k[sl]; if (!id || S.eq[sl] === id) continue; const bi = S.bag.indexOf(id); if (bi < 0 || !equipBag(bi)) miss++; } toast(miss ? `[Набор «${nm}»: не нашлось или не надеть — ${miss}]` : `[Набор «${nm}» надет]`); }
 function openRack() {   // оружейная: лишнее оружие на стойки — жители бьют сильнее
   const R = S.rack || (S.rack = []), bagW = S.bag.map((id, i) => [id, i]).filter(([id]) => ITEMS[id] && ITEMS[id].slot === 'weapon');
-  openModal(`<h3>Оружейная</h3><div class="mini">Оружие на стойках берут жители: каждое — их удар на 4% сильнее (до +20%, сейчас +${Math.min(5, R.length) * 4}%). Снять можно в любой момент.</div>`
+  openModal(`<h3>Оружейная</h3><div class="mini">Оружие на стойках берут жители: каждое — их удар на 4% сильнее (до +${rackCap() * 4}%, сейчас +${Math.min(rackCap(), R.length) * 4}%). Снять можно в любой момент.</div>`
     + `<div class="invh">На стойках</div>` + (R.length ? R.map((id, j) => `<div class="it"><div class="t"><span>${wpName(id)}</span><button class="btn" id="rkO${j}">Снять</button></div></div>`).join('') : '<div class="mini">Пусто.</div>')
-    + `<div class="invh">В сумке</div>` + (bagW.length ? bagW.map(([id, i]) => `<div class="it"><div class="t"><span>${wpName(id)}</span><button class="btn" id="rkI${i}"${R.length >= 5 ? ' disabled' : ''}>Повесить</button></div></div>`).join('') : '<div class="mini">Лишнего оружия в сумке нет.</div>'), 'sys');
+    + `<div class="invh">В сумке</div>` + (bagW.length ? bagW.map(([id, i]) => `<div class="it"><div class="t"><span>${wpName(id)}</span><button class="btn" id="rkI${i}"${R.length >= rackCap() ? ' disabled' : ''}>Повесить</button></div></div>`).join('') : '<div class="mini">Лишнего оружия в сумке нет.</div>'), 'sys');
   R.forEach((id, j) => { $('rkO' + j).onclick = () => { R.splice(j, 1); S.bag.push(id); openRack(); }; });
-  for (const [id, i] of bagW) { const b = $('rkI' + i); if (b) b.onclick = () => { if (R.length >= 5 || S.bag[i] !== id) return; S.bag.splice(i, 1); R.push(id); toast(`[${wpName(id)} — на стойке]`); openRack(); }; }
+  for (const [id, i] of bagW) { const b = $('rkI' + i); if (b) b.onclick = () => { if (R.length >= rackCap() || S.bag[i] !== id) return; S.bag.splice(i, 1); R.push(id); toast(`[${wpName(id)} — на стойке]`); openRack(); }; }
 }
 function openStudy() {   // светлица: записи о твари — до утра бьёшь её вид сильнее
   const done = S.study && S.study.d === S.day, L = Object.keys(P.kills || {}).filter(k => P.kills[k] >= 10 && (SP[k] || k === 'mut')).sort((a, b) => P.kills[b] - P.kills[a]);
@@ -7104,8 +7187,8 @@ function mtnNodes() {   // старые россыпи на теле горы н
 const mtnWalkAt = (x, y) => MTN.walk[mtnI(x, y)] === 1;
 const mtnMatAt = (x, y) => mtnIn(x, y) ? MTN.mat[mtnI(x, y)] : 0;
 function mtnGrad(x, y) { const e = .3; return [(mtnH(x + e, y) - mtnH(x - e, y)) / (2 * e), (mtnH(x, y + e) - mtnH(x, y - e)) / (2 * e)]; }
-function mtnLift(e) { if (S.zone !== 'pocket') return 0; const o = e.hero ? S.hero : e.al || e.dg || (e.merch ? MERCH : e.gt ? PL.tree : e.drgn || e.m3 ? null : e); if (!o || o.x === undefined) return 0; if (e.hero && S.hw) return 0; const hh = liftAt(o.x, o.y); return Math.abs(hh) > .02 ? hh * KZ * TS : 0; }
-const mtnHs = o => S.zone === 'pocket' && !(o === S.hero && S.hw) ? liftAt(o.x, o.y) : 0;
+function mtnLift(e) { if (S.zone !== 'pocket') return 0; const o = e.hero ? S.hero : e.al || e.dg || (e.merch ? MERCH : e.gt ? PL.tree : e.drgn || e.m3 ? null : e); if (!o || o.x === undefined) return 0; if (e.hero && S.hw) return 0; if (e.hero && S.hf) return FTH * KZ * TS; const hh = liftAt(o.x, o.y); return Math.abs(hh) > .02 ? hh * KZ * TS : 0; }
+const mtnHs = o => o === S.hero && S.hf ? FTH : S.zone === 'pocket' && !(o === S.hero && S.hw) ? liftAt(o.x, o.y) : 0;
 function mtnMini() {   // на мини-карту и в подложку земли — вид горы сверху
   const im = new Image(); im.onload = () => { const s = GR / MTN.res; gctx.save(); gctx.globalAlpha = 1; gctx.drawImage(im, (MTN.x0 + OFF) * GR, (MTN.y0 + OFF) * GR, im.width * s, im.height * s); gctx.restore(); CPUV++; if (typeof GC !== 'undefined') { GC.ok = false; GC.lin = false; } }; im.src = 'mtn/top.png';
 }
@@ -8229,6 +8312,8 @@ function drawLight(dt) {
     const fk = i => 1 + Math.sin(simTime * 9 + i * 1.7) * .03 + Math.sin(simTime * 23 + i * 3.1) * .02;
     if (pocket) {
       if (S.lit) lgt(HEARTH.x, HEARTH.y, fireR() * 1.25 * fk(0), 'f', 1);
+      if (gfireOn()) lgt(FTC.x, FTC.y, mejaR() * 1.12 * (.97 + .03 * fk(5)), 'f', .9);   // Великий огонь: вся межа в свету
+      if (S.zone === 'pocket' && S.t >= EVENING && S.wall) for (let i = 0; i < NS; i++) if (S.fence[i] > 0 && (S.wall[i] || 1) >= 7) { const a = Math.PI / 2 + i * TAU / NS; lgt(Math.cos(a) * (RF + 1.6), Math.sin(a) * (RF + 1.6), 4, 'f', .55); }   // фонари крепостной стены
       if (S.heart >= 2 && night > .15) { let i = 1; for (const r of hplan().rooms) { const rr = Math.max(1.1, Math.min(2.2, Math.min(r.x1 - r.x0, r.y1 - r.y0) * .95)); lgt((r.x0 + r.x1) / 2, r.y0 + Math.min(.9, (r.y1 - r.y0) / 2), rr * fk(i++), 'f', .5); } }   // светильники в комнатах дома
       if (S.nlog && S.riftT && S.plan) for (const d of S.plan.dirs) { const q = riftPos(d.a); lgt(q.x, q.y - 1.2, CINE.on ? 12 : 8, 'c', .9); }   // разлом светит холодным
       if (CINE.on) { const q = cineAt(); lgt(q.x, q.y, 9, 'c', .85); }   // показ камерой: то, на что смотрим, должно быть видно
@@ -8619,7 +8704,7 @@ function goals() {
   if (merchHere() && !S.metMerchant) G.push({ t: 'У межи кто-то ждёт', at: MERCH });
   if (h.pts > 0) G.push({ t: `Распределить очки в «Окне»: ${h.pts}` });
   { const rq = stageReq(S.stage + 1); if (rq.length) { const nx = rq.find(r => !r[1]); G.push({ t: `Ступень ${S.stage + 1} «${STAGES[S.stage].n}»: ${rq.filter(r => r[1]).length}/${rq.length}${nx ? ' · ' + nx[0] : ''}` }); } }
-  if (S.heart < 10 && S.stage > S.heart) G.push({ t: `Улучшить дом: «${HOUSE[S.heart].n}» — кнопка «Стройка»` });
+  if (S.heart < HMAX && S.stage >= Math.min(S.heart + 1, 10) && (S.heart < 10 || S.stage >= 10)) G.push({ t: `Улучшить дом: «${HOUSE[S.heart].n}» — кнопка «Стройка»` });
   if (built < NS) G.push({ t: `Огородить двор: ${built}/${NS}` });
   if (!roofOk()) G.push({ t: `Починить крышу: ${S.roof}/${Math.ceil(roofMax() * .76)}` });
   if (!S.bucket) G.push({ t: 'Починить ведро у колодца', at: WELL });
@@ -8911,10 +8996,10 @@ function openBuildMenu(tab, k) {
   if (tab === 'house') {
     const used = Object.keys(S.bld).filter(x => x[0] === 'i').length;
     body = `<div class="it"><div class="t"><span>${H.n} · ур. ${L}</span><span>сердце ${Math.ceil(S.roof)}/${roofMax()}</span></div><div class="d">${capF(H.look)}. Стена: ${steps(RF)} шагов, ${NS} пролётов. Двор: занято ${used} из ${inCap()} мест.</div></div>`;
-    if (L < 10) { const N = HOUSE[L], nd = houseNeed(L + 1), y = YARD[L], op = houseOpens(L + 1);
+    if (L < HMAX) { const N = HOUSE[L], nd = houseNeed(L + 1), y = YARD[L], op = houseOpens(L + 1);
       body += `<div class="it"><div class="t"><span>Дальше: ${N.n} · ур. ${L + 1}</span><span>сердце ${N.hp}</span></div><div class="d">${capF(N.look)}. Стена отойдёт на ${steps(y.r)} шагов${y.n !== NS ? `, пролётов станет ${y.n}` : ''}. Мест во дворе: ${Math.min(INP.length, 3 * (L + 1))}.${op.length ? ' Откроется: ' + op.join(', ') + '.' : ''}</div>${reqHtml(nd)}<button class="btn" id="hUp" ${nd.every(r => r[1]) ? '' : 'disabled'}>Улучшить дом</button></div>`;
-      if (S.stage < L + 1) { const sr = stageReq(S.stage + 1); if (sr.length) body += `<div class="it"><div class="t"><span>Как получить ступень ${S.stage + 1} «${STAGES[S.stage].n}»</span><span>${sr.filter(r => r[1]).length}/${sr.length}</span></div><div class="d">Ступень засчитывается сама, как только выполнено всё из списка. Без неё дом не улучшить.</div>${reqHtml(sr)}</div>`; } }
-    else body += `<div class="it"><div class="d">Кремль. Выше дома нет.</div></div>`;
+      if (S.stage < Math.min(L + 1, 10)) { const sr = stageReq(S.stage + 1); /* ступеней 10: Цитадели нужна десятая */ if (sr.length) body += `<div class="it"><div class="t"><span>Как получить ступень ${S.stage + 1} «${STAGES[S.stage].n}»</span><span>${sr.filter(r => r[1]).length}/${sr.length}</span></div><div class="d">Ступень засчитывается сама, как только выполнено всё из списка. Без неё дом не улучшить.</div>${reqHtml(sr)}</div>`; } }
+    else body += `<div class="it"><div class="d">${HOUSE[L - 1].n}. Выше дома нет.</div></div>`;
     { const all = spkUsed(), wn = spkWorn().length; if (all.length) body += `<div class="it"><div class="t"><span>Починить все колья (${all.length})</span><span>${wn ? 'затуплено: ' + wn : ''}</span></div><div class="d">Колья в поле тупятся после ${SPK_HITS} ударов и перестают ранить. Починка — 1 дерево за штуку${S.inv.wood < all.length ? '; дерева хватит на ' + Math.min(all.length, S.inv.wood) : ''}. Сначала чинятся затупленные.</div><div class="cost">${chip('wood', all.length, S.inv.wood >= all.length)}</div><button class="btn" id="hSpk" ${S.inv.wood >= 1 ? '' : 'disabled'}>Починить</button></div>`; }
     if (!S.bell) { const c = costOf({ wood: 6, stone: 3 }); body += `<div class="it"><div class="t"><span>Сигнальный колокол</span><span>${S.stage < 2 ? 'со ступени 2 «Двор»' : ''}</span></div><div class="d">Удар — жители бегут на вышки и к ограде, бьют сильнее. Дозорный звонит сам, если ночью к меже идут чужие. Звонница встаёт на крышу дома; звонят за верёвку у его левого угла.</div><div class="cost">${costChips(c)}</div><button class="btn" id="hBell" ${S.stage >= 2 && canPay(c) ? '' : 'disabled'}>Поставить</button></div>`; }
   }
@@ -9653,7 +9738,7 @@ function drgHunt(d) {   // вернулся с охоты: рост и добы�
 function drgMlair() { const d = S.drg; pay(MLAIRC); d.mlair = 1; workXp(30, 'mlair'); shake = .5; burst(MLAIR.x, MLAIR.y + 1, '#b8b0a8', 30, 3, .09, 1); toast('[Построено: Логово на горе]'); if (d.st === 3 && d.hunts >= 12) drgGrow(4); else think('mlair0', 'Пещера готова. Жилец пока не дорос.', true); }
 function drgAction(h) {   // действия героя: яйцо у очага и скала у Врат
   const d = S.drg; if (!d) return null;
-  if (d.st === 0 && hutOpen() && inHut(h.x, h.y) && near(h, EGGP, .5)) return { label: `Яйцо: тепло ${Math.floor(d.warm / DRG_HOUR)}/30 ч`, ok: true, dur: 0, fn: openDrg };
+  if (d.st === 0 && hutOpen() && atHome(h.x, h.y) && near(h, EGGP, .5)) return { label: `Яйцо: тепло ${Math.floor(d.warm / DRG_HOUR)}/30 ч`, ok: true, dur: 0, fn: openDrg };
   if (d.st >= 3 && near(h, { x: MLAIR.x, y: MLAIR.y + 2 }, 4)) {
     if (d.mlair) return { label: 'Логово на горе', ok: true, dur: 0, fn: openDrg };
     return canPay(MLAIRC) ? { label: 'Логово на горе: строить', ok: true, dur: 4, fn: drgMlair } : { label: 'Логово: 80 кам. + 40 дер. + 3◇', ok: false };
@@ -10259,7 +10344,7 @@ const hasJob = j => S.allies.some(a => a.job === j && a.hp > 0 && !a.sick);
 const izbaBeds = b => b.ruin ? 0 : [2, 3, 4][Math.min(b.lvl, 3) - 1];
 const masterK = () => hasJob('master') ? .8 : 1;   // мастер при деле: кузня и мастерская дешевле на пятую часть
 const costM = c => { const o = costOf(c), k = masterK(); for (const r in o) o[r] = Math.ceil(o[r] * k); return o; };
-const allyDmgK = a => roomAllyK() * (S.fedDay === S.day && S.t >= EVENING ? 1.1 : 1) * ((a.job === 'archer' || a.job === 'guard') ? (countW('barracks') ? 1.1 : 1) * jobK(a) : stewK(a)) * sklDmgK(a);
+const allyDmgK = a => roomAllyK() * (S.feastD === S.day ? 1.1 : 1) * (a.mode === 'tower' && a.tw >= 0 && (S.wall[a.tw] || 1) >= 7 ? 1.15 : 1) * (S.fedDay === S.day && S.t >= EVENING ? 1.1 : 1) * ((a.job === 'archer' || a.job === 'guard') ? (countW('barracks') ? 1.1 : 1) * jobK(a) : stewK(a)) * sklDmgK(a);
 // --- места работы и посты ---
 const bldKeys = types => Object.keys(S.bld).filter(k => types.includes(S.bld[k].type) && !S.bld[k].ruin);
 function bldFront(k, n) { const q = plotPos(k), B0 = BLD[S.bld[k].type]; return q ? { x: q.x + ((n || 0) % 2 ? .55 : -.55), y: q.y + (B0.d || 1.6) / 2 + .55 } : null; }
@@ -10290,7 +10375,7 @@ function jobTick(a, g) {   // должность → чем житель зан�
     if (j === 'watch') return stay(S.bell ? { x: BELL.x + .75, y: BELL.y + .4 } : gatePost(n + 2), 1);
     if (j === 'master') { const f = fireSpot(); if (f && Math.hypot(f.x - a.x, f.y - a.y) < 2.3) { a.ft = (a.ft || 0) + 1; a.sw = .2; if (a.ft >= 4) { a.ft = 0; douse(f, a); } } else a.ft = 0; return stay(f || homePost(a, n), f ? 1.6 : 1); }   // пожар важнее драки
     if (j === 'healer') return stay({ x: n % 2 ? 1.5 : -1.5, y: RF - 3.7 }, 1);
-    return stay(gatePost(n + 2), j === 'gather' || isPupil(j));
+    return stay(isCit() ? yardSpot(n) : gatePost(n + 2), j === 'gather' || isPupil(j));   // в Цитадели мирные ночуют во дворе
   }
   if (j === 'guard') { a.civ = 0; if (S.stage >= 2) { if (a.mode !== 'patrol') { a.mode = 'patrol'; a.pa = Math.atan2(a.y, a.x); } } else stay(gatePost(n)); return; }
   if (j === 'master') return stay(repairSpot() || workPost(['workshop', 'forge', 'bench'], n) || homePost(a, n), 1);
@@ -10850,6 +10935,7 @@ function openWall(i) {   // пролёт внешней стены: стена, 
   if (L === 3) add('Каменная стена', 'Прочность 240. Сначала разбирают брёвна, потом кладут камень: пока идёт кладка, пролёт открыт.', costOf({ stone: 6, wood: 2 }), H >= 6, H >= 6 ? '' : 'с Острога (дом ур. 6)', () => { wallJob(i, 4); workXp(4, 'wall3'); });
   if (wideSpan(i) && !S.hw && Math.hypot(S.hero.x, S.hero.y) < RF) add('Подняться на стену', 'По широкой стене можно ходить вдоль всей крепости. Сверху бьёт только лук, арбалет и праща; достать тебя могут только летуны и стрелки. Спуститься — кнопкой действия.', {}, true, '', () => { closeModal(); hwUp(); }, 'wall');
   if (L === 5) add('Широкая каменная стена', 'Прочность 600. Вдвое толще, по верху можно ходить. Обычные твари ей не вредят — идут к воротам и проломам; ломают только крупные. Через неё не бьют в ближнем бою: только стрелки сверху.', costOf({ stone: 20, wood: 6 }), H >= 9, H >= 9 ? '' : 'с Хором (дом ур. 9)', () => { wallJob(i, 6); workXp(6, 'wall6'); });
+  if (L === 6 && !gate) add('Крепостная стена', 'Прочность 900 вместо 600. Выше и толще, с белокаменным поясом; ночью фонари на стене светят на 4 шага в поле. Лучники на ней бьют на 15% сильнее.', costOf({ stone: 30, wood: 8 }), H >= 11, H >= 11 ? '' : 'с Цитадели (дом ур. 11)', () => { wallJob(i, 7); workXp(7, 'wall7'); });
   if (L === 4) add('Зубцы и боевой ход', 'Прочность 360. Стрелок может встать прямо на стену, без вышки.', costOf({ stone: 10, wood: 4 }), H >= 8, H >= 8 ? '' : 'с Детинца (дом ур. 8)', () => { wallJob(i, 5); workXp(5, 'wall4'); });
   if (!gate && !T && twrSlot(i)) for (const id in TWR) { const W0 = TWR[id], why = L < 2 ? 'на изгородь вышку не поставить — нужен частокол' : H < W0.hl ? `с дома ур. ${W0.hl} (${HOUSE[W0.hl - 1].n})` : W0.need && !twrNeed() ? 'нужна мастерская' : W0.corner && !cornerSlot(i) ? 'только на угловом пролёте' : W0.corner && L < 4 ? 'нужна каменная стена' : '';
     if (H + 2 < W0.hl) continue; add(W0.n, W0.d[0], costOf(W0.c[0]), !why, why, () => { twrJob(i, id); workXp(6, 'tower_' + id); }, 'build', id); }
@@ -10880,13 +10966,13 @@ const canPayX = d => canPay(costOf(d.c)) && essN() >= (d.e || 0), costTxtX = d =
 function payX(d) { pay(costOf(d.c)); if (d.e) { const t = Math.min(d.e, S.ess.w); S.ess.w -= t; S.ess.o -= d.e - t; } }
 function trapStep(g) {
   const night = S.t >= EVENING, h = S.hero;
-  for (const m of mons) { m.weak = 1; m.slowK = 1; }
+  const gf = gfireOn(), GR = mejaR(); for (const m of mons) { m.gfw = gf && Math.hypot(m.x, m.y) < GR; m.weak = m.gfw ? .9 : 1; m.slowK = 1; }   // Великий огонь: на всей меже твари слабее на 10%, с кострами не складывается
   for (const k in S.bld) { const b = S.bld[k], ty = b.type; if (ty !== 'pit' && ty !== 'beacon' && ty !== 'tar' && ty !== 'ward') continue; const q = plotPos(k); if (!q) continue; const L = b.lvl, br = L >= 3 ? b.br : 0;
     if (ty === 'pit') { if ((b.sp || 0) >= (L >= 2 ? 2 : 1)) continue;
       for (const m of mons) { const sp = SP[m.kind]; if (m.dead || m.air || m.persist || m.stun > 0 || sp.ai === 'flee' || sp.ai === 'water' || sp.ai === 'drift' || sp.ai === 'gus') continue; const big = sp.apex || sp.leader || (sp.rad || .3) >= .5; if (big && br !== 2) continue;
         if (Math.hypot(m.x - q.x, m.y - q.y) < .75) { b.sp = (b.sp || 0) + 1; m.stun = big ? 3 : L >= 2 ? 7 : 5; m.x = q.x; m.y = q.y; if (br === 1) hitMon(m, 25 + 4 * S.stage, 0, 0, { tower: 1 }); floatTxt(q.x, q.y - .6, 'в яме', '#d8c48a'); burst(q.x, q.y, '#5a4a36', 12, 1.8, .08, .5); break; } } }
     else if (ty === 'beacon') { if (!(b.lit && night)) continue; const R = L >= 2 ? 9 : 7; b.sm = (b.sm || 0) - g; const puff = br === 2 && b.sm <= 0; if (puff) b.sm = 2;
-      for (const m of mons) { if (m.dead || Math.hypot(m.x - q.x, m.y - q.y) > R) continue; m.weak *= .9; if (puff && m.st === 'chase' && !SP[m.kind].apex && Math.random() < .35) { m.st = 'idle'; m.wt = 0; } }
+      for (const m of mons) { if (m.dead || Math.hypot(m.x - q.x, m.y - q.y) > R) continue; if (!m.gfw) m.weak *= .9; if (puff && m.st === 'chase' && !SP[m.kind].apex && Math.random() < .35) { m.st = 'idle'; m.wt = 0; } }
       if (Math.random() < g * 4) parts.push({ x: q.x + rnd(-.1, .1), y: q.y - 1.5, vx: rnd(-.3, .3), vy: -rnd(.5, 1.1), life: .8, max: .8, col: '#ffb050', size: .05, g: 0, glow: 1 });
       if (br === 2 && Math.random() < g * 5) parts.push({ x: q.x + rnd(-2, 2), y: q.y + rnd(-1.5, 1.5), vx: rnd(-.2, .2), vy: -rnd(.1, .3), life: 3, max: 3, col: 'rgba(150,150,150,.3)', size: .5, g: 0, smoke: 1 }); }
     else if (ty === 'tar') { const R = br === 1 ? 3.2 : 1.8, ins = []; let n = 0; for (const m of mons) { if (m.dead || m.air || Math.hypot(m.x - q.x, m.y - q.y) > R) continue; ins.push(m); if (hostile(m)) n++; }
@@ -10986,7 +11072,7 @@ function m3Open(obj, B) {   // поставить модель в сцену, н
   { const s = M3.sun; s.target.position.set(mx, 0, mz); s.position.set(mx - 11, 15, mz + 2.5); s.target.updateMatrixWorld(); const c = s.shadow.camera; c.left = -rad; c.right = rad; c.top = rad; c.bottom = -rad; c.near = 1; c.far = 60; c.updateProjectionMatrix();
     M3.fill.target.position.set(mx, 0, mz); M3.fill.position.set(mx + 2, 7, mz + 12); M3.fill.target.updateMatrixWorld(); }
   const meshes = [], glow = [], ud = { h: obj.userData.h };
-  obj.traverse(q => { if (q.isMesh) { meshes.push(q); if (q.userData.glow) { glow.push(q); q.visible = false; } else if (q.material === MT.win) glow.push(q); }
+  obj.traverse(q => { if (q.isMesh) { meshes.push(q); if (q.userData.glow) { glow.push(q); q.visible = false; } else if (q.material === MT.win || (q.material.userData && q.material.userData.night)) glow.push(q); }
     for (const n of ['smoke', 'ember', 'fire', 'lamp']) if (q.userData[n]) for (const p of q.userData[n]) { const v = new V3.Vector3(p[0], p[1], p[2]).applyMatrix4(q.matrixWorld); (ud[n] = ud[n] || []).push([v.x, v.z - KZ * v.y, p[3] || 1]); } });
   return { obj, B, meshes, glow, ud };
 }
@@ -11048,10 +11134,10 @@ function m3ShadowPass(c, box, px, asy) {   // тень модели на зем�
 function m3GlowPass(c, spr, px) {   // ночное свечение: окна и огни, остальное только заслоняет
   if (!c.glow.length) return; const r = M3.r, m = .08; px = px || M3.S;
   const gb = new V3.Box3(); for (const q of c.glow) { q.visible = true; gb.expandByObject(q); }
-  for (const q of c.meshes) { q.userData._m = q.material; if (q.userData.glow) continue; q.material = q.material === MT.win ? MT.winN : M3.depM; }
+  for (const q of c.meshes) { q.userData._m = q.material; if (q.userData.glow) continue; q.material = q.material === MT.win ? MT.winN : (q.material.userData && q.material.userData.night) || M3.depM; }
   const X0 = gb.min.x - m, Y0 = gb.min.z - KZ * gb.max.y - m, [cv, w, h] = m3Snap(X0, Y0, gb.max.x + m, gb.max.z - KZ * gb.min.y + m, px);
   spr.gl = m3Bm({ cv, w, h, ox: -X0 * px, oy: -Y0 * px, S: px });
-  spr.lp = c.glow.map(q => { const v = new V3.Box3().setFromObject(q).getCenter(new V3.Vector3()); return [v.x, v.z - KZ * v.y, q.userData.glow || .7]; });
+  spr.lp = c.glow.filter(q => !(q.material.userData && q.material.userData.night)).map(q => { const v = new V3.Box3().setFromObject(q).getCenter(new V3.Vector3()); return [v.x, v.z - KZ * v.y, q.userData.glow || .7]; });
   for (const q of c.meshes) { q.material = q.userData._m; if (q.userData.glow) q.visible = false; }
 }
 function m3Close(c, keep) { M3.scene.remove(c.obj); if (!keep) c.obj.traverse(q => { if (q.geometry) q.geometry.dispose(); }); }
@@ -11620,9 +11706,10 @@ function wallArc(g, lvl, R, a0, a1, dmg, seed) {
     return;
   }
   // каменная (3) и зубчатая с боевым ходом (4)
-  const t = lvl >= 5 ? 1.7 : lvl >= 4 ? .9 : .8, H = lvl >= 5 ? 2.25 : lvl >= 4 ? 1.95 : 1.55,   /* 5 — широкая: по верху можно ходить */ ns = Math.max(1, Math.round(arc / .95)), low = dmg >= 2 ? Math.floor(ns / 2) : -1;
+  const FW = lvl >= 6, CMt = FW ? citMats() : null, t = FW ? 2.2 : lvl >= 5 ? 1.7 : lvl >= 4 ? .9 : .8, H = FW ? 3.1 : lvl >= 5 ? 2.25 : lvl >= 4 ? 1.95 : 1.55,   /* 6 — крепостная (при Цитадели): гранит, белокаменный пояс, фонари */   /* 5 — широкая: по верху можно ходить */ ns = Math.max(1, Math.round(arc / .95)), low = dmg >= 2 ? Math.floor(ns / 2) : -1;
   for (let s = 0; s < ns; s++) { const b0 = a0 + s / ns * (a1 - a0), b1 = a0 + (s + 1) / ns * (a1 - a0), hs = s === low ? H * .55 : H, seg = Math.max(2, Math.round((b1 - b0) / .05)), o = { open: true, ts: Math.PI / 2 - b1, tl: b1 - b0 };
-    g.add(cyl(R + t / 2, R + t / 2 + .05, hs, seg, MT.stone, 0, hs / 2, 0, o)); g.add(cyl(R - t / 2, R - t / 2, hs, seg, MT.stoneIn, 0, hs / 2, 0, o));
+    g.add(cyl(R + t / 2, R + t / 2 + (FW ? .25 : .05), hs, seg, FW ? CMt.gran : MT.stone, 0, hs / 2, 0, o)); g.add(cyl(R - t / 2, R - t / 2, hs, seg, MT.stoneIn, 0, hs / 2, 0, o));
+    if (FW && s !== low) { g.add(cyl(R + t / 2 + .06, R + t / 2 + .06, .22, seg, CMt.band, 0, hs - .3, 0, o)); const la = (b0 + b1) / 2, lr = R + t / 2 + .25; g.add(bx(.08, .5, .08, MT.iron, Math.cos(la) * lr, hs - 1.0, Math.sin(la) * lr)); g.add(bx(.2, .26, .2, MT.iron, Math.cos(la) * (lr + .12), hs - 1.2, Math.sin(la) * (lr + .12))); torch(g, Math.cos(la) * (lr + .12), hs - 1.25, Math.sin(la) * (lr + .12)); }
     const top = new V3.Mesh(new V3.RingGeometry(R - t / 2, R + t / 2, seg, 1, -b1, b1 - b0), MT.stoneL); { const uv = top.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * R * 2, uv.getY(i) * R * 2); } top.rotation.x = -Math.PI / 2; top.position.y = hs; top.receiveShadow = true; top.castShadow = true; g.add(top);
     for (const b of [b0, b1]) if (s === low || b === a0 || b === a1 || s + 1 === low || s - 1 === low) { const c = bx(t, hs, .03, MT.stone, Math.cos(b) * R, 0, Math.sin(b) * R); c.rotation.y = -b; g.add(c); }
     if (s === low) { for (let i = 0; i < 5; i++) { const a = b0 + rn() * (b1 - b0), rr = R + (rn() - .5) * 1.4; g.add(ball(.12 + rn() * .1, MT.rock, Math.cos(a) * rr, hs * (rr > R - t / 2 && rr < R + t / 2 ? 1 : 0) + .08, Math.sin(a) * rr)); } continue; }
@@ -11732,6 +11819,364 @@ function tar3(lvl, long) { const g = new V3.Group(), L = long ? 5.6 : 3.0; g.add
 function ward3(lvl) { const g = new V3.Group(), s = sh(new V3.Mesh(new V3.DodecahedronGeometry(.36, 0), MT.rockD)); s.scale.set(.75, 2.1, .6); s.position.y = .7; s.rotation.y = .4; g.add(s); for (let i = 0; i < 5; i++) { const a = i * 1.26; g.add(ball(.1, MT.rock, Math.cos(a) * .5, .06, Math.sin(a) * .5, .6)); }
   const r = new V3.Mesh(new V3.PlaneGeometry(.14, .7), new V3.MeshBasicMaterial({ color: 0xa8dcff })); r.position.set(.02, .78, .225); r.userData.glow = .7; g.add(r); const r2 = new V3.Mesh(new V3.PlaneGeometry(.3, .08), new V3.MeshBasicMaterial({ color: 0xa8dcff })); r2.position.set(.02, .98, .226); r2.userData.glow = .7; g.add(r2);
   if (lvl >= 2) for (let i = 0; i < 3; i++) { const a = i * 2.1 + .5, c = sh(new V3.Mesh(new V3.DodecahedronGeometry(.16, 0), MT.rock)); c.scale.y = 1.6; c.position.set(Math.cos(a) * .75, .22, Math.sin(a) * .75); g.add(c); } return g; }
+// ===== Цитадель (дом ур. 11): модель. Центр (0, 0) — Неугасимый очаг посреди двора; x — восток, z — юг, y — вверх; клетка = 1 =====
+// Квадрат 26×26: крылья с залами стоят в стенах, двор 10×10 с галереями; угловые башни с лучниками на боевом ходу, ворота с надвратной башней и смолой,
+// Огненная башня на севере (площадка с чашей Великого огня), колокольня над восточным крылом, ров вплотную к стенам с подъёмным мостом.
+const CIT = { H: 13, C: 5, T: 12.5, TR: 3, FT: { x0: -3, x1: 3, z0: -16, z1: -10, h: 23.5 } };
+let CM = null, CITO = {};
+const citRoof = d => CITO.snow ? citMats().snowRoof : d ? citMats().copperD : citMats().copper;
+const texIvy = () => ctex(128, 192, (g, w, h) => { const rn = rngS(41); g.clearRect(0, 0, w, h);
+  for (let i = 0; i < 420; i++) { const y = h - Math.pow(rn(), 1.7) * h, x = w / 2 + (rn() - .5) * w * (.35 + .65 * (h - y) / h + .3), r = 3 + rn() * 5;
+    g.fillStyle = `rgb(${40 + rn() * 30 | 0},${88 + rn() * 50 | 0},${36 + rn() * 26 | 0})`; g.beginPath(); g.ellipse(x, y, r, r * .7, rn() * 3, 0, 6.3); g.fill(); }
+  g.strokeStyle = 'rgba(70,52,30,.8)'; g.lineWidth = 2; for (let i = 0; i < 6; i++) { g.beginPath(); let x = 20 + rn() * 88, y = h; g.moveTo(x, y); for (let k = 0; k < 8; k++) { x += (rn() - .5) * 26; y -= 14 + rn() * 10; g.lineTo(x, y); } g.stroke(); } });
+const texGrate = () => ctex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#26262a';
+  for (let i = 0; i < 6; i++) g.fillRect(8 + i * 22, 0, 7, h - 6); for (let j = 0; j < 5; j++) g.fillRect(0, 10 + j * 24, w, 6);
+  for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(8 + i * 22, h - 6); g.lineTo(11.5 + i * 22, h); g.lineTo(15 + i * 22, h - 6); g.fill(); } });
+const texSnowRoof = () => ctex(256, 256, (g, w, h) => { const rn = rngS(43); g.fillStyle = '#eef2f5'; g.fillRect(0, 0, w, h);
+  for (let r = 0; r < 8; r++) { g.fillStyle = 'rgba(160,178,190,.35)'; g.fillRect(0, r * 32 + 28, w, 3); }
+  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(72,132,112,${.25 + rn() * .3})`; g.fillRect(rn() * w, rn() * h, 6 + rn() * 18, 3); } });
+const ARMS = { beast: 'bear', field: '#8e1c1c', metal: '#e0b848' };   // герб владения (этап 4 — выбор в тронном зале)
+function armsDraw(g, cx, cy, s, A) {   // зверь герба — простой силуэт, цвет металла
+  g.fillStyle = A.metal; g.strokeStyle = 'rgba(40,10,6,.85)'; g.lineWidth = 2 * s;
+  const C = (x, y, r) => { g.beginPath(); g.arc(cx + x * s, cy + y * s, r * s, 0, 6.3); g.fill(); g.stroke(); };
+  if (A.beast === 'bear') { C(-15, -16, 8); C(15, -16, 8); C(0, 0, 21); g.fillStyle = A.field; C(-7, -4, 2.6); C(7, -4, 2.6); g.fillStyle = A.metal; g.beginPath(); g.ellipse(cx, cy + 10 * s, 10 * s, 7 * s, 0, 0, 6.3); g.fill(); g.stroke(); g.fillStyle = '#2a0c08'; C(0, 6, 3); }
+}
+function texArms(kind) { const A = ARMS; return ctex(128, kind ? 96 : 256, (g, w, h) => { g.clearRect(0, 0, w, h); const cut = kind ? 0 : 34;
+  g.fillStyle = A.field; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w, h); g.lineTo(w / 2, h - cut); g.lineTo(0, h); g.closePath(); g.fill();
+  g.strokeStyle = A.metal; g.lineWidth = 7; g.beginPath(); g.moveTo(5, 5); g.lineTo(w - 5, 5); g.lineTo(w - 5, h - 6); g.lineTo(w / 2, h - cut - 5); g.lineTo(5, h - 6); g.closePath(); g.stroke();
+  armsDraw(g, w / 2, kind ? h / 2 + 4 : h * .38, kind ? 1.15 : 1.6, A); }); }
+// ---- текстуры цитадели (512 точек): тёсаный гранит, белокаменная резьба, медный лемех, булыжник, вода, окна с наличниками, подтёки ----
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r); g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h); g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath(); }
+function texGranite(b, seed, rows, light) { return ctex(512, 512, (g, w, h) => { const rn = rngS(seed), R = rows || 7, rh = h / R; g.fillStyle = col3(b, .5); g.fillRect(0, 0, w, h);
+  for (let r = 0; r < R; r++) { let x = -rn() * 80; const y0 = r * rh;
+    while (x < w) { const bw = 74 + rn() * 96, k = .8 + rn() * .3, t = (rn() - .5) * .1, c = [b[0] * (1 + t), b[1] * (1 + t * .3), b[2] * (1 - t)];
+      wrapX(g, w, x, bw, xx => { const gr = g.createLinearGradient(0, y0, 0, y0 + rh); gr.addColorStop(0, col3(c, k * 1.1)); gr.addColorStop(.55, col3(c, k)); gr.addColorStop(1, col3(c, k * .84)); g.fillStyle = gr; rrect(g, xx + 2.5, y0 + 2.5, bw - 5, rh - 5, light ? 2 : 5); g.fill();
+        for (let i = 0; i < bw * rh / 34; i++) { g.fillStyle = rn() < .45 ? `rgba(255,255,255,${.05 + rn() * .08})` : `rgba(0,0,0,${.06 + rn() * .1})`; g.fillRect(xx + 3 + rn() * (bw - 6), y0 + 3 + rn() * (rh - 6), 1 + rn() * 2, 1 + rn() * 2); }
+        g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(xx + 4, y0 + 3, bw - 8, 2); g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(xx + 4, y0 + rh - 6, bw - 8, 3); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(xx + bw - 6, y0 + 4, 3, rh - 8);
+        if (rn() < .3) { g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 1.2; g.beginPath(); let cx = xx + 8 + rn() * (bw - 16), cy = y0 + 6 + rn() * (rh - 12); g.moveTo(cx, cy); for (let q = 0; q < 4; q++) { cx += (rn() - .5) * 22; cy += (rn() - .5) * 16; g.lineTo(cx, cy); } g.stroke(); }
+        if (!light && rn() < .18) { g.fillStyle = `rgba(${60 + rn() * 30 | 0},${84 + rn() * 30 | 0},${40 + rn() * 20 | 0},.28)`; g.beginPath(); g.ellipse(xx + rn() * bw, y0 + rh * (.4 + rn() * .5), 8 + rn() * 16, 4 + rn() * 6, 0, 0, 6.3); g.fill(); } }); x += bw; } } }); }
+function texBand(kind) { return ctex(512, 64, (g, w, h) => { const rn = rngS(70 + kind); g.fillStyle = '#e2d9c2'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { g.fillStyle = rn() < .5 ? 'rgba(255,255,255,.12)' : 'rgba(90,80,60,.1)'; g.fillRect(rn() * w, rn() * h, 2, 2); }
+  g.fillStyle = 'rgba(80,70,50,.35)'; g.fillRect(0, 3, w, 3); g.fillRect(0, h - 6, w, 3); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(0, 6, w, 2);
+  if (kind === 0) for (let x = 0; x < w; x += 32) { g.fillStyle = 'rgba(70,60,44,.45)'; g.beginPath(); g.moveTo(x, h - 10); g.lineTo(x + 16, 12); g.lineTo(x + 32, h - 10); g.lineTo(x + 26, h - 10); g.lineTo(x + 16, 24); g.lineTo(x + 6, h - 10); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 15, 14, 2, h - 26); }   // поребрик
+  else for (let x = 0; x < w; x += 64) { g.fillStyle = 'rgba(60,52,38,.5)'; g.beginPath(); g.arc(x + 32, h - 8, 24, Math.PI, 0); g.lineTo(x + 50, h - 8); g.arc(x + 32, h - 8, 16, 0, Math.PI, true); g.closePath(); g.fill(); g.beginPath(); g.arc(x + 32, h - 22, 4, 0, 6.3); g.fill(); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(x, 10, 3, h - 20); } }); }   // кокошники
+function texScale(c, seed) { return ctex(512, 512, (g, w, h) => { const rn = rngS(seed), cols = 12, rows = 15, sw = w / cols, sh2 = h / rows; g.fillStyle = col3(c, .4); g.fillRect(0, 0, w, h);
+  for (let r = -1; r <= rows; r++) for (let i = -1; i <= cols; i++) { const x = i * sw + (r % 2 ? sw / 2 : 0), y = r * sh2, p = rn(), k = .76 + rn() * .34, cc = p < .18 ? [c[0] * .78, c[1] * 1.14, c[2] * 1.08] : p < .26 ? [c[0] * 1.7, c[1] * .95, c[2] * .66] : c;
+    const gr = g.createLinearGradient(0, y, 0, y + sh2 * 1.45); gr.addColorStop(0, col3(cc, k * .78)); gr.addColorStop(.6, col3(cc, k * 1.05)); gr.addColorStop(1, col3(cc, k * 1.18)); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(x - sw / 2 + 1, y); g.lineTo(x + sw / 2 - 1, y); g.lineTo(x + sw / 2 - 1, y + sh2 * .55); g.quadraticCurveTo(x + sw / 2 - 1, y + sh2 * 1.45, x, y + sh2 * 1.5); g.quadraticCurveTo(x - sw / 2 + 1, y + sh2 * 1.45, x - sw / 2 + 1, y + sh2 * .55); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(10,24,20,.45)'; g.lineWidth = 1.4; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.moveTo(x - sw / 2 + 3, y + 2); g.lineTo(x - sw / 2 + 3, y + sh2 * .6); g.stroke(); }
+  for (let i = 0; i < 26; i++) { const x = rn() * w, y = rn() * h, L = 40 + rn() * 140, gr = g.createLinearGradient(0, y, 0, y + L); gr.addColorStop(0, 'rgba(150,220,190,0)'); gr.addColorStop(.3, `rgba(150,220,190,${.12 + rn() * .12})`); gr.addColorStop(1, 'rgba(150,220,190,0)'); g.fillStyle = gr; g.fillRect(x, y, 3 + rn() * 6, L); } }); }
+function texCobble(seed) { return ctex(512, 512, (g, w, h) => { const rn = rngS(seed); g.fillStyle = '#6a6256'; g.fillRect(0, 0, w, h);
+  for (let r = 0; r < 18; r++) for (let i = 0; i < 18; i++) { const x = (i + (r % 2) * .5) * w / 18 + (rn() - .5) * 6, y = r * h / 18 + (rn() - .5) * 6, rx = 11 + rn() * 4, ry = 10 + rn() * 4, k = .8 + rn() * .35;
+    for (const dx of [0, -w, w]) for (const dy of [0, -h, h]) { const X = x + dx, Y = y + dy; if (X < -20 || X > w + 20 || Y < -20 || Y > h + 20) continue;
+      const gr = g.createRadialGradient(X - 3, Y - 4, 1, X, Y, rx); gr.addColorStop(0, col3([186, 178, 160], k * 1.1)); gr.addColorStop(1, col3([150, 140, 124], k * .8)); g.fillStyle = gr; g.beginPath(); g.ellipse(X, Y, rx, ry, rn() * 3, 0, 6.3); g.fill(); g.strokeStyle = 'rgba(30,26,20,.5)'; g.lineWidth = 1.5; g.stroke(); } }
+  for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(70,96,46,${.15 + rn() * .2})`; g.fillRect(rn() * w, rn() * h, 3 + rn() * 8, 2 + rn() * 4); } }); }
+function texWaterC() { return ctex(256, 256, (g, w, h) => { const rn = rngS(81); g.fillStyle = '#2a5866'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 160; i++) { const x = rn() * w, y = rn() * h, L = 10 + rn() * 34, c = rn() < .5 ? 'rgba(180,220,230,.2)' : 'rgba(10,30,40,.22)'; for (const ox of [0, -w]) for (const oy of [0, -h, h]) { g.strokeStyle = c; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(x + ox + L / 2, y + oy - 3, x + ox + L, y + oy); g.stroke(); } } }); }
+function texWinC(night) { return ctex(128, 192, (g, w, h) => { g.clearRect(0, 0, w, h); const fr = '#e8dfc8', top = 46;
+  const arch = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y1); g.lineTo(x0, y0 + (x1 - x0) / 2); g.arc((x0 + x1) / 2, y0 + (x1 - x0) / 2, (x1 - x0) / 2, Math.PI, 0); g.lineTo(x1, y1); g.closePath(); };
+  g.fillStyle = fr; arch(6, 6, w - 6, h - 4); g.fill(); g.strokeStyle = 'rgba(80,70,50,.6)'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#b8ad94'; g.fillRect(w / 2 - 8, 4, 16, 16);   // наличник и замковый камень
+  g.fillStyle = fr; g.fillRect(0, h - 16, w, 14); g.fillStyle = 'rgba(80,70,50,.5)'; g.fillRect(0, h - 4, w, 3);
+  const gr = g.createLinearGradient(0, top, 0, h); if (night) { gr.addColorStop(0, '#ffd98a'); gr.addColorStop(1, '#ff9a3c'); } else { gr.addColorStop(0, '#5a7a90'); gr.addColorStop(1, '#22323e'); } g.fillStyle = gr; arch(22, 22, w - 22, h - 18); g.fill();
+  g.save(); arch(22, 22, w - 22, h - 18); g.clip(); g.strokeStyle = night ? 'rgba(120,60,20,.7)' : 'rgba(30,30,34,.85)'; g.lineWidth = 2.2; for (let i = -10; i < 20; i++) { g.beginPath(); g.moveTo(i * 14, 0); g.lineTo(i * 14 + h, h); g.stroke(); g.beginPath(); g.moveTo(i * 14, 0); g.lineTo(i * 14 - h, h); g.stroke(); }
+  if (!night) { g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(28, 30, 10, 90); } g.restore(); }); }
+function texPlanksIron() { return ctex(256, 256, (g, w, h) => { const rn = rngS(83); for (let i = 0; i < 8; i++) { const k = .8 + rn() * .25; g.fillStyle = col3([116, 80, 46], k); g.fillRect(i * 32, 0, 31, h); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(i * 32 + 30, 0, 2, h); for (let q = 0; q < 14; q++) { g.fillStyle = 'rgba(40,24,10,.35)'; g.fillRect(i * 32 + 3 + rn() * 26, rn() * h, 1, 10 + rn() * 30); } }
+  for (const y of [40, 216]) { g.fillStyle = '#2e2e32'; g.fillRect(0, y, w, 14); for (let x = 8; x < w; x += 32) { g.fillStyle = '#5a5a60'; g.beginPath(); g.arc(x, y + 7, 3.5, 0, 6.3); g.fill(); } } }); }
+function texGrime() { return ctex(64, 256, (g, w, h) => { const rn = rngS(85); g.clearRect(0, 0, w, h); const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, 'rgba(34,32,20,.62)'); gr.addColorStop(.35, 'rgba(46,52,30,.3)'); gr.addColorStop(1, 'rgba(40,40,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 50; i++) { g.fillStyle = `rgba(${52 + rn() * 30 | 0},${84 + rn() * 40 | 0},${34 + rn() * 20 | 0},${.25 + rn() * .3})`; g.beginPath(); g.ellipse(rn() * w, h - Math.pow(rn(), 2) * h * .45, 3 + rn() * 7, 2 + rn() * 4, 0, 0, 6.3); g.fill(); }
+  for (let i = 0; i < 10; i++) { const x = rn() * w, L = 30 + rn() * 120; g.fillStyle = 'rgba(20,18,14,.18)'; g.fillRect(x, h - L - rn() * 60, 2 + rn() * 3, L); } }); }
+function texWinS(night) { return ctex(128, 256, (g, w, h) => { g.clearRect(0, 0, w, h); const rn = rngS(87), fr = '#e8dfc8';
+  const arch = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y1); g.lineTo(x0, y0 + (x1 - x0) / 2); g.arc((x0 + x1) / 2, y0 + (x1 - x0) / 2, (x1 - x0) / 2, Math.PI, 0); g.lineTo(x1, y1); g.closePath(); };
+  g.fillStyle = fr; arch(4, 4, w - 4, h - 4); g.fill(); g.strokeStyle = 'rgba(80,70,50,.6)'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#b8ad94'; g.fillRect(w / 2 - 9, 2, 18, 18);
+  g.save(); arch(18, 18, w - 18, h - 16); g.clip(); const C = night ? ['#ff5a3a', '#5a8aff', '#ffd25a', '#6ae08a', '#ff8ad0'] : ['#8a1e1e', '#1e3a8a', '#b08a1e', '#1e6a3a', '#6a1e5a'];
+  for (let y = 0; y < h; y += 16) for (let x = -16; x < w + 16; x += 16) { g.fillStyle = C[(Math.abs(x / 16 + y / 16 * 3) | 0) % C.length]; g.globalAlpha = night ? .95 : .9; g.beginPath(); g.moveTo(x + 8, y); g.lineTo(x + 16, y + 8); g.lineTo(x + 8, y + 16); g.lineTo(x, y + 8); g.closePath(); g.fill(); }
+  g.globalAlpha = 1; g.fillStyle = night ? '#fff0b0' : '#e0b848'; g.beginPath(); g.arc(w / 2, 70, 18, 0, 6.3); g.fill(); g.strokeStyle = '#2a2420'; g.lineWidth = 2.5;
+  for (let i = -20; i < 30; i++) { g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16 + h, h); g.stroke(); g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16 - h, h); g.stroke(); } g.restore(); }); }
+function texShield() { const A = ARMS; return ctex(128, 160, (g, w, h) => { g.clearRect(0, 0, w, h); const sh = () => { g.beginPath(); g.moveTo(8, 8); g.lineTo(w - 8, 8); g.lineTo(w - 8, 80); g.quadraticCurveTo(w - 10, 130, w / 2, h - 6); g.quadraticCurveTo(10, 130, 8, 80); g.closePath(); };
+  g.fillStyle = '#d8cfb8'; sh(); g.fill(); g.save(); g.translate(w / 2, h / 2); g.scale(.84, .86); g.translate(-w / 2, -h / 2); g.fillStyle = A.field; sh(); g.fill(); g.restore(); g.strokeStyle = 'rgba(60,50,36,.7)'; g.lineWidth = 3; sh(); g.stroke();
+  armsDraw(g, w / 2, 70, 1.25, A); g.fillStyle = A.metal; g.beginPath(); for (let i = 0; i < 5; i++) { const x = 40 + i * 12; g.moveTo(x, 26); g.lineTo(x + 6, 12); g.lineTo(x + 12, 26); } g.fill(); }); }
+function citMats() { if (CM) return CM; const L = (o, t) => { const m = new V3.MeshLambertMaterial(o); m.userData.tile = t || [1, 1]; return m; };
+  const arms = L({ map: texArms(0), transparent: true, alphaTest: .4, side: V3.DoubleSide }), armsF = L({ map: texArms(1), side: V3.DoubleSide });
+  CM = { gran: L({ map: texGranite([112, 112, 120], 21) }, [2.6, 2.1]), granD: L({ map: texGranite([88, 88, 96], 22) }, [2.6, 2.1]), white: L({ map: texGranite([226, 218, 200], 23, 6, 1) }, [2.2, 1.6]),
+    band: L({ map: texBand(0) }, [2.0, .24]), band2: L({ map: texBand(1) }, [2.6, .56]), grime: L({ map: texGrime(), transparent: true, depthWrite: false, side: V3.DoubleSide }, [1.5, 2.4]),
+    winC: L({ map: texWinC(false), transparent: true, alphaTest: .4 }), winCN: new V3.MeshBasicMaterial({ map: texWinC(true), transparent: true, alphaTest: .4 }), winS: L({ map: texWinS(false), transparent: true, alphaTest: .4 }), winSN: new V3.MeshBasicMaterial({ map: texWinS(true), transparent: true, alphaTest: .4 }),
+    shield: L({ map: texShield(), transparent: true, alphaTest: .4 }), statue: L({ map: texGranite([196, 192, 184], 29, 5, 1) }, [1.2, 1.2]), lily: L({ color: 0x3e7a3a, side: V3.DoubleSide }), lilyF: L({ color: 0xf2e6ea }), planksI: L({ map: texPlanksIron() }, [1.5, 1.5]),
+    copper: L({ map: texScale([64, 122, 104], 24) }, [1.6, 1.4]), copperD: L({ map: texScale([52, 100, 86], 25) }, [1.6, 1.4]), pave: L({ map: texCobble(26) }, [5, 5]), flag: L({ map: texGranite([176, 168, 152], 28, 4, 1) }, [3.2, 3.2]),
+    snowRoof: L({ map: texSnowRoof() }, [1.0, .85]), snow: L({ color: 0xf1f4f7 }), ivy: L({ map: texIvy(), transparent: true, alphaTest: .45, side: V3.DoubleSide }),
+    grate: L({ map: texGrate(), transparent: true, alphaTest: .4, side: V3.DoubleSide }), arms, armsF,
+    fl1: new V3.MeshBasicMaterial({ color: 0xff4a14, transparent: true, opacity: .72, depthWrite: false }), fl2: new V3.MeshBasicMaterial({ color: 0xff9226, transparent: true, opacity: .85, depthWrite: false }), fl3: new V3.MeshBasicMaterial({ color: 0xffe07a, transparent: true, opacity: .95, depthWrite: false }), bank: L({ map: texGranite([104, 98, 86], 27, 4) }, [2, 1.2]), water: (() => { const m = L({ map: texWaterC() }); m.map.repeat.set(3, 3); return m; })(), hearth: L({ color: 0x2e2824 }) };
+  CM.winC.userData.night = CM.winCN; CM.winS.userData.night = CM.winSN;   // ночью окна светятся (m3GlowPass), огней-источников от них нет
+  return CM; }
+// ---- детали ----
+function citCren(g, x0, z0, x1, z1, y, mat, h, step) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / (step || .62))), ry = -Math.atan2(z1 - z0, x1 - x0);
+  for (let i = 0; i < n; i++) { const t = (i + .5) / n, m = bx(.34, h || .5, .32, mat, x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t); m.rotation.y = ry; g.add(m); } }
+function citCrenRing(g, x, z, r, y, mat, h) { const n = Math.max(8, Math.round(6.283 * r / .62)); for (let i = 0; i < n; i++) { const a = i / n * 6.283, m = bx(.34, h || .5, .3, mat, x + Math.cos(a) * r, y, z + Math.sin(a) * r); m.rotation.y = Math.PI / 2 - a; g.add(m); } }
+function citMach(g, x0, z0, x1, z1, nx, nz, y) {   // навесной боевой ход: консоли, выступающий белый парапет, зубцы; (nx, nz) — наружу
+  const M = citMats(), L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / .62)), ry = -Math.atan2(z1 - z0, x1 - x0);
+  for (let i = 0; i < n; i++) { const t = (i + .5) / n, m = bx(.16, .42, .3, M.granD, x0 + (x1 - x0) * t + nx * .12, y - .42, z0 + (z1 - z0) * t + nz * .12); m.rotation.y = ry; g.add(m); }
+  const p = bx(L + .3, .55, .34, M.band2, (x0 + x1) / 2 + nx * .2, y, (z0 + z1) / 2 + nz * .2); p.rotation.y = ry; g.add(p);
+  citCren(g, x0 + nx * .2, z0 + nz * .2, x1 + nx * .2, z1 + nz * .2, y + .55, M.gran, .5);
+}
+function citFlames(g, x, y, z, r, hm, n, seed, root) {   // пламя слоями: красное снаружи, рыжее, жёлтая сердцевина
+  const M = citMats(), rn = rngS(seed || 51);
+  for (const [mat, kr, kh, kn] of [[M.fl1, 1, 1, 1], [M.fl2, .72, .82, .8], [M.fl3, .42, .6, .6]]) for (let i = 0; i < Math.round(n * kn); i++) {
+    const a = rn() * 6.283, d = rn() * r * .7 * kr, hh = hm * kh * (.55 + rn() * .45) * (1 - d / r * .4), rr = r * kr * (.28 + rn() * .2), f = new V3.Mesh(new V3.ConeGeometry(rr, hh, 7, 1, true), mat);
+    f.position.set(x + Math.cos(a) * d, y + hh / 2, z + Math.sin(a) * d); f.rotation.y = rn() * 3; f.rotation.z = (rn() - .5) * .18; f.userData.glow = 1; f.renderOrder = 2; g.add(f); }
+  ((root || g).userData.fire = (root || g).userData.fire || []).push([x, y + hm * .5, z, r > 1 ? 3 : r > .4 ? 1.6 : 1]);
+}
+function citSpire(g, x, y, z, s) { s = s || 1; g.add(cyl(.03 * s, .06 * s, .8 * s, 6, MT.gold, x, y + .4 * s, z)); g.add(ball(.14 * s, MT.gold, x, y + .9 * s, z)); g.add(cyl(.016, .016, .55 * s, 5, MT.gold, x, y + 1.25 * s, z)); g.add(ball(.06 * s, MT.gold, x, y + 1.55 * s, z)); }
+function citFlag(g, x, y, z, h) { g.add(cyl(.022, .022, h, 5, MT.dark, x, y + h / 2, z)); const f = new V3.Mesh(new V3.PlaneGeometry(.95, .7), citMats().armsF); f.position.set(x + .49, y + h - .4, z); f.castShadow = true; g.add(f); }
+function citWin(g, x, y, z, ry, w, h, M) { g.add(plane(w * 1.45, h * 1.3, M || citMats().winC, x + Math.sin(ry) * .02, y + h * .05, z + Math.cos(ry) * .02, ry)); }
+function citTorch(g, x, y, z) { torch(g, x, y, z); }
+function citRound(g, x, z, r, h, o) {   // круглая башня: гранитный барабан со скосом, белые пояса, окна, навесной боевой ход; сверху шатёр или площадка
+  const M = citMats(); o = o || {};
+  g.add(cyl(r * 1.06, r * 1.18, 1.0, 32, M.granD, x, .5, z)); g.add(cyl(r, r * 1.06, h - 1.0, 32, M.gran, x, 1.0 + (h - 1.0) / 2, z));
+  for (const yb of o.belts || [h * .36, h * .68]) g.add(cyl(r + .07, r + .07, .22, 32, M.band, x, yb, z));
+  g.add(cyl(r * 1.07, r * 1.13, 2.4, 32, M.grime, x, 1.2, z, { open: true }));
+  const nw = o.nw || Math.max(4, Math.round(r * 2.2));
+  for (let i = 0; i < nw; i++) { const a = (i + .5) / nw * 6.283 + (o.wa || 0), cx = x + Math.cos(a) * (r + .03), cz = z + Math.sin(a) * (r + .03), ry = Math.PI / 2 - a;
+    slit(g, cx, h * .2, cz, ry, .6); if (o.win !== false) citWin(g, cx, h * .52, cz, ry, .34, .62); slit(g, cx, h * .82, cz, ry, .5); }
+  const nc = Math.round(6.283 * r / .55); for (let i = 0; i < nc; i++) { const a = i / nc * 6.283, m = bx(.16, .44, .32, M.granD, x + Math.cos(a) * (r + .1), h - .44, z + Math.sin(a) * (r + .1)); m.rotation.y = Math.PI / 2 - a; g.add(m); }
+  g.add(cyl(r + .3, r + .3, .55, 32, M.band2, x, h + .275, z)); citCrenRing(g, x, z, r + .17, h + .55, M.gran, .52);
+  if (o.top === 'deck') g.add(cyl(r + .1, r + .1, .12, 32, M.flag, x, h + .5, z));
+  else { const rh = o.rh || r * 1.9; g.add(cyl(r - .1, r - .05, .9, 32, M.gran, x, h + .95, z)); g.add(cone(r + .38, rh, o.seg || 16, citRoof(), x, h + 1.3, z)); citSpire(g, x, h + 1.3 + rh, z, o.sp || 1); if (o.flag) citFlag(g, x, h + 1.3 + rh + 1.3, z, 1.3); }
+}
+function citCorner(g, sx, sz, o) {   // угловая башня: могучий нижний барабан со скатом и боевым ходом (там баллиста), над ним — башня второго яруса, восьмерик-дозорня и высокий шатёр со слухами
+  const M = citMats(), x = sx * CIT.T, z = sz * CIT.T, R = 3.0, h1 = 9.0, r2 = 1.75, h2 = 15.2, dx = sx * Math.SQRT1_2, dz = sz * Math.SQRT1_2;
+  // нижний ярус
+  g.add(cyl(R, R + .3, 1.6, 36, M.granD, x, .8, z)); g.add(cyl(R + .32, R + .32, .2, 36, M.band, x, 1.6, z)); g.add(cyl(R, R, h1 - 1.6, 36, M.gran, x, 1.6 + (h1 - 1.6) / 2, z));
+  g.add(cyl(R * 1.08, R * 1.14, 2.4, 36, M.grime, x, 1.2, z, { open: true }));
+  for (const yb of [3.6, 6.4]) g.add(cyl(R + .07, R + .07, .22, 36, M.band, x, yb, z));
+  for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * 6.283, cx = x + Math.cos(a) * (R + .04), cz = z + Math.sin(a) * (R + .04), ry = Math.PI / 2 - a; citWin(g, cx, 5.0, cz, ry, .46, .9); slit(g, cx, 2.5, cz, ry, .7);
+    const b = Math.cos(a - Math.atan2(sz, sx)); if (b > -.3) { const a2 = a + 6.283 / 16, c2x = x + Math.cos(a2) * (R + .03), c2z = z + Math.sin(a2) * (R + .03); slit(g, c2x, 7.6, c2z, Math.PI / 2 - a2, .55); } }
+  const nc = Math.round(6.283 * R / .5); for (let i = 0; i < nc; i++) { const a = i / nc * 6.283, m = bx(.17, .48, .34, M.granD, x + Math.cos(a) * (R + .1), h1 - .48, z + Math.sin(a) * (R + .1)); m.rotation.y = Math.PI / 2 - a; g.add(m); }
+  g.add(cyl(R + .34, R + .34, .56, 36, M.band2, x, h1 + .28, z)); citCrenRing(g, x, z, R + .2, h1 + .56, M.gran, .55);
+  g.add(cyl(R + .2, R + .2, .1, 36, M.flag, x, h1 + .52, z)); if (o.snow) g.add(cyl(R + .1, R + .1, .05, 36, M.snow, x, h1 + .6, z));
+  for (const k of [-1, 1]) { const a = Math.atan2(sz, sx) + k * .55, px = x + Math.cos(a) * 2.3, pz = z + Math.sin(a) * 2.3; g.add(cyl(.13, .11, .5, 8, MT.planksD, px, h1 + .82, pz)); for (let i = 0; i < 6; i++) g.add(cyl(.008, .008, .5, 4, MT.woodL, px + Math.cos(i) * .06, h1 + 1.2, pz + Math.sin(i) * .06)); }   // колчаны со стрелами — здесь стоят лучники
+  // второй ярус
+  g.add(cyl(r2, r2 + .08, h2 - h1, 28, M.gran, x, h1 + (h2 - h1) / 2, z)); for (const yb of [11.4, 13.5]) g.add(cyl(r2 + .06, r2 + .06, .2, 28, M.band, x, yb, z));
+  for (let i = 0; i < 4; i++) { const a = Math.atan2(sz, sx) + (i + .5) * Math.PI / 2 - Math.PI, cx = x + Math.cos(a) * (r2 + .04), cz = z + Math.sin(a) * (r2 + .04), ry = Math.PI / 2 - a; citWin(g, cx, 12.45, cz, ry, .42, .8); slit(g, cx, 14.4, cz, ry, .45); slit(g, cx, 10.4, cz, ry, .5); }
+  const n2 = Math.round(6.283 * r2 / .45); for (let i = 0; i < n2; i++) { const a = i / n2 * 6.283, m = bx(.14, .4, .28, M.granD, x + Math.cos(a) * (r2 + .08), h2 - .4, z + Math.sin(a) * (r2 + .08)); m.rotation.y = Math.PI / 2 - a; g.add(m); }
+  g.add(cyl(r2 + .26, r2 + .26, .46, 28, M.band2, x, h2 + .23, z)); citCrenRing(g, x, z, r2 + .14, h2 + .46, M.gran, .45);
+  // восьмерик-дозорня с арками и шатёр со слухами
+  const yo = h2 + .5, ro = 1.35, ho = 1.7; g.add(cyl(ro, ro, ho, 8, M.white, x, yo + ho / 2, z, { ts: Math.PI / 8 }));
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, cx = x + Math.sin(a) * (ro * .925 + .02), cz = z + Math.cos(a) * (ro * .925 + .02); g.add(plane(.5, 1.05, M.winC, cx, yo + .85, cz, a)); }
+  g.add(cyl(ro + .14, ro + .14, .18, 8, M.band, x, yo + ho, z, { ts: Math.PI / 8 }));
+  const ty = yo + ho + .09, tr = 1.75, th = 5.6, tent = cone(tr, th, 8, citRoof(), x, ty, z); tent.rotation.y = Math.PI / 8; g.add(tent);
+  for (let i = 0; i < 4; i++) { const a = Math.PI / 8 + Math.PI / 8 + i * Math.PI / 2, t = .26, rr = tr * (1 - t) * .93, D = new V3.Group(); D.add(bx(.44, .5, .34, M.white, 0, 0, 0)); D.add(pyramid(.52, .42, citRoof(), 0, .5, 0, .42)); D.add(plane(.24, .3, M.winC, 0, .26, .175));
+    D.position.set(x + Math.sin(a) * rr, ty + th * t - .05, z + Math.cos(a) * rr); D.rotation.y = a; g.add(D); }
+  citSpire(g, x, ty + th, z, 1.2); citFlag(g, x, ty + th + 1.9, z, 1.5);
+}
+function citWing(g, x0, z0, x1, z1, o) {   // крыло: два яруса (гранит внизу, белый пояс), кровля из медных листов вдоль длинной стороны; o.out — внешняя сторона ('n','s','e','w'), o.yard — сторона во двор
+  const M = citMats(), w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = o.h || 4.9, alongX = w >= d;
+  g.add(bx(w + .3, .7, d + .3, M.granD, cx, 0, cz)); g.add(bx(w, h, d, M.gran, cx, 0, cz)); g.add(bx(w + .08, .22, d + .08, M.band, cx, 2.3, cz)); g.add(bx(w + .14, .24, d + .14, M.band, cx, h - .12, cz));
+  const span = alongX ? d : w, len = alongX ? w : d, hg = o.hg || Math.min(3.2, span * .4), roof = o.snow ? M.snowRoof : (o.roof || M.copper);
+  const gb = gable(span + .1, len - .2, h + .1, hg, .08, roof, M.gran, { trim: M.white }); if (alongX) gb.rotation.y = Math.PI / 2; gb.position.set(cx, 0, cz); g.add(gb);
+  const face = (side, f) => { if (side === 'n') f(x0, x1, z0 - .02, Math.PI, 'x'); if (side === 's') f(x0, x1, z1 + .02, 0, 'x'); if (side === 'w') f(z0, z1, x0 - .02, -Math.PI / 2, 'z'); if (side === 'e') f(z0, z1, x1 + .02, Math.PI / 2, 'z'); };
+  const row = (a0, a1, step, fn) => { const n = Math.max(1, Math.floor((a1 - a0) / step)); for (let i = 0; i < n; i++) fn(a0 + (a1 - a0) * (i + .5) / n); };
+  const skip = o.skip || (() => false);
+  for (const s of o.out || []) face(s, (a0, a1, c, ry, ax) => { const [nx, nz] = s === 'n' ? [0, -1] : s === 's' ? [0, 1] : s === 'w' ? [-1, 0] : [1, 0];
+    row(a0 + .5, a1 - .5, 1.55, t => { const [x, z] = ax === 'x' ? [t, c] : [c, t]; if (skip(x, z)) return; slit(g, x, 1.25, z, ry, .75); citWin(g, x, 3.6, z, ry, .4, .82); });
+    row(a0, a1, 3.1, t => { const tb = t - 1.55 * Math.sign(t || 1) * 0; if (Math.abs(t - a0) < .8 || Math.abs(t - a1) < .8) return; const [x, z] = ax === 'x' ? [t + .78, c + nz * .22] : [c + nx * .22, t + .78]; if (skip(x, z)) return;
+      g.add(bx(ax === 'x' ? .46 : .44, 3.9, ax === 'x' ? .44 : .46, M.granD, x, 0, z)); g.add(bx(ax === 'x' ? .54 : .3, .2, ax === 'x' ? .3 : .54, M.white, x + nx * .06, 3.9, z + nz * .06)); });
+    if (o.mach !== false) { const [nx, nz] = s === 'n' ? [0, -1] : s === 's' ? [0, 1] : s === 'w' ? [-1, 0] : [1, 0]; if (ax === 'x') citMach(g, a0, c, a1, c, nx, nz, h + .15); else citMach(g, c, a0, c, a1, nx, nz, h + .15); } });
+  for (const s of (o.out || []).concat(o.yard || [])) face(s, (a0, a1, c, ry, ax) => { const L = a1 - a0, m = (a0 + a1) / 2, off = .03, [x, z] = ax === 'x' ? [m, c + Math.cos(ry) * off] : [c + Math.sin(ry) * off, m]; g.add(plane(L, 2.4, M.grime, x, 1.2, z, ry)); });
+  for (const s of o.yard || []) face(s, (a0, a1, c, ry, ax) => row(a0 + .4, a1 - .4, o.tall ? 2.0 : 1.3, t => { const [x, z] = ax === 'x' ? [t, c] : [c, t]; if (skip(x, z)) return; if (o.tall) citWin(g, x, 2.6, z, ry, .62, 2.6, M.winS); else { citWin(g, x, 1.25, z, ry, .44, .82); citWin(g, x, 3.6, z, ry, .44, .82); } }));
+  if (o.chim) for (const [x, z] of o.chim) chimney(g, x, h + hg * .55, z, 1.4, true, 1.3);
+  if (!o.snow) { const ry0 = h + .1 + hg + .1; for (let t = -len / 2 + .35; t <= len / 2 - .3; t += .46) { const [x, z] = alongX ? [cx + t, cz] : [cx, cz + t]; g.add(bx(.05, .2, .05, MT.gold, x, ry0, z)); g.add(ball(.05, MT.gold, x, ry0 + .24, z)); } }   // золочёный гребень по коньку
+  for (const s of o.out || []) face(s, (a0, a1, c, ry, ax) => { const n = Math.floor((a1 - a0 - 1) / 4.65); for (let i = 0; i < n; i++) { const t = a0 + .5 + 1.55 * (3 * i + 1) + .775 + .4; if (t > a1 - .6) break; const [x, z] = ax === 'x' ? [t, c + Math.cos(ry) * .04] : [c + Math.sin(ry) * .04, t]; if (skip(x, z)) continue; const bn = new V3.Mesh(new V3.PlaneGeometry(.55, 1.9), M.arms); bn.position.set(x, 3.45, z); bn.rotation.y = ry; g.add(bn); } });   // знамёна вдоль стен
+}
+function citArcade(g, x0, z0, x1, z1, nx, nz, n) {   // галерея во дворе: столбы с белыми капителями, брус и навес к стене крыла; (nx, nz) — во двор
+  const M = citMats(), alongX = Math.abs(x1 - x0) >= Math.abs(z1 - z0), L = Math.hypot(x1 - x0, z1 - z0), k = n || Math.max(2, Math.round(L / 1.55)), ox = nx * .95, oz = nz * .95;
+  for (let i = 0; i <= k; i++) { const t = i / k, x = x0 + (x1 - x0) * t + ox, z = z0 + (z1 - z0) * t + oz; g.add(bx(.3, .22, .3, M.granD, x, 0, z)); g.add(cyl(.11, .13, 2.2, 10, M.white, x, 1.32, z)); g.add(bx(.3, .16, .3, M.white, x, 2.42, z)); }
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+  g.add(bx(alongX ? L + .1 : .26, .24, alongX ? .26 : L + .1, M.gran, mx + ox, 2.58, mz + oz));
+  const r = bx(alongX ? L + .3 : 1.4, .1, alongX ? 1.4 : L + .3, citRoof(1), mx + ox * .5, 2.95, mz + oz * .5); if (alongX) r.rotation.x = nz * .33; else r.rotation.z = -nx * .33; g.add(r);
+}
+function brazier3(g, x, y, z, lit, k) { k = k || 1; const G = new V3.Group(); G.position.set(x, y, z); G.scale.set(k, k, k); g.add(G); const g0 = g; g = G; x = 0; y = 0; z = 0;   // чаша Великого огня: белый постамент, бронзовая чаша с золотым ободом, пламя
+  const M = citMats(); g.add(cyl(.62, .8, .25, 16, M.white, x, y + .125, z)); g.add(cyl(.42, .55, .85, 16, M.white, x, y + .675, z));
+  g.add(cyl(1.45, .75, .8, 24, MT.bronze, x, y + 1.5, z)); const rim = sh(new V3.Mesh(new V3.TorusGeometry(1.45, .08, 8, 32), MT.gold)); rim.rotation.x = Math.PI / 2; rim.position.set(x, y + 1.9, z); g.add(rim);
+  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + .4, m = bx(.16, .9, .16, MT.bronze, x + Math.cos(a) * .95, y + .45, z + Math.sin(a) * .95); m.rotation.z = Math.cos(a) * .35; m.rotation.x = -Math.sin(a) * .35; g.add(m); }
+  if (!lit) { g.add(cyl(1.3, 1.3, .06, 24, MT.ash, x, y + 1.86, z)); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; const lg = cyl(.08, .08, 1.3, 7, MT.log, x + Math.cos(a) * .3, y + 2.0, z + Math.sin(a) * .3); lg.rotation.z = 1.2; lg.rotation.y = a; g.add(lg); } return; }
+  citFlames(g, 0, 1.8, 0, 1.3, 3.4, 12, 51);
+  (g0.userData.fire = g0.userData.fire || []).push([G.position.x, G.position.y + 3 * k, G.position.z, 3]); delete g.userData.fire;
+}
+function citFireTower(g, o) {   // Огненная башня: квадратный столп с белыми лопатками и поясами, наверху — площадка с зубцами, башенками по углам и чашей
+  const M = citMats(), T = CIT.FT, cx = (T.x0 + T.x1) / 2, cz = (T.z0 + T.z1) / 2, w = T.x1 - T.x0, d = T.z1 - T.z0, h = T.h;
+  g.add(bx(w + .5, 1.2, d + .5, M.granD, cx, 0, cz)); g.add(bx(w, h, d, M.gran, cx, 0, cz));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(bx(.36, h, .36, M.white, cx + sx * (w / 2 - .1), 0, cz + sz * (d / 2 - .1)));
+  for (const yb of [4.4, 8.6, 12.8, 16.8, 20.6]) g.add(bx(w + .14, .24, d + .14, M.band, cx, yb, cz));
+  for (const [x, z, ry, L] of [[cx, T.z1 + .03, 0, w], [cx, T.z0 - .03, Math.PI, w], [T.x1 + .03, cz, Math.PI / 2, d], [T.x0 - .03, cz, -Math.PI / 2, d]]) g.add(plane(L + .5, 2.6, M.grime, x, 1.3, z, ry));
+  for (const [ry, fx, fz] of [[0, 0, 1], [Math.PI, 0, -1], [Math.PI / 2, 1, 0], [-Math.PI / 2, -1, 0]]) for (const [yy, kind] of [[2.4, 's'], [6.5, 'w'], [10.7, 'w'], [14.8, 'w'], [18.7, 'w'], [22.1, 'W']]) for (const t of kind === 'W' ? [-1, 1] : [0]) {
+    const x = cx + fx * (w / 2 + .02) + (fz ? t * 1.1 : 0), z = cz + fz * (d / 2 + .02) + (fx ? t * 1.1 : 0);
+    if (kind === 's') slit(g, x, yy, z, ry, .8); else citWin(g, x, yy, z, ry, kind === 'W' ? .5 : .55, kind === 'W' ? 1.2 : 1.0); }
+  // венец: консоли, площадка, зубцы, башенки
+  for (const [x0, z0, x1, z1, nx, nz] of [[T.x0, T.z1, T.x1, T.z1, 0, 1], [T.x0, T.z0, T.x1, T.z0, 0, -1], [T.x0, T.z0, T.x0, T.z1, -1, 0], [T.x1, T.z0, T.x1, T.z1, 1, 0]]) {
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / .5), ry = -Math.atan2(z1 - z0, x1 - x0); for (let i = 0; i < n; i++) { const t = (i + .5) / n, m = bx(.18, .5, .4, M.granD, x0 + (x1 - x0) * t + nx * .14, h - .5, z0 + (z1 - z0) * t + nz * .14); m.rotation.y = ry; g.add(m); } }
+  g.add(bx(w + .7, .3, d + .7, M.band, cx, h, cz)); g.add(bx(w + .3, .56, d + .3, M.band2, cx, h - 1.1, cz)); g.add(bx(w + .5, .06, d + .5, M.flag, cx, h + .3, cz));
+  const yb = h + .36, e = (w + .5) / 2 - .2;
+  for (const [x0, z0, x1, z1] of [[-e, e, e, e], [-e, -e, e, -e], [-e, -e, -e, e], [e, -e, e, e]]) { const L = Math.hypot(x1 - x0, z1 - z0), ry = -Math.atan2(z1 - z0, x1 - x0), wl = bx(L, .55, .32, M.gran, cx + (x0 + x1) / 2, yb, cz + (z0 + z1) / 2); wl.rotation.y = ry; g.add(wl); citCren(g, cx + x0, cz + z0, cx + x1, cz + z1, yb + .55, M.gran, .65, .8); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const x = cx + sx * e, z = cz + sz * e; g.add(bx(.8, 1.9, .8, M.white, x, yb, z)); g.add(bx(.92, .14, .92, M.gran, x, yb + 1.9, z)); g.add(pyramid(.9, 1.5, citRoof(), x, yb + 2.04, z)); citSpire(g, x, yb + 3.54, z, .6); }
+  g.add(bx(.9, .04, .9, MT.black, cx + e - .95, yb, cz + e - .95));   // люк лестницы
+  brazier3(g, cx, yb, cz, o.lit !== false, 1.2);
+  if (o.ivy) for (const [x, z, ry] of [[cx - 1.4, T.z0 - .03, Math.PI], [cx + 1.6, T.z0 - .03, Math.PI]]) g.add(plane(1.6, 3.6, M.ivy, x, 1.8, z, ry));
+}
+function citBelfry(g, x, z, o) {   // колокольня над восточным крылом: столп, открытый ярус звона с большим колоколом, восьмигранный шатёр
+  const M = citMats(), s = 3.0, h0 = 9.2, yb0 = 4.7;
+  g.add(bx(s, h0 - yb0, s, M.gran, x, yb0, z)); for (const yb of [4.4, 7.0]) g.add(bx(s + .12, .22, s + .12, M.band, x, yb, z)); g.add(bx(s + .3, .3, s + .3, M.white, x, h0, z));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(bx(.5, 2.4, .5, M.white, x + sx * (s / 2 - .25), h0 + .3, z + sz * (s / 2 - .25)));
+  for (const [dx, dz, ry] of [[0, 1, 0], [0, -1, Math.PI], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2]]) { citWin(g, x + dx * (s / 2 + .02), 8.1, z + dz * (s / 2 + .02), ry, .5, .9); const a = bx(dz ? s - 1 : .3, .3, dx ? s - 1 : .3, M.white, x + dx * (s / 2 - .15), h0 + 2.1, z + dz * (s / 2 - .15)); g.add(a); }
+  g.add(bx(s + .3, .32, s + .3, M.white, x, h0 + 2.7, z)); g.add(bx(.12, .3, s - 1, MT.woodD, x, h0 + 2.4, z));
+  g.add(cyl(.32, .82, 1.05, 20, MT.bronze, x, h0 + 1.75, z)); g.add(cyl(.86, .86, .12, 20, MT.bronze, x, h0 + 1.22, z)); g.add(ball(.18, MT.bronze, x, h0 + 2.32, z));
+  g.add(cone(s * .78, 4.6, 8, citRoof(), x, h0 + 3.02, z)); citSpire(g, x, h0 + 7.62, z, 1.1);
+}
+function citGate(g, o) {   // ворота: надвратная башня над проездом, две полукруглые башни, решётка, навесная смоляная бойница, знамёна, факелы
+  const M = citMats(), z1 = CIT.H + 1.4, hgt = 8.4;
+  g.add(bx(4.6, 1.0, z1 - CIT.C + .3, M.granD, 0, 0, (z1 + CIT.C) / 2)); g.add(bx(4.4, hgt, z1 - CIT.C, M.gran, 0, 0, (z1 + CIT.C) / 2));
+  for (const yb of [2.05, hgt - .12]) g.add(bx(4.52, .24, z1 - CIT.C + .1, M.band, 0, yb, (z1 + CIT.C) / 2));
+  g.add(plane(4.5, 2.4, M.grime, 0, 1.2, z1 + .03, 0));
+  for (const [zz, ry] of [[z1 + .02, 0], [CIT.C - .02, Math.PI]]) { g.add(plane(3.1, 3.6, M.white, 0, 1.8, zz + (ry ? -.005 : .005), ry)); g.add(plane(2.6, 3.3, MT.black, 0, 1.65, zz + (ry ? -.012 : .012), ry)); }
+  g.add(plane(2.5, o.gateUp ? 1.0 : 3.2, M.grate, 0, o.gateUp ? 2.9 : 1.6, z1 + .06, 0));
+  citMach(g, -2.2, z1, 2.2, z1, 0, 1, hgt + .15); citCren(g, -2.2, CIT.C, 2.2, CIT.C, hgt, M.gran, .5);
+  g.add(pyramid(4.1, 2.4, citRoof(), 0, hgt + .2, (z1 + CIT.C) / 2 - .2, (z1 - CIT.C) * .8)); citSpire(g, 0, hgt + 2.6, (z1 + CIT.C) / 2 - .2, .9);
+  // смоляная бойница над проездом
+  g.add(bx(2.2, 1.2, .8, M.gran, 0, 4.4, z1 + .4)); for (const x of [-.8, 0, .8]) g.add(bx(.2, .5, .3, M.granD, x, 3.9, z1 + .35)); g.add(bx(2.4, .16, 1.0, M.white, 0, 5.6, z1 + .4)); for (const x of [-.6, .6]) slit(g, x, 5.0, z1 + .81, 0, .45);
+  for (const sx of [-1, 1]) { citRound(g, sx * 3.45, CIT.H + .55, 1.95, 9.4, { rh: 3.6, nw: 6, wa: .3, flag: true }); const bn = new V3.Mesh(new V3.PlaneGeometry(.95, 2.7), M.arms); bn.position.set(sx * 3.45, 5.0, CIT.H + .55 + 1.98); bn.castShadow = true; g.add(bn); }
+  for (const sx of [-1, 1]) citTorch(g, sx * 1.75, 2.1, z1 + .1);
+  // большой герб над воротами: выше смоляной бойницы, под зубцами надвратной башни
+  g.add(bx(2.0, 2.2, .14, M.white, 0, 5.95, CIT.H + 1.47)); g.add(plane(1.7, 2.0, M.shield, 0, 7.05, CIT.H + 1.55, 0));
+}
+function citYard(g, o) {   // двор: мощение, Неугасимый очаг, колодец, галереи, факелы у столбов
+  const M = citMats(), C = CIT.C; g.add(bx(2 * C, .04, 2 * C, M.pave, 0, 0, 0));
+  g.add(cyl(1.35, 1.45, .45, 20, M.granD, 0, .225, 0)); g.add(cyl(1.0, 1.0, .02, 20, MT.black, 0, .46, 0)); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; g.add(ball(.2, M.white, Math.cos(a) * 1.4, .5, Math.sin(a) * 1.4, .7)); }
+  for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, lg = cyl(.09, .09, 1.2, 7, MT.log, Math.cos(a) * .25, .62, Math.sin(a) * .25); lg.rotation.z = 1.25; lg.rotation.y = a; g.add(lg); }
+  if (o.lit !== false) citFlames(g, 0, .5, 0, .55, 1.5, 8, 57);
+  citArcade(g, -C, -C, C, -C, 0, 1); citArcade(g, -C, -C + .95, -C, C - .95, 1, 0, 5); citArcade(g, C, -C + .95, C, C - .95, -1, 0, 5); citArcade(g, -C, C, -2.6, C, 0, -1, 2); citArcade(g, 2.6, C, C, C, 0, -1, 2);
+  for (const [x, z] of [[-C + 1, -C + 1], [C - 1, -C + 1], [-C + 1, C - 1], [C - 1, C - 1]]) citTorch(g, x, 1.9, z);
+}
+// ров: внутренний край — сам контур цитадели (вода у стен, башен, ворот и Огненной башни), внешний — квадрат со скруглёнными углами; ширина воды разная
+const CMW = 2.6, CMS = 18.9, CMR = 6.4;   // полуширина квадрата и радиус скругления (у угловых башен)
+function citSquare(n) { const P = [], c = CMS - CMR; n = n || 540; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, ux = Math.cos(a), uz = Math.sin(a); let lo = 0, hi = 40;
+  for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2, x = Math.abs(ux * m), z = Math.abs(uz * m), dx = Math.max(x - c, 0), dz = Math.max(z - c, 0); (Math.hypot(dx, dz) <= CMR && x <= CMS && z <= CMS) ? lo = m : hi = m; } P.push([ux * lo, uz * lo]); } return P; }
+function citFootSD() { const S = [], box = (x0, z0, x1, z1) => S.push((x, z) => { const dx = Math.max(x0 - x, 0, x - x1), dz = Math.max(z0 - z, 0, z - z1); return dx || dz ? Math.hypot(dx, dz) : -Math.min(x - x0, x1 - x, z - z0, z1 - z); }), circ = (cx, cz, r) => S.push((x, z) => Math.hypot(x - cx, z - cz) - r), F = CIT.FT;
+  box(-CIT.H - .15, -CIT.H - .15, CIT.H + .15, CIT.H + .15); for (const sx of [-1, 1]) for (const sz of [-1, 1]) circ(sx * CIT.T, sz * CIT.T, 3.32);
+  box(-2.3, CIT.C, 2.3, CIT.H + 1.55); for (const sx of [-1, 1]) circ(sx * 3.45, CIT.H + .55, 2.3); box(F.x0 - .25, F.z0 - .25, F.x1 + .25, F.z1);
+  return (x, z) => { let m = 1e9; for (const f of S) { const v = f(x, z); if (v < m) m = v; } return m; }; }
+function citRing(lev, n) { const d = citFootSD(), P = []; n = n || 540; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, ux = Math.cos(a), uz = Math.sin(a); let last = 0; for (let t = 0; t < 34; t += .03) if (d(ux * t, uz * t) <= lev) last = t; P.push([ux * last, uz * last]); } return P; }
+let CRING = null;
+function citMoat(g, o) {
+  const M = citMats(); if (!CRING) CRING = { a: citRing(-.08), b: citSquare() };
+  const sh2 = new V3.Shape(CRING.b.map(([x, z]) => new V3.Vector2(x, -z))); sh2.holes.push(new V3.Path(CRING.a.map(([x, z]) => new V3.Vector2(x, -z)).reverse()));
+  const geo = new V3.ShapeGeometry(sh2); const uv = geo.attributes.uv, pos = geo.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 6, pos.getY(i) / 6);
+  const w = new V3.Mesh(geo, M.water); w.rotation.x = -Math.PI / 2; w.position.y = .02; w.receiveShadow = true; g.add(w);
+  // внешний берег: облицовка из камня, сверху — бровка
+  const B = CRING.b, n = B.length, P = [], UV = [], I = []; let u = 0;
+  for (let i = 0; i <= n; i++) { const [x, z] = B[i % n], [px, pz] = B[(i + n - 1) % n]; if (i) u += Math.hypot(x - px, z - pz) / 1.2; const len = Math.hypot(x, z) || 1, ox = x / len * .32, oz = z / len * .32;
+    P.push(x, -.3, z, x, .08, z, x + ox, .08, z + oz); UV.push(u, 0, u, .3, u, .55); if (i) { const k = (i - 1) * 3; I.push(k, k + 3, k + 1, k + 1, k + 3, k + 4, k + 1, k + 4, k + 2, k + 2, k + 4, k + 5); } }
+  const bg = new V3.BufferGeometry(); bg.setAttribute('position', new V3.Float32BufferAttribute(P, 3)); bg.setAttribute('uv', new V3.Float32BufferAttribute(UV, 2)); bg.setIndex(I); bg.computeVertexNormals();
+  const bank = new V3.Mesh(bg, M.bank); bank.material.side = V3.DoubleSide; bank.receiveShadow = true; g.add(bank);
+
+}
+function citPassage(g, x0, x1, z, y) {   // крытый переход на высоте: галерея с окнами под медной кровлей на каменных столбах
+  const M = citMats(), L = Math.abs(x1 - x0), cx = (x0 + x1) / 2; g.add(bx(L, 1.45, 1.0, M.gran, cx, y, z)); g.add(bx(L + .1, .16, 1.1, M.band, cx, y - .16, z)); g.add(bx(L + .1, .14, 1.12, M.band, cx, y + 1.45, z));
+  const gb = gable(1.1, L, y + 1.59, .55, .1, citRoof(), M.gran, { trim: M.white }); gb.rotation.y = Math.PI / 2; gb.position.set(cx, 0, z); g.add(gb);
+  for (let t = x0 + .5 * Math.sign(x1 - x0); Math.abs(t - x0) < L - .3; t += .9 * Math.sign(x1 - x0)) for (const s of [-1, 1]) g.add(plane(.3, .5, M.winC, t, y + .78, z + s * .52, s > 0 ? 0 : Math.PI));
+  for (const f of [.3, .7]) { const px = x0 + (x1 - x0) * f; g.add(bx(.5, y - 6.4, .5, M.gran, px, 6.4, z)); g.add(bx(.62, .16, .62, M.band, px, y - .32, z)); }
+}
+function beast3(g, x, z, ry) {   // каменный зверь герба (медведь) на постаменте
+  const M = citMats(), p = new V3.Group(); p.add(bx(1.0, .9, 1.2, M.gran, 0, 0, 0)); p.add(bx(1.12, .16, 1.32, M.band, 0, .9, 0)); const S = M.statue;
+  const body = sh(new V3.Mesh(new V3.SphereGeometry(.42, 14, 10), S)); body.scale.set(1, 1.25, .95); body.position.set(0, 1.55, -.05); p.add(body);
+  const hd = sh(new V3.Mesh(new V3.SphereGeometry(.27, 12, 9), S)); hd.position.set(0, 2.12, .14); p.add(hd); const sn = sh(new V3.Mesh(new V3.SphereGeometry(.12, 10, 8), S)); sn.scale.set(1, .8, 1.2); sn.position.set(0, 2.05, .38); p.add(sn);
+  for (const s of [-1, 1]) { p.add(ball(.08, S, s * .18, 2.34, .1)); const leg = cyl(.1, .12, .55, 8, S, s * .2, 1.3, .3); p.add(leg); p.add(ball(.11, S, s * .2, 1.06, .38, .7)); const hl = sh(new V3.Mesh(new V3.SphereGeometry(.2, 10, 8), S)); hl.scale.set(.9, .7, 1.2); hl.position.set(s * .3, 1.18, .05); p.add(hl); }
+  p.position.set(x, 0, z); p.rotation.y = ry; g.add(p);
+}
+function citEntry(g, o) {   // от ворот: подъёмный пролёт у ворот, каменный мост на быке, барбакан на внешнем берегу, звери у входа
+  const M = citMats(), z0 = CIT.H + 1.55, zs = 16.5, zb = CMS, zb2 = zb + 2.2;
+  // каменный мост: настил, парапеты, бык с волнорезом, тёмные арки
+  g.add(bx(3.2, .3, zb - zs + .2, M.gran, 0, .45, (zs + zb) / 2)); g.add(bx(3.2, .04, zb - zs + .2, M.pave, 0, .75, (zs + zb) / 2));
+  for (const sx of [-1, 1]) { g.add(bx(.24, .55, zb - zs + .2, M.gran, sx * 1.6, .75, (zs + zb) / 2)); g.add(bx(.3, .1, zb - zs + .3, M.band, sx * 1.6, 1.3, (zs + zb) / 2)); for (const zz of [(zs + zb) / 2 - .62, (zs + zb) / 2 + .62]) g.add(plane(.95, .42, MT.black, sx * 1.62, .24, zz, sx * Math.PI / 2)); }
+  g.add(bx(3.3, .5, .55, M.gran, 0, -.05, (zs + zb) / 2)); for (const sx of [-1, 1]) { const cw = bx(.4, .5, .4, M.gran, sx * 1.75, -.05, (zs + zb) / 2); cw.rotation.y = Math.PI / 4; g.add(cw); }
+  // подъёмный пролёт: петли у ворот, цепи к надвратной башне
+  const L = zs - z0 + .1, br = new V3.Group(); br.add(bx(2.9, .2, L, M.planksI, 0, 0, L / 2)); for (const sx of [-1, 1]) br.add(bx(.12, .3, L, MT.woodD, sx * 1.4, .1, L / 2));
+  br.position.set(0, .55, z0); if (o.bridgeUp) br.rotation.x = -1.4; g.add(br);
+  for (const sx of [-1, 1]) { const ex = o.bridgeUp ? [sx * 1.35, .55 + L * .98, z0 + .25] : [sx * 1.35, .8, z0 + L - .1], s0 = [sx * 1.3, 4.6, z0 - .1], dx = ex[0] - s0[0], dy = ex[1] - s0[1], dz = ex[2] - s0[2], LL = Math.hypot(dx, dy, dz);
+    const ch = cyl(.035, .035, LL, 5, MT.iron, (s0[0] + ex[0]) / 2, (s0[1] + ex[1]) / 2, (s0[2] + ex[2]) / 2); ch.lookAt(new V3.Vector3(ex[0], ex[1], ex[2])); ch.rotateX(Math.PI / 2); g.add(ch); }
+  // барбакан: проездная арка между двумя башенками
+  const bz = zb + 1.1; g.add(bx(3.4, 4.0, 2.2, M.gran, 0, 0, bz)); g.add(bx(3.5, .22, 2.3, M.band, 0, 2.0, bz)); citMach(g, -1.7, zb2, 1.7, zb2, 0, 1, 4.15); citCren(g, -1.7, zb, 1.7, zb, 4.0, M.gran, .5);
+  for (const [zz, ry] of [[zb2 + .02, 0], [zb - .02, Math.PI]]) { g.add(plane(2.6, 3.0, M.white, 0, 1.5, zz + (ry ? -.005 : .005), ry)); g.add(plane(2.2, 2.75, MT.black, 0, 1.38, zz + (ry ? -.012 : .012), ry)); }
+  g.add(plane(1.4, 1.7, M.shield, 0, 4.9, zb2 + .25, 0)); g.add(pyramid(3.0, 1.6, citRoof(), 0, 4.1, bz, 2.0)); citSpire(g, 0, 5.7, bz, .7);
+  for (const sx of [-1, 1]) { citRound(g, sx * 2.25, bz + .2, 1.05, 5.6, { rh: 2.4, nw: 4, wa: .4, seg: 12, sp: .8, flag: true, belts: [2.2, 4.0] }); citTorch(g, sx * 1.35, 2.3, zb2 + .1); }
+  beast3(g, -2.4, zb2 + 1.3, 0); beast3(g, 2.4, zb2 + 1.3, 0);
+  g.add(bx(3.2, .04, 2.6, M.pave, 0, 0, zb2 + 1.3));
+}
+function citWell(g, x, z) { const M = citMats(); g.add(cyl(.62, .66, .7, 16, M.gran, x, .35, z)); g.add(cyl(.66, .66, .1, 16, M.band, x, .72, z)); g.add(cyl(.5, .5, .02, 16, M.water, x, .62, z));
+  for (const [dx, dz] of [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) g.add(bx(.1, 1.55, .1, MT.woodD, x + dx, .7, z + dz)); g.add(bx(1.2, .08, .08, MT.woodD, x, 1.75, z)); { const wb = cyl(.08, .08, 1.0, 8, MT.log, x, 1.5, z, { wrapU: 1 }); wb.rotation.z = Math.PI / 2; g.add(wb); }
+  const t = cone(.95, 1.0, 8, citRoof(), x, 2.25, z); t.rotation.y = Math.PI / 8; g.add(t); citSpire(g, x, 3.25, z, .4); g.add(cyl(.12, .1, .22, 8, MT.planksD, x + .2, 1.15, z)); }
+function cart3(g, x, z, ry) { const p = new V3.Group(); p.add(bx(1.4, .14, .8, MT.planks, 0, .48, 0)); for (const s of [-1, 1]) { p.add(bx(1.4, .26, .06, MT.planksD, 0, .62, s * .4)); const w = cyl(.36, .36, .07, 14, MT.woodD, -.2, .36, s * .47); w.rotation.x = Math.PI / 2; p.add(w); const hb = cyl(.07, .07, .09, 8, MT.iron, -.2, .36, s * .5); hb.rotation.x = Math.PI / 2; p.add(hb); }
+  for (const s of [-1, 1]) { const sh2 = bx(1.3, .06, .06, MT.woodD, 1.25, .35, s * .3); sh2.rotation.z = -.25; p.add(sh2); } sack3(p, -.25, 0, 1); p.children[p.children.length - 1].position.y += .55; sack3(p, .25, .1, 1); p.children[p.children.length - 1].position.y += .55;
+  p.position.set(x, 0, z); p.rotation.y = ry; g.add(p); }
+function tubTree(g, x, z) { const M = citMats(); g.add(cyl(.36, .3, .45, 12, MT.planksD, x, .225, z)); for (const y of [.08, .36]) g.add(cyl(.37, .33, .04, 12, MT.iron, x, y, z)); g.add(cyl(.05, .07, 1.0, 7, MT.barkD, x, .95, z));
+  for (const [dx, dy, dz, r] of [[0, 1.65, 0, .5], [.22, 1.45, .12, .36], [-.2, 1.5, -.1, .38], [.05, 1.95, -.05, .34]]) g.add(ball(r, dy > 1.7 ? MT.leaf2 : MT.leaf, x + dx, dy, z + dz)); }
+function citYardProps(g) { citWell(g, -3.0, 2.7); cart3(g, 3.0, 3.1, .35); for (const [x, z] of [[3.9, -1.2], [3.9, -.7], [3.45, -.95], [3.9, -.2]]) barrel(g, x, z); for (const [x, z, s] of [[-3.95, -1.3, .5], [-3.95, -.75, .45], [-3.4, -1.05, .4]]) crate3(g, x, z, s); sack3(g, -3.5, -.4, 1.1); sack3(g, -3.25, -.55, 1);
+  for (const [x, z] of [[-3.7, -3.6], [3.7, -3.6], [-1.9, 3.9], [1.9, 3.9]]) tubTree(g, x, z); }
+const texHull = () => ctex(256, 128, (g, w, h) => { const rn = rngS(99); for (let r = 0; r < 8; r++) { const k = .82 + rn() * .2; g.fillStyle = col3([118, 82, 50], k); g.fillRect(0, r * 16, w, 16); g.fillStyle = 'rgba(30,18,8,.55)'; g.fillRect(0, r * 16 + 14, w, 2); for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(40,24,10,.25)'; g.fillRect(rn() * w, r * 16 + 2 + rn() * 11, 14 + rn() * 30, 1); } }
+  for (const y of [0, h - 14]) { g.fillStyle = '#a8322a'; g.fillRect(0, y, w, 14); g.fillStyle = '#e8dcc0'; g.fillRect(0, y === 0 ? 11 : h - 14, w, 3); } for (let x = 0; x < w; x += 32) { g.fillStyle = 'rgba(30,30,34,.7)'; g.beginPath(); g.arc(x + 8, 64, 1.6, 0, 6.3); g.fill(); } });
+function hull3(L, W, D, mat) {   // лодка: корпус из поперечных сечений — острые нос и корма, борта с подъёмом к краям
+  const n = 18, m = 10, P = [], UV = [], I = [], top = [[], []];
+  for (let i = 0; i < n; i++) { const t = i / (n - 1), x = -L / 2 + L * t, sn = Math.sin(Math.PI * t), b = Math.max(.015, W / 2 * Math.pow(sn, .62)), d = D * (.55 + .45 * Math.pow(sn, .5)), ty = .14 * Math.pow(1 - sn, 1.6);
+    for (let j = 0; j <= m; j++) { const th = j / m * Math.PI, z = b * Math.cos(th), y = ty - d * Math.sin(th); P.push(x, y, z); UV.push(t * 2, j / m); } top[0].push(new V3.Vector3(x, ty, b)); top[1].push(new V3.Vector3(x, ty, -b)); }
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b2 = a + m + 1; I.push(a, b2, a + 1, a + 1, b2, b2 + 1); }
+  const geo = new V3.BufferGeometry(); geo.setAttribute('position', new V3.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new V3.Float32BufferAttribute(UV, 2)); geo.setIndex(I); geo.computeVertexNormals();
+  const G = new V3.Group(), hm = sh(new V3.Mesh(geo, mat)); G.add(hm);
+  for (const tp of top) { const tb = sh(new V3.Mesh(new V3.TubeGeometry(new V3.CatmullRomCurve3(tp), 24, .035, 5, false), MT.woodD)); G.add(tb); }
+  return G;
+}
+function citPier(g) {   // мостки на сваях с кнехтом и фонарём, лодка с банками и вёслами на верёвке, кувшинки на воде
+  const M = citMats(), xb = CMS, z = 6.5, L = 2.6, x0 = xb + .1, x1 = xb - L, dy = .34, cx = (x0 + x1) / 2;
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const px = x0 - .25 - i * .78; g.add(cyl(.065, .075, .9, 7, MT.barkD, px, dy - .45, z + s * .42, { wrapU: 1 })); g.add(cyl(.07, .07, .02, 7, MT.woodL, px, dy + .02, z + s * .42)); }
+  for (const s of [-1, 1]) g.add(bx(L, .1, .08, MT.woodD, cx, dy - .14, z + s * .42));
+  for (let k = 0; k < 7; k++) { const bz = z - .42 + .06 + k * .13, pl = bx(L - .02 * (k % 2), .045, .115, k % 3 === 1 ? MT.woodD : k % 2 ? MT.wood : MT.woodL, cx + (k % 2) * .01, dy - .04, bz); g.add(pl); }
+  g.add(cyl(.09, .11, .32, 10, MT.woodD, x1 + .2, dy + .16, z - .3)); g.add(ball(.1, MT.woodD, x1 + .2, dy + .33, z - .3, .6));
+  const coil = sh(new V3.Mesh(new V3.TorusGeometry(.13, .035, 6, 14), MT.rope)); coil.rotation.x = Math.PI / 2; coil.position.set(x0 - .5, dy + .03, z + .22); g.add(coil);
+  g.add(cyl(.035, .04, 1.3, 6, MT.woodD, x1 + .2, dy + .65, z + .35)); g.add(bx(.36, .05, .05, MT.woodD, x1 + .05, dy + 1.28, z + .35)); g.add(cyl(.02, .02, .14, 4, MT.iron, x1 - .08, dy + 1.2, z + .35));
+  g.add(bx(.14, .2, .14, MT.iron, x1 - .08, dy + .98, z + .35)); g.add(plane(.1, .14, MT.winN, x1 - .08, dy + 1.08, z + .42 + .001, 0)); (g.userData.fire = g.userData.fire || []).push([x1 - .08, dy + 1.08, z + .35, .7]);
+  // лодка у мостков
+  const hullM = (() => { const m = new V3.MeshLambertMaterial({ map: texHull(), side: V3.DoubleSide }); return m; })(), B = new V3.Group(), hl = hull3(2.3, .95, .36, hullM); B.add(hl);
+  for (const t of [-.42, .2]) B.add(bx(.18, .04, .78 * Math.pow(Math.sin(Math.PI * (t / 2.3 + .5)), .62), MT.planksD, t, -.04, 0));
+  B.add(bx(.5, .03, .3, MT.planksD, -.75, -.13, 0));
+  for (const s of [-1, 1]) { const oar = new V3.Group(); oar.add(cyl(.022, .022, 1.9, 6, MT.woodL, 0, 0, 0)); oar.add(bx(.14, .02, .4, MT.woodL, 0, -1.0, 0)); oar.children[0].rotation.x = 0; oar.rotation.z = Math.PI / 2; oar.rotation.y = s * .12; oar.position.set(.05, .1, s * .26); oar.children[1].position.set(0, -1.05, 0); oar.children[1].rotation.x = Math.PI / 2; B.add(oar); }
+  B.position.set(xb - 1.3, .16, z + 1.05); B.rotation.y = .06; g.add(B);
+  const rope = new V3.CatmullRomCurve3([new V3.Vector3(xb - 2.4, .3, z + 1.02), new V3.Vector3(xb - 2.55, .12, z + .7), new V3.Vector3(x1 + .2, dy + .22, z - .3)]); g.add(sh(new V3.Mesh(new V3.TubeGeometry(rope, 16, .015, 4, false), MT.rope)));
+  const rip = new V3.Mesh(new V3.RingGeometry(.0, 1, 28), new V3.MeshBasicMaterial({ color: 0xbfe0e8, transparent: true, opacity: .16, depthWrite: false })); rip.scale.set(1.35, .6, 1); rip.rotation.x = -Math.PI / 2; rip.position.set(xb - 1.3, .035, z + 1.05); g.add(rip);
+  const d = citFootSD(), rn = rngS(97); let n = 0; for (let k = 0; k < 600 && n < 34; k++) { const x = (rn() - .5) * 2 * CMS, zz = (rn() - .5) * 2 * CMS, c = CMS - CMR, ok = Math.hypot(Math.max(Math.abs(x) - c, 0), Math.max(Math.abs(zz) - c, 0)) < CMR - .5;
+    if (!ok || d(x, zz) < .6 || (Math.abs(x) < 2.2 && zz > 0) || Math.hypot(x - xb + 1, zz - z) < 2) continue; n++; const lp = new V3.Mesh(new V3.CircleGeometry(.22 + rn() * .12, 12, .3, 5.9), M.lily); lp.rotation.x = -Math.PI / 2; lp.rotation.z = rn() * 6; lp.position.set(x, .045, zz); g.add(lp); if (rn() < .35) { const f = cone(.07, .1, 6, M.lilyF, x + .05, .05, zz); g.add(f); } }
+}
+function citParts(o) {   // цитадель по частям — для сцены игры: сортировка с героем во дворе и чёткость снимков. N — север (зал, покои, совет, Огненная башня, переходы, северные башни), W/E — крылья, S — юг (ворота, южные башни), Y — двор, M — ров, мост, барбакан, причал
+  o = o || {}; CITO = o; const M = citMats(), H = CIT.H, C = CIT.C, T = CIT.T, roof = citRoof(), P = {}; for (const k of ['N', 'W', 'E', 'S', 'Y', 'M', 'B']) P[k] = new V3.Group();
+  const gateSkip = (x, z) => Math.abs(x) < 5.6 && z > 0;
+  citWing(P.S, -H, C, -2.2, H, { out: ['s'], yard: ['n'], roof, snow: o.snow, skip: gateSkip, chim: [[-8, 9]] });
+  citWing(P.S, 2.2, C, H, H, { out: ['s'], yard: ['n'], roof, snow: o.snow, skip: gateSkip, chim: [[8, 9]] });
+  citWing(P.N, -H, -H, -C, -C, { out: ['n'], yard: ['s'], roof, snow: o.snow, chim: [[-9, -9]] }); citWing(P.N, C, -H, H, -C, { out: ['n'], yard: ['s'], roof, snow: o.snow });
+  citWing(P.N, -C, -H, C, -C, { out: ['n'], yard: ['s'], h: 6.6, hg: 4.2, tall: true, roof, snow: o.snow, skip: (x, z) => Math.abs(x) < 3.6 && z < -10 });   // тронный зал — выше прочих, высокие окна во двор
+  for (const sx of [-1, 1]) citRound(P.N, sx * (C - .1), -C + .1, .6, 8.6, { belts: [6.8], nw: 3, win: false, rh: 2.2, seg: 12, sp: .7 });   // башенки по углам зала
+  citWing(P.W, -H, -C, -C, C, { out: ['w'], yard: ['e'], roof, snow: o.snow, chim: [[-9, 1.5]] }); citWing(P.E, C, -C, H, C, { out: ['e'], yard: ['w'], roof, snow: o.snow });
+  for (const x of [-3.1, 3.1]) { const bn = new V3.Mesh(new V3.PlaneGeometry(.85, 2.3), M.arms); bn.position.set(x, 3.0, -C + .04); P.N.add(bn); }   // знамёна тронного зала во двор
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) citCorner(sz > 0 ? P.S : P.N, sx, sz, o);
+  citGate(P.S, o); citFireTower(P.N, o); citBelfry(P.E, 9.0, -1.0, o); citYard(P.Y, o); citYardProps(P.Y); if (!o.noMoat) { citMoat(P.M, o); citEntry(P.B, o); citPier(P.M); }
+  for (const sx of [-1, 1]) citPassage(P.N, sx * 3.1, sx * 10.75, -12.6, 10.4);   // крытые переходы от Огненной башни к северным башням
+  for (const [x, z] of [[-6, H + .05], [6, H + .05]]) citTorch(P.S, x, 2.6, z); for (const [x, z] of [[-6, -H - .05], [6, -H - .05]]) citTorch(P.N, x, 2.6, z);
+  for (const z of [-6, 6]) { citTorch(P.E, H + .05, 2.6, z); citTorch(P.W, -H - .05, 2.6, z); }
+  if (o.ivy) { const rn = rngS(61); for (let i = 0; i < 40; i++) { const side = i % 4, t = (rn() - .5) * 2 * 8.5, hh = 2.2 + rn() * 2.2; const [x, z, ry] = side === 0 ? [t, H + .06, 0] : side === 1 ? [t, -H - .06, Math.PI] : side === 2 ? [H + .06, t, Math.PI / 2] : [-H - .06, t, -Math.PI / 2]; if (side === 0 && Math.abs(t) < 6) continue; (side === 0 ? P.S : side === 1 ? P.N : side === 2 ? P.E : P.W).add(plane(1.6 + rn() * 1.2, hh, M.ivy, x, hh / 2, z, ry)); }
+    for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let i = 0; i < 4; i++) { const a = Math.atan2(sz, sx) + (i - 1.5) * .45, r = CIT.TR * 1.1, hh = 3 + rn() * 3; (sz > 0 ? P.S : P.N).add(plane(1.7, hh, M.ivy, sx * T + Math.cos(a) * r, hh / 2, sz * T + Math.sin(a) * r, Math.PI / 2 - a)); } }
+  P.N.userData.h = 30; P.S.userData.h = 25; P.W.userData.h = 9; P.E.userData.h = 17; P.Y.userData.h = 4; P.M.userData.h = 2; P.B.userData.h = 8;
+  return P;
+}
+function citadel3(o) { const P = citParts(o), g = new V3.Group(); for (const k in P) { g.add(P[k]); for (const n of ['fire', 'smoke']) if (P[k].userData[n]) (g.userData[n] = g.userData[n] || []).push(...P[k].userData[n]); } g.userData.h = 30; return g; }
+// в игре: части по ключу (зима — снег, лето — плющ, поднят ли мост); строятся один раз на ключ, спрайт каждой части снимается отдельно
+const CITP = { k: '', P: null };
+function citKey() { const k = SEA.on ? SEA.k : -1; return (k === 2 && SEA.w > .5 ? 's' : k === 0 ? 'i' : '-') + (citBridgeUp() ? 'u' : 'd') + (S.gfire ? 'f' : '0'); }   // зима — снег (когда зима в силе), лето — плющ
+function citBridgeUp() { return !!(S.bridgeUp); }
+function citPart(k) { const key = citKey(); if (CITP.k !== key || !CITP.P || !CITP.P[k]) { CITP.P = citParts({ snow: key[0] === 's', ivy: key[0] === 'i', bridgeUp: key[1] === 'u', lit: key[2] === 'f' }); CITP.k = key; } const g = CITP.P[k]; CITP.P[k] = null; return g; }
 // ---- сцена: что стоит на земле и в каком порядке это рисовать ----
 const M3S = { sig: null, items: [], ready: false, off: false, al: {}, last: {}, lights: [], ents: [], inside: false, night: 0, dt: 0, shv: 0, lw: 0, mdl: new Map() };
 const BM3 = { izba: izba3, garden: garden3, bench: bench3, kennel: kennel3, forge: forge3, barn: barn3, fire: fire3, spikes: spikes3, pit: pit3, beacon: beacon3, tar: tar3, ward: ward3,
@@ -11770,19 +12215,21 @@ function m3Ring(it, R, N, F, Wl, T, fmax, pre, op) {   // пролёты одн�
       it.push({ id: 'Ws' + pre + tag + i, k: base + '|s', x: 0, y: 0, job, jk: base, shOnly: 1, cons, shmk: () => { const g = new V3.Group(); rg.forEach(([r0, r1], n) => wallArc(g, lvl, R, r0, r1, dmg, i * 3.7 + n + R)); const Wq = WALL3[lvl]; return { obj: g, box: arcBox(R, rg[0][0], rg[rg.length - 1][1], Wq.t + .25, Wq.h, .1) }; } }); }
   };
   for (let i = 0; i < N; i++) {
-    const j = WJ[i], A = Math.PI / 2 + i * TAU / N, lvl = clamp(Wl[i] || 1, 1, 5), q = F[i] / fmax(i), dmg = q < .4 ? 2 : q < .8 ? 1 : 0;
+    const j = WJ[i], A = Math.PI / 2 + i * TAU / N, w3 = v => v >= 7 ? 6 : clamp(v || 1, 1, 5), lvl = w3(Wl[i]), q = F[i] / fmax(i), dmg = q < .4 ? 2 : q < .8 ? 1 : 0;
     if (j && j.t >= 0) { const stone = j.f === 3 && j.to === 4, dis = stone && j.t < j.T * .4;   // стройка: старая стоит (или её разбирают), новая растёт
-      if (j.f > 0 && F[i] > 0 && (!stone || dis)) span(i, clamp(j.f, 1, 5), dmg, '', stone ? 'wd' + i : null);
-      if (!dis) span(i, clamp(j.to, 1, 5), 0, 'n', 'w' + i); }
+      if (j.f > 0 && F[i] > 0 && (!stone || dis)) span(i, w3(j.f), dmg, '', stone ? 'wd' + i : null);
+      if (!dis) span(i, w3(j.to), 0, 'n', 'w' + i); }
     else if (F[i] > 0) span(i, lvl, dmg, '', null);
     const tj = WJ['t' + i];
     if (T && i !== GATESLOT && !(pre === '' && isGateO(i)) && F[i] > 0 && (T[i] || (tj && tj.t >= 0))) { const W0 = T[i] ? twr(i) : { t: tj.tw, l: 1, b: 0 }, st = lvl >= 4, cp = { t: W0.t, l: W0.l, b: W0.b }; it.push({ id: 'T' + i, k: `T|${cp.t}|${cp.l}|${cp.b}|${st ? 1 : 0}|${i}|${N}`, x: Math.cos(A) * R, y: Math.sin(A) * R, sy: Math.sin(A) * R + (cp.t === 'bast' ? 1.2 : .7), mk: () => towerT(cp, st, A), tower: i, cons: T[i] ? null : 'wt' + i }); }
   }
 }
 function m3Build() {
-  const it = [], L = clamp(S.heart || 1, 1, 10), dm = roofOk() ? 0 : 1, R = RF;
-  it.push({ id: 'house', k: 'H|' + L + '|' + dm, x: 0, y: 0, sy: HUT - .02, mk: () => houseFull(L, dm), house: 1 });   // дом растёт с уровнем
-  if (S.bell) it.push({ id: 'bell', k: 'belfry|' + L, x: 0, y: 0, sy: HUT, mk: () => { const bg = belfry3(L), kk = houseCoreK(L); bg.position.y = belfryY(L) * (kk - 1) * .55; bg.position.z = houseCoreZ(L); return bg; }, bell: 1, bh: belfryY(L) * (1 + (houseCoreK(L) - 1) * .55) });   // звонница на крыше главного дома
+  const it = [], L = clamp(S.heart || 1, 1, HMAX), dm = roofOk() ? 0 : 1, R = RF;
+  if (L >= 11) { const ck = citKey(); for (const [k, sy, fl, hs] of [['M', -99, 1, 0], ['Y', -98, 1, 1], ['N', -CITG.C, 0, 1], ['W', CITG.C, 0, 1], ['E', CITG.C, 0, 1], ['S', CITG.H + 2.6, 0, 1], ['B', CITG.MS + 4.6, 0, 0]])   // цитадель по частям: ров и двор — плоско, под всеми; крылья — по своей кромке
+      it.push({ id: 'cit' + k, k: 'C|' + k + '|' + ck, x: 0, y: 0, sy, mk: () => citPart(k), house: hs || undefined, flat: fl || undefined, citp: k }); }
+  else it.push({ id: 'house', k: 'H|' + L + '|' + dm, x: 0, y: 0, sy: HUT - .02, mk: () => houseFull(L, dm), house: 1 });   // дом растёт с уровнем
+  if (S.bell && L < 11) it.push({ id: 'bell', k: 'belfry|' + L, x: 0, y: 0, sy: HUT, mk: () => { const bg = belfry3(L), kk = houseCoreK(L); bg.position.y = belfryY(L) * (kk - 1) * .55; bg.position.z = houseCoreZ(L); return bg; }, bell: 1, bh: belfryY(L) * (1 + (houseCoreK(L) - 1) * .55) });   // звонница на крыше главного дома
   it.push({ id: 'gtree', k: 'gtree', x: PL.tree.x, y: PL.tree.y, sy: PL.tree.y + 2.2, mk: () => gtree3() }, { id: 'gtreeC', k: 'gtreeC', x: PL.tree.x, y: PL.tree.y, sy: PL.tree.y + 2.3, mk: () => gtreeC3() });   // Древо-исполин: ствол и крона отдельно — крона просвечивает, когда герой под ней
   { const st = S.winch ? 2 : S.bucket ? 1 : 0; it.push({ id: 'well', k: 'well|' + st, x: WELL.x, y: WELL.y, sy: WELL.y + .55, mk: () => well3(st) }); }
   for (const k in S.bld) { const b = S.bld[k], q = plotPos(k), rt = realT(b), B0 = BLD[rt], f = BM3[rt]; if (!q || !f || !B0) continue; const lv = Math.min(b.lvl, LV3[rt] ? 3 : 2), st = bldSt(b), low = rt === 'pit' || rt === 'tar', ru = b.ruin ? 1 : 0;   // стройка снимается как будущая постройка
@@ -11836,9 +12283,9 @@ function m3Scene(dt) {   // раз в кадр: обновить список, �
   for (const it of M3S.items) { if (it.job) { m3Need(it.jk, it.job); const s = M3.cache.get(it.k); if (s) s.t = M3.frame; } else { const mk = it.mk; m3Need(it.k, () => m3Shoot(mk())); } }
   if (!M3S.ready && M3.primed && !M3.q.length) M3S.ready = true;
   m3SunTick(); m3LightTick(); M3S.lw = M3.noRel ? 0 : clamp(.5 - SUN.dx * .553, 0, 1) * clamp(1 - (SUN.night - .45) / .3, 0, 1);   // доля утреннего (восточного) света
-  const h = S.hero, t = S.t; M3S.dt = dt; M3S.inside = inHut(h.x, h.y) && hutOpen(); M3S.lights.length = 0;
+  const h = S.hero, t = S.t; M3S.dt = dt; M3S.inside = inHut(h.x, h.y) && hutOpen() && !S.hf; M3S.lights.length = 0;
   M3S.night = t < 40 ? .62 * (1 - t / 40) : t < EVENING ? 0 : t < NIGHT ? .8 * (t - EVENING) / (NIGHT - EVENING) : .86;
-  M3S.ents.length = 0; if (!S.hw) M3S.ents.push([sx(h.x), sy(h.y) - TS * .45, h.y, 1]);   /* на стене героя ничто не заслоняет */ for (const m of mons) if (!m.dead && !m.air && hostile(m) && inView(m.x, m.y, 40)) M3S.ents.push([sx(m.x), sy(m.y) - TS * .4, m.y, 0]);
+  M3S.ents.length = 0; if (!S.hw && !S.hf) M3S.ents.push([sx(h.x), sy(h.y) - TS * .45, h.y, 1]);   /* на стене героя ничто не заслоняет */ for (const m of mons) if (!m.dead && !m.air && hostile(m) && inView(m.x, m.y, 40)) M3S.ents.push([sx(m.x), sy(m.y) - TS * .4, m.y, 0]);
 }
 function m3Shadows() {   // тени построек и стен
   if (!FB.big && (SHW.sig !== M3S.sig || SHW.made !== M3.made || (SHW.shv !== M3S.shv && (!M3S.shpend || M3.frame - SHW.at > 900)))) { SHW.sig = M3S.sig; SHW.made = M3.made; SHW.shv = M3S.shv; SHW.at = M3.frame; shwBuild(M3S.items, m3Spr); FB.big = 1; }   // слой теней — не в одном кадре с другим тяжёлым   // пересъём под солнце — одной пачкой, когда готовы все видимые
@@ -11866,7 +12313,13 @@ function m3DrawItem(e) {
     if (!hutOpen()) { const dX = sx(0), dY = sy(HUT) - TS * .6, kk = TS; cx.strokeStyle = `rgba(130,205,255,${.6 + .3 * Math.sin(simTime * 3)})`; cx.lineWidth = 1.8; cx.beginPath(); cx.moveTo(dX - kk * .34, dY); cx.lineTo(dX - kk * .13, dY - kk * .12); cx.lineTo(dX, dY + kk * .05); cx.lineTo(dX + kk * .17, dY - kk * .1); cx.lineTo(dX + kk * .34, dY); cx.stroke(); }
     if (S.t < EVENING + 30 && hutOpen() && S.heart <= 2) { const bx2 = sx(.75), by = sy(HUT + .12) + Math.sin(simTime * 2) * 1.2; cx.fillStyle = '#5a4a30'; ell(bx2, by + 2, TS * .18, TS * .08); cx.fill(); cx.fillStyle = '#7d7f82'; ell(bx2, by, TS * .12, TS * .07); cx.fill(); cx.beginPath(); cx.moveTo(bx2 + TS * .1, by); cx.lineTo(bx2 + TS * .22, by - TS * .05); cx.lineTo(bx2 + TS * .17, by); cx.lineTo(bx2 + TS * .22, by + TS * .05); cx.fill(); }
     if (S.lit && u.smoke && Math.random() < g * 7) { const p = u.smoke[0]; parts.push({ x: p[0], y: p[1], vx: rnd(.1, .3), vy: -rnd(.3, .6), life: 2.5, max: 2.5, col: 'rgba(160,160,165,.45)', size: .2, g: 0, smoke: 1 }); }
-  } else if (it.b) {
+  }
+  if (it.citp === 'N' && S.gfire) {   // Великий огонь: живое пламя над чашей ночью, днём — дымок
+    const X = sx(FTC.x), Y = sy(FTC.y) - TS * KZ * (FTH + 2.2);
+    if (gfireOn()) { drawFlame(X, Y, TS * 3.2, 7.7); drawFlame(X - TS * .5, Y + TS * .1, TS * 2.2, 3.1); drawFlame(X + TS * .55, Y + TS * .05, TS * 2.4, 5.3); if (Math.random() < g * 14) parts.push({ x: FTC.x + rnd(-.8, .8), y: FTC.y - FTH * KZ - 2.6, vx: rnd(-.5, .5), vy: -rnd(1.2, 2.4), life: 1.1, max: 1.1, col: '#ffb050', size: .06, g: 0 }); }
+    else if (Math.random() < g * 2.5) parts.push({ x: FTC.x + rnd(-.4, .4), y: FTC.y - FTH * KZ - 2.4, vx: rnd(.1, .3), vy: -rnd(.3, .6), life: 3, max: 3, col: 'rgba(150,150,155,.4)', size: .3, g: 0, smoke: 1 });
+  }
+  if (it.b) {
     const b = it.b, ty = b.type;
     if (ty === 'fire' && lit) drawFlame(sx(it.x), sy(it.y) - TS * .08, TS * .85, it.x * 1.3 + it.y);
     if (ty[0] === '~') { /* стройка: печь ещё не топят */ } else if (u.smoke && (DAYSMOKE[ty] ? S.t < EVENING && S.t > 30 : S.t >= EVENING - 40 || S.t < 50) && Math.random() < g * (DAYSMOKE[ty] ? 5 : 2.2)) { const p = u.smoke[0]; parts.push({ x: it.x + p[0], y: it.y + p[1], vx: rnd(.1, .3), vy: -rnd(.3, .55), life: 2.2, max: 2.2, col: 'rgba(160,160,165,.4)', size: .16, g: 0, smoke: 1 }); }
@@ -11911,7 +12364,7 @@ function frame(now) {
   }
   shake = clamp(shake - dt * 2.2, 0, 1);   // толпа бьёт разом — тряска не копится выше обычной (иначе экран ходил ходуном, а земля перерисовывалась каждый кадр)
   shX = (Math.random() - .5) * shake * 10; shY = (Math.random() - .5) * shake * 10;
-  { const hh = S.hero, hut = S.zone === 'pocket' && inHut(hh.x, hh.y); let zt = S.zone !== 'pocket' ? 1 : hut ? ZOOM_HUT * clamp(3 / (HUT + .6), .8, 1) : inMeja(hh.x, hh.y) ? ZOOM_MEJA : 1;   // большой дом — камера отходит, чтобы были видны комнаты
+  { const hh = S.hero, hut = S.zone === 'pocket' && inHut(hh.x, hh.y) && !S.hf; let zt = S.zone !== 'pocket' ? 1 : S.hf ? .62 : hut ? ZOOM_HUT * clamp(3 / (HUT + .6), .8, 1) : inMeja(hh.x, hh.y) ? ZOOM_MEJA : 1;   // большой дом — камера отходит, чтобы были видны комнаты
     if (running && !paused) {   // бой: когда рядом толпа или вожак, камера немного отъезжает; стихло — возвращается
       CAMF.t -= dt; CAMF.on -= dt;
       if (CAMF.t <= 0) { CAMF.t = .4; let n = 0, boss = 0; for (const m of mons) { if (m.dead) continue; const d = Math.hypot(m.x - hh.x, m.y - hh.y); if (d > 12) continue; if (m.boss) boss = 1; if (d < 9 && (hostile(m) || (m.lh && m.st && m.st !== 'idle' && m.st !== 'flee' && m.st !== 'hide' && m.st !== 'lurk'))) n++; } if (n >= 4 || boss) CAMF.on = 3.5; }
@@ -11954,10 +12407,10 @@ function render(dt) {
     if (M3.ok && !M3.fail && !M3S.off) m3Scene(dt);
     const d3 = use3D();   // постройки и стены — объёмные спрайты; пока не готовы или выключены — плоский вид
     terBegin(); drawGround(); { const tl = TLIFT; TLIFT = 0; drawMountain(); TLIFT = tl; } drawMeja(); drawSoot(); drawStains(dt); drawPrints(dt); treeShadows(); drawPlaceDecor(d3); drawPlots(); drawTwrSpots(); drawSpk(); drawNodes(); if (d3) m3Shadows(); else { fireShadows2D(); drawBuildings(); consOverlay2D(); } drawCamp(); drawBell(true); treeTrunks(); drawFence(d3); drawTraps(d3);
-    const inside = inHut(h.x, h.y) && hutOpen();
+    const inside = inHut(h.x, h.y) && hutOpen() && !S.hf;
     if (!d3 || inside) drawHutBase(inside);
     drawTraces(); drawTele(); drawCorpses(dt); drawCrit(0, dt); terEnd();
-    const list = mons.filter(m => !m.air).concat([{ hero: 1, y: h.y + (S.hw && d3 ? .9 : 0) }, { merch: 1, y: MERCH.y }], S.allies.map(a => { const up = d3 ? towerLift(a) : 0; return { al: a, y: up ? a.y + .72 : a.y, up }; }), S.dogs.map(d => ({ dg: d, y: d.y })));
+    const list = mons.filter(m => !m.air).concat([{ hero: 1, y: h.y + (S.hf ? 60 : S.hw && d3 ? .9 : 0) }, { merch: 1, y: MERCH.y }], S.allies.map(a => { const up = d3 ? towerLift(a) : 0; return { al: a, y: up ? a.y + .72 : a.y, up }; }), S.dogs.map(d => ({ dg: d, y: d.y })));
     if (!d3 && inView(PL.tree.x, PL.tree.y, 700)) list.push({ gt: 1, y: PL.tree.y + 2.2 });
     if (S.drg) { list.push({ drgn: 1, y: S.drg.st ? S.drg.y : EGGP.y }); if (S.drg.st >= 3) list.push({ drgn: 2, y: MLAIR.y + 1.9 }); }
     if (d3) m3Visible(list);
