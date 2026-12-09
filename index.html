@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.82</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.83</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -6089,17 +6089,34 @@ function drawAlly(a) {
   cx.font = `${Math.round(k * .34)}px system-ui`; cx.textAlign = 'center'; cx.fillStyle = 'rgba(0,0,0,.6)'; cx.fillText(a.name, X + 1, Y - k * .58 + 1); cx.fillStyle = '#e8f0ff'; cx.fillText(a.name, X, Y - k * .58);
   if (a.hp < a.maxhp) { const bw = k * .8; cx.fillStyle = 'rgba(0,0,0,.6)'; cx.fillRect(X - bw / 2, Y - k * .5, bw, 3); cx.fillStyle = '#5ac46a'; cx.fillRect(X - bw / 2, Y - k * .5, bw * Math.max(0, a.hp / a.maxhp), 3); }
 }
+// ---- гоблины кадрами из Blender (атлас cr, вид сверху, морда на восток): шаг _b0…_b7 по фазе, стойка _b8, удар _a1…_a5; кадра нет — рисуем paintMan ----
+const GOBF = { gob_war: .5, gob_gath: .5, gob_sling: .5, gob_guard: .5, gob_scout: .5, gob_shaman: .5, gob_hunter: .5, gob_doped: .5, gob_torch: .5, gob_rider: 1.2, hob: .9, gob_chief: 1 };   // длина шага, клетки
+const GTF = { b0: [.06, .17], b1: [.04, .16], b2: [.02, .16], b3: [.04, .16], b4: [.06, .17], b5: [.09, .17], b6: [.1, .17], b7: [.09, .17], b8: [.06, .17], a0: [.06, .17], a1: [-.12, .16], a2: [-.25, .14], a3: [.39, .13], a4: [.44, .11], a5: [.23, .15] };   // где огонь факела в кадре gob_torch: вперёд, вправо от опоры (клетки, снято с атласа)
+const gobKey = m => m.kind === 'hob' && m.boss === 1 ? 'gob_chief' : m.torch && m.kind === 'gob_war' ? 'gob_torch' : m.kind;
+function gobB8(m) { if (!CRT.ok || !OBJ.vis || !GOBF[m.kind]) return null; return CRT.spr[gobKey(m) + '_b8'] || null; }
+function gobDraw(m, G, X, Y, k, MA, at, hq, fl, sc) {
+  const key = gobKey(m), sp = CRT.spr, b8 = sp[key + '_b8']; let f = 'b8';
+  if (at !== null && at !== undefined && !m.corpse) f = at < 0 ? (at < -.5 ? 'a1' : 'a2') : at < .35 ? 'a3' : at < .7 ? 'a4' : 'a5';
+  else if (!m.corpse && clamp(G.v * 1.5, 0, 1) > .15) { const u = (m.anim || 0) / (GOBF[key] || .5); f = 'b' + (Math.floor((u % 1 + 1) % 1 * 8) % 8); }
+  const q = sp[key + '_' + f] || b8; m._gf = sp[key + '_' + f] ? f : 'b8'; m._gff = FRAME;
+  cx.save(); cx.translate(X, Y); cx.rotate(MA); if (hq) cx.translate(-hq * k * .05, 0); if (sc !== 1) cx.scale(sc, sc);
+  crPut(fl ? CRT.wh : CRT.im, q, k / CRT.D);
+  if (m.mut) { cx.strokeStyle = 'rgba(130,220,255,.8)'; cx.lineWidth = 2; circ(0, 0, k * Math.max(b8[2], b8[3]) / CRT.D * .5); cx.stroke(); }
+  cx.restore();
+}
 function drawHum(m, sp, G, X, Y, k, fl) {   // гоблины, орки, скелеты, Бранд, стёртые
-  const o = HUM[m.kind], hq = fl ? clamp(m.hit / .15, 0, 1) : 0, MA = G.ba;
+  const o = HUM[m.kind], hq = fl ? clamp(m.hit / .15, 0, 1) : 0, MA = G.ba, gb = gobB8(m), gsc = gb && m.boss && !m.corpse ? 1 / BOSSK[m.boss - 1] : 1;   /* вожака общий цикл рисует крупнее; кадр вождя уже в натуральную величину */
   const rw = !m.corpse && reflWant(m.x, m.y);
-  softShadow(X, Y, k * .34 * o.sc, k * .23 * o.sc, .5, rw);
+  if (gb) { const r = k * Math.max(gb[2], gb[3]) / CRT.D * .42 * gsc; softShadow(X, Y, r, r * .68, .5, rw); } else softShadow(X, Y, k * .34 * o.sc, k * .23 * o.sc, .5, rw);
   if (m.st === 'wind' || m.st === 'roar') { cx.strokeStyle = `rgba(255,70,50,${.5 + .4 * Math.sin(simTime * 25)})`; cx.lineWidth = 2; circ(X, Y, k * ((sp.aoe || sp.rad || .3) + .3)); cx.stroke(); }
   const sw = m.st === 'wind' ? clamp(1 - m.t / (sp.wind || .3), 0, 1) : 0, at = m.st === 'wind' ? sw - 1 : G.lun > 0 ? 1 - G.lun / .16 : null;
   if (G.al > 0 && m.lh && !m.wv && !m.boss && !m.corpse) { cx.font = `bold ${Math.round(k * .44)}px system-ui`; cx.textAlign = 'center'; cx.fillStyle = `rgba(255,214,90,${clamp(G.al / .25, 0, 1)})`; cx.fillText('!', X, Y - k * (.45 * o.sc + .35) - (.6 - G.al) * k * .3); }
   const rf = reflBegin(rw, X, Y, Math.min(2.6, 1.5 * Math.max(1, o.sc)), .5 * Math.max(1, o.sc) + .05);
+  if (gb) gobDraw(m, G, X, Y, k, MA, at, hq, fl, gsc); else {
   if (o.wolf) { cx.save(); cx.translate(X, Y); cx.rotate(MA); setLight(MA); quad({ L: .95, Wd: .4, col: fl ? '#fff' : '#6e6e68', back: '#5a5a54', hr: .17, ears: .9, snout: '#5a5a54', leg: '#4e4e4a', tail: .22, tailL: .38, eye: '#ffcc40', anim: m.anim || 0 }, G, m); cx.restore(); }
   { const oo = Object.assign({}, o, m.look || {}, { step: Math.sin((m.anim || 0) * 9) * clamp(G.v * 1.5, 0, 1), at, sw: 0, flash: fl, mut: m.mut, hd: G.la, rc: hq, br: Math.sin(simTime * 1.9 + G.br), lean: clamp(G.v / 4, 0, 1) * .5 });
     if (!manCached(m, X, Y, k, MA, oo)) paintMan(cx, X, Y, k, MA, oo); }
+  }
   if (m.kind === 'erased') {
     cx.save(); cx.translate(X, Y); cx.rotate(MA); const s0 = k * o.sc, pl = .55 + .35 * Math.sin(simTime * 3 + m.wob);
     cx.strokeStyle = `rgba(168,220,255,${pl})`; cx.lineWidth = 1.3; for (const [a0, a1] of [[-.1, -.28], [.05, .3], [-.12, .2]]) { cx.beginPath(); cx.moveTo(0, a0 * s0); cx.lineTo(-s0 * .12, a1 * s0); cx.lineTo(s0 * .05, a1 * s0 * 1.1); cx.stroke(); }
@@ -8544,9 +8561,10 @@ function drawFloats() {   // всплывающие числа: урон под�
     cx.fillStyle = f.c; cx.fillText(f.t, X, Y); }
 }
 // <<< GFXFX
-function monTag(m) {   // факельщик: огонёк над головой
-  const X = sx(m.x), Y = sy(m.y);
-  if (m.torch) drawFlame(X + TS * .28, Y - TS * .55, TS * .34, m.x * 3 + m.y, { glow: .8 });
+function monTag(m) {   // факельщик: огонёк на конце факела (в кадрах из Blender — там, где факел в этом кадре), иначе над головой
+  if (!m.torch) return; const g = m.g, X = sx(m.x + (g ? g.ox : 0)), Y = sy(m.y + (g ? g.oy : 0)), p = m._gff === FRAME && GTF[m._gf];
+  if (p) { const a = g ? g.ba : m.a, ca = Math.cos(a), sa = Math.sin(a); drawFlame(X + (ca * p[0] - sa * p[1]) * TS, Y + (sa * p[0] + ca * p[1] + .05) * TS, TS * .26, m.x * 3 + m.y, { glow: .8 }); }
+  else drawFlame(X + TS * .28, Y - TS * .55, TS * .34, m.x * 3 + m.y, { glow: .8 });
 }
 function bossTag(m) {   // вожак: имя и здоровье, поверх ночной темноты
   if (!inView(m.x, m.y, 60)) return; const X = sx(m.x), Y = sy(m.y), w = TS * 2, q = clamp(m.hp / m.maxhp, 0, 1), y0 = Y - TS * (.55 + BOSSK[m.boss - 1] * (SP[m.kind].rad || .3) * 1.2);
