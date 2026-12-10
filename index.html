@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.84</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.85</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -7591,8 +7591,8 @@ function tupRect(gl, r, m) {   // одна заливка прямоугольн
     try { createImageBitmap(GC.cv, x, y, w, h).then(b => { e.b = b; }, () => { e.bad = 1; }); } catch (er) { e.bad = 1; } e.c = performance.now() - t0; return; }
   if (m === 'bm') m = TUP.sm;
   if (m === 'id') { const d = GC.g.getImageData(x, y, w, h); if (!tupCopy(gl, x, y, w, h, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d))) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, d); tupLive('id', performance.now() - t0); return; }
-  const tall = h >= w, cpu = GC.cv.cpu ? 1 : 0, key = (tall ? 'sv' : 'sh') + cpu; let c = TER[key]; if (!c) { c = TER[key] = document.createElement('canvas'); c.width = c.height = 1; c.g = c.getContext('2d', cpu ? { alpha: false, willReadFrequently: true } : { alpha: false }); }
-  if (c.width < w || c.height < h) { c.width = Math.max(c.width, w + (tall ? 16 : 0)); c.height = Math.max(c.height, h + (tall ? 0 : 16)); c.g = c.getContext('2d', cpu ? { alpha: false, willReadFrequently: true } : { alpha: false }); }
+  const cpu = GC.cv.cpu ? 1 : 0, key = 'sc' + cpu; let c = TER[key]; if (!c) { c = TER[key] = document.createElement('canvas'); c.width = c.height = 1; c.g = c.getContext('2d', cpu ? { alpha: false, willReadFrequently: true } : { alpha: false }); }   /* один холст на все полосы (было четыре, только росли: 42 МБ); без дела 2 с — сжимается (tupFlush) */
+  if (c.width < w || c.height < h || c.width * c.height > 2 * (w + 16) * (h + 16)) { c.width = w + 16; c.height = h + 16; c.g = c.getContext('2d', cpu ? { alpha: false, willReadFrequently: true } : { alpha: false }); } TER.scT = performance.now();   /* по размеру полосы: не больше вдвое */
   c.g.drawImage(GC.cv, x, y, w, h, 0, 0, w, h);
   gl.pixelStorei(gl.UNPACK_ROW_LENGTH, c.width); if (!tupCopy(gl, x, y, w, h, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, c))) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
   tupLive('cv', performance.now() - t0);
@@ -7610,6 +7610,7 @@ function tupLive(m, ms) {   // время заливок на ходу по сп
 }
 function tupFlush(gl) {   // готовые картинки — в текстуру по порядку; устаревшие (подложку уже залили целиком или место перезалито) — выбросить; не снялась — залить как обычно
   const P = TUP.pend; let n = 0;
+  if (TER.scT && performance.now() - TER.scT > 2000) { TER.scT = 0; for (const k of ['sc0', 'sc1']) { const c = TER[k]; if (c && c.width > 1) { c.width = c.height = 1; c.g = c.getContext('2d'); } } }   /* земля стоит — холст полос сжать */
   while (P.length && (P[0].b || P[0].bad || P[0].gen !== TUP.gen)) { const e = P.shift();
     if (e.gen === TUP.gen) { if (e.b) { const t0 = performance.now(), b = e.b; if (!tupCopy(gl, e.r[0], e.r[1], b.width, b.height, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b))) gl.texSubImage2D(gl.TEXTURE_2D, 0, e.r[0], e.r[1], gl.RGBA, gl.UNSIGNED_BYTE, b); n++; tupLive('bm', e.c + performance.now() - t0); } else tupRect(gl, e.r, TUP.sm); }
     if (e.b && e.b.close) e.b.close(); }
@@ -7777,15 +7778,21 @@ function objPlace(id, P, base) {
   const [im, q] = g0, f = TS / ((OBJ.Dc && OBJ.Dc[q[0]]) || OBJ.D); cx.drawImage(im, q[1], q[2], q[3], q[4], sx(P.x) - q[5] * f, sy(P.y) - q[6] * f, q[3] * f, q[4] * f); return !base;
 }
 // ---- звери из Blender (вид сверху): тело с лапами — 8 кадров шага и стойка; голова и хвост крутятся отдельно, как в нарисованных ----
-const CRT = { ok: false, D: 128, spr: null, im: null, wh: null };
+const CRT = { ok: false, D: 128, spr: null, im: null, wh: { white: 1 }, whc: null };   /* wh — только метка «белая вспышка»; сама белая копия атласа (whc, 33 МБ) делается лишь для старого рендера, по первой надобности */
 const CRQ = { rabbit: [.55, .34, .05], jackal: [.8, .32, .35], hyena: [.9, .42, .28], wolf: [.95, .4, .4], hound: [1.15, .5, .35], boar: [1, .58, .12], bear: [1.6, .95, 0], tiger: [1.8, .72, .7] };
 function crLoad() {
   try { const x = new XMLHttpRequest(); x.open('GET', 'obj/cr.json'); x.responseType = 'text'; x.onload = () => { let m; try { m = JSON.parse(x.response); } catch (e) { return; } if (!m || !m.spr) return;
-    const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-      CRT.D = m.D; CRT.spr = m.spr; CRT.im = im; CRT.wh = c; CRT.ok = true; toBm(im, b => { CRT.im = b; }); toBm(c, b => { CRT.wh = b; c.width = c.height = 0; }); }; im.src = 'obj/cr.webp'; }; x.send(); } catch (e) { }
+    const im = new Image(); im.onload = () => { CRT.D = m.D; CRT.spr = m.spr; CRT.im = im; CRT.ok = true; toBm(im, b => { CRT.im = b; }); }; im.src = 'obj/cr.webp'; }; x.send(); } catch (e) { }
 }
+function crWhite() {   /* белая копия атласа для вспышки в старом рендере; новый красит белым сам */
+  if (CRT.whc) return CRT.whc; if (!CRT.ok || !CRT.im) return null;
+  const c = document.createElement('canvas'); c.width = CRT.im.width; c.height = CRT.im.height; const g = c.getContext('2d'); g.drawImage(CRT.im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  CRT.whc = c; toBm(c, b => { if (CRT.whc === c) { CRT.whc = b; c.width = c.height = 0; } else b.close(); }); return c;
+}
+function crWhiteFree() { const w = CRT.whc; if (!w) return; CRT.whc = null; if (w.close) w.close(); else w.width = w.height = 0; }
 function crPut(im, q, s) {
-  if (cx.glx && im === CRT.wh && CRT.im) { cx.sil = 1; cx.drawImage(CRT.im, q[0], q[1], q[2], q[3], -q[4] * s, -q[5] * s, q[2] * s, q[3] * s); cx.sil = 0; return; }   // новый рендер: белая вспышка — сама картинка сплошным белым, без белой копии атласа
+  if (im === CRT.wh) { if (cx.glx && CRT.im) { cx.sil = 1; cx.drawImage(CRT.im, q[0], q[1], q[2], q[3], -q[4] * s, -q[5] * s, q[2] * s, q[3] * s); cx.sil = 0; if (CRT.whc) crWhiteFree(); return; }   // новый рендер: белая вспышка — сама картинка сплошным белым, без белой копии атласа (а прежняя копия от старого рендера отпускается)
+    im = crWhite(); if (!im) return; }
   cx.drawImage(im, q[0], q[1], q[2], q[3], -q[4] * s, -q[5] * s, q[2] * s, q[3] * s);
 }
 function crDraw(m, G, k, an, fl) {
@@ -11058,7 +11065,7 @@ function m3Load() {   // библиотека грузится после ста
   const next = () => { const u = list.shift(); if (!u) { M3.fail = true; M3.loading = false; M3.why = 'библиотека не загрузилась'; return; } const s = document.createElement('script'); s.src = u; s.async = true; s.onload = () => window.THREE ? go() : next(); s.onerror = next; document.head.appendChild(s); };
   next();
 }
-const m3Dens = () => QMODE === 'max' ? Math.round(clamp(BASE_TS * 1.4 * 1.15 * Math.min(3, window.devicePixelRatio || 1), 64, 144)) : Math.round(clamp(BASE_TS * 1.18 * Math.min(3, window.devicePixelRatio || 1), 48, 96));   // точек на клетку: «Максимальная» снимает с запасом под самое близкое увеличение
+const m3Dens = () => QMODE === 'max' ? Math.round(clamp(BASE_TS * 1.4 * 1.15 * Math.min(3, window.devicePixelRatio || 1), 64, 115)) : Math.round(clamp(BASE_TS * 1.18 * Math.min(3, window.devicePixelRatio || 1), 48, 96));   // точек на клетку: «Максимальная» снимает с запасом под самое близкое увеличение, но не больше 115 (было 142 при 3× — снимки построек брали до 670 МБ)
 const m3IsLost = () => M3.ok && (M3.lost || !M3.r || (M3.r.getContext && M3.r.getContext().isContextLost()));
 function m3Revive() {   // графическая память сброшена (или сменилась чёткость съёмки): собрать съёмку заново, всё снятое — переснять
   try { if (M3.r) M3.r.dispose(); } catch (e) { }
@@ -11200,8 +11207,7 @@ function m3Pump(ms) {   // снимать модели из очереди, по
   }
   if (n) M3.ms += performance.now() - t0;
   if (!M3.q.length) M3.primed = true;
-  if (QMODE === 'max') { }   // «Максимальная»: снятое не выбрасывается
-  else if (M3.frame % 600 === 0 || (M3.frame === M3.sweep && !M3.q.length)) { const old = M3.frame === M3.sweep ? 200 : 1500; for (const [k, s] of M3.cache) if (M3.frame - s.t > old) { m3Free(s); M3.cache.delete(k); } }
+  if (M3.frame % 600 === 0 || (M3.frame === M3.sweep && !M3.q.length)) { const old = M3.frame === M3.sweep ? 200 : 1500;   /* и на «Максимальной»: нужное (посёлок рядом) освежается каждый кадр, а прежние виды построек — до улучшения, другой сезон Цитадели (250 МБ) — раньше копились там навсегда */ for (const [k, s] of M3.cache) if (M3.frame - s.t > old) { m3Free(s); M3.cache.delete(k); } }
   else if (M3.frame === M3.sweep) M3.sweep += 120;   // очередь ещё не пуста — убрать старое чуть позже
 }
 function m3Put(s, wx, wy, a) { const k = TS / s.S; if (a < 1) cx.globalAlpha = a; cx.drawImage(s.cv, sx(wx) - s.ox * k, sy(wy) - s.oy * k, s.w * k, s.h * k); if (a < 1) cx.globalAlpha = 1; }
@@ -12317,9 +12323,26 @@ function m3SunTick() {   // солнце сдвинулось на шаг — т
     try { m3Reshadow(it); } catch (e) { s.sh.st = M3.sstep; M3.why = String(e && e.stack || e); } M3S.shv++; did = 1; }
   M3S.shpend = pend;
 }
+function m3Away(now, hx, hy, R) {   /* снимки построек, к которым герой не подходил ближе межи + 60 клеток 20 с, отпускаются (вдали от дома на «Максимальной» они держали 400–670 МБ); слой теней посёлка — тоже */
+  const away = Math.hypot(hx, hy) > R + 60; if (!away) M3S.awayT = 0; else if (!M3S.awayT) M3S.awayT = now;
+  M3S.away = !!(M3S.awayT && now - M3S.awayT > 20000);
+  if (M3S.away && SHW.cv && SHW.cv.width) { SHW.cv.width = SHW.cv.height = 0; if (SHW.tmp) SHW.tmp.width = SHW.tmp.height = 0; SHW.sig = null; if (typeof SHS !== 'undefined') SHS.ok = false; }
+  if (M3.frame % 60) return; const NT = M3S.nt, keep = new Set();
+  for (const it of M3S.items) { const gk = it.job ? it.jk : it.k; if (now - (NT.get(gk) || 0) < 20000) keep.add(gk); }
+  let n = 0;
+  for (const it of M3S.items) { const gk = it.job ? it.jk : it.k; if (keep.has(gk) || !M3.cache.has(gk)) continue;
+    if (it.job) { for (const [k, s] of M3.cache) if (k === gk || k.startsWith(gk + '|')) { try { m3Free(s); } catch (e) { } M3.cache.delete(k); n++; } }
+    else { const s = M3.cache.get(gk); try { m3Free(s); } catch (e) { } M3.cache.delete(gk); n++; } }
+  if (n) { M3S.awayN = (M3S.awayN || 0) + n; jrEv('снимки построек вдали отпущены: ' + n); }
+}
 function m3Scene(dt) {   // раз в кадр: обновить список, заказать недостающие спрайты, положить тени
   const sig = m3Sig(); if (sig !== M3S.sig) { M3S.sig = sig; m3Build(); M3.sweep = M3.frame + 240; }
-  for (const it of M3S.items) { if (it.job) { m3Need(it.jk, it.job); const s = M3.cache.get(it.k); if (s) s.t = M3.frame; } else { const mk = it.mk; m3Need(it.k, () => m3Shoot(mk())); } }
+  const now = performance.now(), R = mejaR(), NEAR = R + 50, FAR = R + 60, hx = cam.x, hy = cam.y, NT = M3S.nt || (M3S.nt = new Map());   /* снимки дальнего отпускаются (m3Away), на подходе снимаются заранее */
+  const dh = Math.hypot(hx, hy);   /* посёлок — одним куском: по расстоянию до середины дома; что вне межи (Древо) — по своему */
+  for (const it of M3S.items) { const d = Math.hypot(it.x, it.y) <= R + 6 ? dh : Math.hypot(it.x - hx, it.y - hy), gk = it.job ? it.jk : it.k; if (d < FAR) NT.set(gk, now);
+    const has = M3.cache.has(gk); if (d >= NEAR && !has) continue;   /* далеко и не снято — не снимать; между NEAR и FAR — снятое держать */ if (d >= FAR) continue;
+    if (it.job) { m3Need(it.jk, it.job); const s = M3.cache.get(it.k); if (s) s.t = M3.frame; } else { const mk = it.mk; m3Need(it.k, () => m3Shoot(mk())); } }
+  m3Away(now, hx, hy, R);
   if (!M3S.ready && M3.primed && !M3.q.length) M3S.ready = true;
   m3SunTick(); m3LightTick(); M3S.lw = M3.noRel ? 0 : clamp(.5 - SUN.dx * .553, 0, 1) * clamp(1 - (SUN.night - .45) / .3, 0, 1);   // доля утреннего (восточного) света
   const h = S.hero, t = S.t; M3S.dt = dt; M3S.inside = inHut(h.x, h.y) && hutOpen() && !S.hf; M3S.lights.length = 0;
@@ -12327,6 +12350,7 @@ function m3Scene(dt) {   // раз в кадр: обновить список, �
   M3S.ents.length = 0; if (!S.hw && !S.hf) M3S.ents.push([sx(h.x), sy(h.y) - TS * .45, h.y, 1]);   /* на стене героя ничто не заслоняет */ for (const m of mons) if (!m.dead && !m.air && hostile(m) && inView(m.x, m.y, 40)) M3S.ents.push([sx(m.x), sy(m.y) - TS * .4, m.y, 0]);
 }
 function m3Shadows() {   // тени построек и стен
+  if (M3S.away) return;   /* далеко от дома: слоя теней посёлка нет, тени отдельных построек вдали не нужны */
   if (!FB.big && (SHW.sig !== M3S.sig || SHW.made !== M3.made || (SHW.shv !== M3S.shv && (!M3S.shpend || M3.frame - SHW.at > 900)))) { SHW.sig = M3S.sig; SHW.made = M3.made; SHW.shv = M3S.shv; SHW.at = M3.frame; shwBuild(M3S.items, m3Spr); FB.big = 1; }   // слой теней — не в одном кадре с другим тяжёлым   // пересъём под солнце — одной пачкой, когда готовы все видимые
   shwDraw(.42 * SUN.k);
   if (FIRES.length) { for (const it of M3S.items) { if (it.wedge || it.shOnly || it.gate || it.flat || !inView(it.x, it.y, 160)) continue; const s = m3Spr(it); if (!s || !s.cv) continue;   // ночью у огня: тень от пламени, по форме коробки
@@ -12507,7 +12531,7 @@ const LOADG = { on: false, t0: 0, okf: 0, n0: 0, p: 0, after: null, tap: false, 
 const WARM = { q: null, i: 0, n: 0, c: null, up: 0, ms: 0 };
 function warmList() {
   const L = []; for (const k in OBJ.img) if (OBJ.img[k]) L.push(OBJ.img[k]);
-  if (CRT.ok && CRT.im) L.push(CRT.im); if (CRT.ok && CRT.wh) L.push(CRT.wh);
+  if (CRT.ok && CRT.im) L.push(CRT.im); if (CRT.ok && !GLR.want) { const w = crWhite(); if (w) L.push(w); }   /* белая копия — только старому рендеру */
   for (const k in LCOL) L.push(lightSpr(k)); L.push(SHAD, GLOW); return L;
 }
 function warmStep(ms) {   // true — прогрев окончен (или нечего греть)
