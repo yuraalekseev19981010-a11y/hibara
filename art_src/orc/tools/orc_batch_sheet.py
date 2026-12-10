@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 LIN, OUT = sys.argv[1], sys.argv[2]
 rows = [a.split(":") for a in sys.argv[3:]]
-font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 34)
+font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 30)
 RH = 640
 BG = (246, 244, 240)
 
@@ -27,14 +27,15 @@ def fit(im, h):
 lin = Image.open(LIN).convert("RGB")
 blocks = []
 for name, x0, x1, rd in rows:
-    ref = fit(lin.crop((int(x0), 170, int(x1), 905)), RH)
+    import os
+    ref = fit(lin.crop((int(x0), int(os.environ.get("Y0", 170)), int(x1), int(os.environ.get("Y1", 905)))), RH)
     fr = fit(flat(f"{rd}/front.png"), RH)
     tq = fit(flat(f"{rd}/tql.png"), RH)
-    w = 230 + ref.width + fr.width + tq.width + 80
+    w = 300 + ref.width + fr.width + tq.width + 80
     b = Image.new("RGB", (w, RH + 20), "white")
     d = ImageDraw.Draw(b)
     d.text((20, RH // 2 - 20), name, fill=(50, 50, 50), font=font)
-    x = 230
+    x = 300
     for im in (ref, fr, tq):
         b.paste(im, (x, 10))
         x += im.width + 40
