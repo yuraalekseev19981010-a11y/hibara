@@ -36,6 +36,30 @@ TSEC = [(0.094, 0.072, 0.0), (0.085, 0.07, 0.004), (0.084, 0.068, 0.002), (0.114
 LEG = [(0.0, 0.072, 0.52), (0.014, 0.088, 0.3), (0.004, 0.104, 0.078), (0.1, 0.12, 0.02)]
 ARM = {s: [V(-0.004, s * 0.124, 0.822), V(0.0, s * 0.15, 0.70), V(0.042, s * 0.172, 0.585)] for s in (1, -1)}
 FIST_S = 0.86
+CASTE = os.environ.get("ORC_CASTE", "rubaka")
+CC = dict(
+    rubaka=dict(vest="vest", straps="x", bosses=True, paul=[(-1, 1.0)], skirt="strips", cloth=True, weapon="cleaver", pose="hang",
+                hair="topknot", boots="wrap", necklace=True, bracers=True),
+    latnik=dict(vest="vest", straps=None, bosses=False, paul=[(-1, 1.32), (1, 1.32)], skirt="strips", cloth=True, weapon="hammer",
+                pose="hammer", hair="topknot", boots="greave", necklace=False, bracers=False, armor=True, helm=True, shield=True),
+    berserk=dict(vest=None, straps=None, bosses=False, paul=[], skirt="fur", cloth=True, weapon="axes", pose="hang", hair="mohawk",
+                 boots="low", necklace=True, bracers=True, paint=True),
+    metatel=dict(vest="vest", straps="one", bosses=False, paul=[(1, 1.0)], skirt="strips", cloth=True, weapon="javelin", pose="spear",
+                 hair="topknot", boots="wrap", necklace=True, bracers=True, quiver=True, belt_axes=True),
+    psar=dict(vest="apron", straps=None, bosses=True, paul=[], skirt="strips", cloth=False, weapon="whip", pose="leash",
+              hair="topknot", boots="wrap", necklace=True, bracers=True, chains=True, hounds=2),
+)
+KC = CC[CASTE]
+RUST_S = 55.0 if KC.get("armor") else 22.0
+if "ORC_OUT" not in os.environ and CASTE != "rubaka":
+    OUT = os.path.join(HERE, f"orc_{CASTE}_geo.blend")
+_SH = {s: ARM[s][0] for s in (1, -1)}
+POSE = {"hammer": {1: [_SH[1], V(0.064, 0.138, 0.70), V(0.152, 0.05, 0.635)],
+                   -1: [_SH[-1], V(0.064, -0.138, 0.712), V(0.156, -0.046, 0.672)]},
+        "spear": {-1: [_SH[-1], V(0.006, -0.162, 0.702), V(0.104, -0.17, 0.668)]},
+        "leash": {1: [_SH[1], V(0.04, 0.158, 0.70), V(0.112, 0.178, 0.605)]}}
+for s_, pts_ in POSE.get(KC["pose"], {}).items():
+    ARM[s_] = pts_
 CHIN, TOP = 0.902, 1.0
 SKULL_BACK_X = -0.013
 HEAD_NARROW = 0.96                 # голова у орка длиннее и уже гоблинской
@@ -49,10 +73,26 @@ G.CFG["fist_s"] = FIST_S
 G.GRIP.clear()
 G.GRIP.update({-1: (0.4, -0.28), 1: (0.18, 0.02)})
 G.HAND_DIR.clear()
+if KC["pose"] == "hammer":
+    G.GRIP.update({1: (0.0, 0.0), -1: (0.0, 0.0)})
+    G.HAND_DIR.update({1: True, -1: True})
+elif KC["pose"] == "spear":
+    G.GRIP.update({-1: (0.0, 0.0)})
+    G.HAND_DIR.update({-1: True})
+elif KC["pose"] == "leash":
+    G.GRIP.update({1: (0.25, 0.0)})
+    G.HAND_DIR.update({1: True})
+if KC["weapon"] == "axes":
+    G.GRIP.update({1: (0.35, 0.18), -1: (0.35, 0.18)})
+G.arm_pts = lambda side: ARM[side]
 
 COL = dict(vest=("#4c3c31", "#3b2e26"), strap="#35271e", belt="#47332a", iron="#5a595c", rust="#6a4530",
            pants=("#34302e", "#282422"), skirt=("#52412f", "#3e3127"), cloth="#5c4033", boot=("#5b4737", "#493a2d"),
            wrap="#4c3b2e", sole="#3a2e26", bracer="#4e3a2e", tooth="#ddd0b2", cord="#2e2620", hair="#141210")
+
+
+if KC.get("armor"):
+    COL["iron"] = "#6c6966"
 
 
 def C(h):
@@ -142,6 +182,9 @@ def torso_parts(mat, tag=""):
                   muscle(f"SCM{tag}{s}", V(0.004, s * 0.036, 0.902), V(0.046, s * 0.012, 0.852), 0.013, mat,
                          prof=(0.5, 1.0, 1.0, 0.9, 0.6)),
                   ball(f"Obl{tag}{s}", V(0.01, s * 0.068, 0.67), 0.044, mat, (1.0, 0.42, 1.4))]
+        if KC.get("paint") and not tag:
+            for q, z in enumerate((0.712, 0.682, 0.652)):
+                parts.append(ball(f"Abs{s}{q}", V(0.06 + 0.002 * q, s * 0.023, z), 0.021, mat, (0.42, 1.0, 0.72)))
     return parts
 
 
@@ -400,6 +443,32 @@ def orc_hair(mats):
     knot = SKC + sp(G.dirv(180, 50)) + G.dirv(180, 50) * 0.014
     rng = random.Random(31)
     hm = mats["hair_c"]
+    if KC["hair"] == "mohawk":                                # ирокез торчком назад + две косы за ушами
+        for k in range(260):
+            y = rng.uniform(-0.03, 0.03)
+            el = rng.uniform(0.35, 2.3)
+            d = V(math.cos(el), y / 0.07, math.sin(el)).normalized()
+            r0 = SKC + sp(d) + d * 0.003
+            back = V(-1, 0, 0.35).normalized()
+            dr = (d * 0.75 + back * 0.55).normalized()
+            ln = rng.uniform(0.035, 0.07) * (0.6 + 0.6 * math.sin(min(math.pi, el)))
+            pts = [r0, r0 + dr * ln * 0.4, r0 + dr * ln * 0.75 + back * ln * 0.1, r0 + dr * ln + back * ln * 0.25]
+            o = tube(f"HairTop{k}", pts, [0.005, 0.0045, 0.003, 0.0008], hm, n=12, NA=6)
+            set_col(o, lambda co, c_=hc * rng.uniform(0.7, 1.5): tuple(c_))
+            out.append(o)
+        for sd in (1, -1):
+            b0 = SKC + sp(V(-0.35, sd * 0.85, 0.35).normalized()) + V(-0.004, sd * 0.004, 0)
+            path = [b0 + V(0, sd * 0.004, -0.03 * i) + V(-0.004 * i, 0, 0) for i in range(8)]
+            for q in range(3):
+                ph = 2 * math.pi * q / 3
+                pts = [pp + V(0.004 * math.cos(ph + i * 1.6), sd * 0.004 * math.sin(ph + i * 1.6), 0) for i, pp in enumerate(path)]
+                o = tube(f"HairBraid{sd}{q}", pts, [0.0045] * 7 + [0.003], hm, n=60, NA=6)
+                set_col(o, lambda co: tuple(hc))
+                out.append(o)
+            tie = ball(f"BraidTie{sd}", path[-1] + V(0, 0, 0.006), 0.007, mats["bone"], (1, 1, 1.6))
+            set_col(tie, lambda co: lin("#cfc2a2"))
+            out.append(tie)
+        return out
     for k in range(110):                                      # пряди по шапке к узлу
         y = rng.uniform(-0.034, 0.034)
         el = rng.uniform(0.5, 1.3)
@@ -535,10 +604,13 @@ def tree_normal(tree):
     return lambda p: tree.find_nearest(p)[1]
 
 
-def iron_col(sd, rk=0.45):
-    iron, rust = C(COL["iron"]), C(COL["rust"])
-    return lambda co: tuple(iron * (0.78 + 0.32 * noise.noise(co * 50 + sd)) * (1 - rk * smooth(0.15, 0.5, noise.noise(co * 22 + sd)))
-                            + rust * rk * smooth(0.15, 0.5, noise.noise(co * 22 + sd)))
+def iron_col(sd, rk=0.45, rs=None, base=None):
+    rs = rs or RUST_S
+    if KC.get("armor"):
+        rk = min(rk, 0.34)
+    iron, rust = C(base or COL["iron"]), C(COL["rust"])
+    return lambda co: tuple(iron * (0.78 + 0.32 * noise.noise(co * 50 + sd)) * (1 - rk * smooth(0.15, 0.5, noise.noise(co * rs + sd)))
+                            + rust * rk * smooth(0.15, 0.5, noise.noise(co * rs + sd)))
 
 
 def buckle(name, p, n_, t_, mats, size=0.016):
@@ -563,13 +635,20 @@ def straps_and_plates(mats, ptree):
     # перевязь 2: через левое плечо, спереди к правому бедру (сзади уходит под жилет)
     c2 = [V(0.055, -0.082, 0.725), V(0.075, -0.03, 0.765), V(0.07, 0.045, 0.825), V(0.01, 0.09, 0.872), V(-0.055, 0.07, 0.835),
           V(-0.07, 0.0, 0.775), V(-0.05, -0.075, 0.725)]
-    p2 = surf_path(ptree, c2, lambda p: 0.019 if p.x > -0.01 else 0.0035, 80)      # сзади под жилетом
-    out.append(flat_band("Strap2", p2, 0.024, nf, mats["leather"], COL["strap"]))
-    for nm, pts, u in (("Buckle1", p1, 0.82), ("Buckle2", p2, 0.2), ("BuckleB", p1, 0.3)):
+    bl = [("Buckle1", p1, 0.82), ("BuckleB", p1, 0.3)]
+    if KC["straps"] == "x":
+        p2 = surf_path(ptree, c2, lambda p: 0.019 if p.x > -0.01 else 0.0035, 80)      # сзади под жилетом
+        out.append(flat_band("Strap2", p2, 0.024, nf, mats["leather"], COL["strap"]))
+        bl.append(("Buckle2", p2, 0.2))
+    for nm, pts, u in bl:
         i = int(u * (len(pts) - 1))
         p = pts[i]
         out.append(buckle(nm, p, nf(p), (pts[i + 1] - pts[i - 1]).normalized(), mats))
-    # круглые бляхи на груди и у ворота
+    return out
+
+
+def chest_bosses(mats, ptree):
+    out = []
     for k, (y, z, r) in enumerate(((-0.07, 0.832, 0.02), (-0.08, 0.79, 0.019), (0.074, 0.815, 0.02), (0.045, 0.75, 0.017))):
         q = V(0.12, y, z)
         loc, n_, idx, d = ptree.find_nearest(q)
@@ -648,7 +727,10 @@ def belt_and_skirt(mats, body_tree, ptree):
     inner = [bpy.data.objects["Body"]] + [o for o in out if o.name.startswith("Pant")]
     icast = caster(inner)
     rng = random.Random(12)
-    NS = 14
+    FUR = KC["skirt"] == "fur"
+    NS = 18 if FUR else 14
+    if FUR:
+        sA, sB = C("#5c4b3a"), C("#3a3027")
     strips = []
     for i in range(NS):
         th0 = 2 * math.pi * (i + 0.5) / NS + rng.uniform(-0.05, 0.05)
@@ -661,7 +743,7 @@ def belt_and_skirt(mats, body_tree, ptree):
         NU, NV = 8, 22
         vs, fs = [], []
         rprev = [0.0] * (NU + 1)
-        cuts = [rng.uniform(0.0, 0.035) for _ in range(NU + 1)]
+        cuts = [rng.uniform(0.0, 0.06 if FUR else 0.035) for _ in range(NU + 1)]
         for v in range(NV + 1):
             t = v / NV
             z = 0.708 - (0.708 - zb) * t
@@ -679,14 +761,26 @@ def belt_and_skirt(mats, body_tree, ptree):
             for u in range(NU):
                 a_ = v * (NU + 1) + u
                 fs.append((a_, a_ + 1, a_ + NU + 2, a_ + NU + 1))
-        st = solid(mesh_obj(f"SkirtStrip{i}", vs, fs, mats["leather"]), 0.004)
+        st = solid(mesh_obj(f"SkirtStrip{i}", vs, fs, mats["fur"] if FUR else mats["leather"]), 0.005 if FUR else 0.004)
         cc = sA * (1 - (i * 0.37) % 1.0) + sB * ((i * 0.37) % 1.0)
         set_col(st, lambda co, cc=cc: tuple(cc * (0.72 + 0.32 * noise.noise(co * 55)) * (0.85 + 0.15 * smooth(0.45, 0.6, co.z))))
         out.append(st)
         strips.append(st)
+        if FUR:                                              # мех: космы по нижнему краю полосы
+            base_row = NV * (NU + 1)
+            for u in range(NU + 1):
+                for q_ in range(3):
+                    p0 = vs[base_row + u] + V(0, 0, 0.004 * q_)
+                    dv = V(p0.x - AX(p0.z), p0.y, 0).normalized()
+                    ln = rng.uniform(0.02, 0.045)
+                    pts = [p0 + V(0, 0, 0.012), p0 + dv * 0.006, p0 + dv * 0.01 + V(0, 0, -ln * 0.6),
+                           p0 + dv * 0.012 + V(rng.uniform(-0.006, 0.006), rng.uniform(-0.006, 0.006), -ln)]
+                    fo = tube(f"FurFringe{i}_{u}_{q_}", pts, [0.006, 0.005, 0.003, 0.0008], mats["fur"], n=8, NA=5)
+                    set_col(fo, lambda co, c_=cc * rng.uniform(0.7, 1.25): tuple(c_))
+                    out.append(fo)
     pcast = caster(inner + strips)
     prng = random.Random(4)
-    for ri, (z, ths) in enumerate(((0.632, [-0.62, 0.62, -1.3, 1.3, math.pi, math.pi - 0.34, math.pi + 0.34, math.pi - 0.68, math.pi + 0.68]),
+    for ri, (z, ths) in enumerate([] if FUR else ((0.632, [-0.62, 0.62, -1.3, 1.3, math.pi, math.pi - 0.34, math.pi + 0.34, math.pi - 0.68, math.pi + 0.68]),
                                    (0.55, [-0.95, 0.95, -1.9, 1.9]))):
         for k, th in enumerate(ths):
             dv = V(math.cos(th), math.sin(th), 0)
@@ -702,6 +796,8 @@ def belt_and_skirt(mats, body_tree, ptree):
                     out.append(ball(f"SkirtRivet{ri}_{k}{qx}{qz}", c + dv * 0.0025 + tg * (qx * w_ * 0.36) + up * (qz * h_ * 0.38),
                                     0.0026, mats["pot_plain"]))
     # передний клапан из ткани до колен
+    if not KC["cloth"]:
+        return out
     vs, fs = [], []
     NX, NZp = 10, 24
     rprev = [0.0] * (NX + 1)
@@ -749,8 +845,10 @@ def boots(mats):
 
         def LA(z, A=A, K=K):
             return A + (K - A) * ((z - A.z) / (K.z - A.z))
-        shaft = tube(f"BootShaft{s}", [LA(0.06), LA(0.14), LA(0.25), LA(0.328), LA(0.34)],
-                     [0.043, 0.042, 0.046, 0.051, 0.048], mats["leather"], n=30, NA=32,
+        LOW = KC["boots"] == "low"
+        zt = [0.06, 0.1, 0.14, 0.17, 0.18] if LOW else [0.06, 0.14, 0.25, 0.328, 0.34]
+        shaft = tube(f"BootShaft{s}", [LA(z_) for z_ in zt],
+                     [0.043, 0.041, 0.04, 0.043, 0.04] if LOW else [0.043, 0.042, 0.046, 0.051, 0.048], mats["leather"], n=30, NA=32,
                      bulge=lambda t, th: 0.05 * noise.noise(V(t * 6, th * 2, s)))
         set_col(shaft, lambda co: tuple((bA * 0.7 + bB * 0.3) * (0.75 + 0.3 * noise.noise(co * 40))))
         out.append(shaft)
@@ -793,13 +891,16 @@ def boots(mats):
         set_col(so, lambda co: tuple(sole * (0.85 + 0.3 * noise.noise(co * 60))))
         out.append(so)
         # отворот голенища
+        if KC["boots"] == "low":
+            continue
         cf = tube(f"BootCuff{s}", [LA(0.296), LA(0.32), LA(0.345), LA(0.352)], [0.054, 0.057, 0.059, 0.054], mats["leather"], n=12, NA=36,
                   bulge=lambda t, th: 0.04 * noise.noise(V(th * 2, s, 3)) - 0.06 * smooth(0.25, 0.0, t) * (0.5 + 0.5 * math.sin(th * 7)))
         set_col(cf, lambda co: tuple(C("#6b5441") * (0.72 + 0.35 * noise.noise(co * 50))))
         out.append(cf)
     for s in (1, -1):
         A = V(LEG[2][0], s * LEG[2][1], LEG[2][2])
-        bt = tree_of([shafts[s]])
+        bt = tree_of([shafts[s]] + ([bpy.data.objects["Body"]] + [o for o in bpy.context.scene.objects if o.name.startswith("PantLeg")]
+                                    if KC["boots"] == "low" else []))
 
         def cast(q, dv, bt=bt):
             loc, nrm, idx, d = bt.ray_cast(q + dv * 0.12, -dv, 0.12)
@@ -884,10 +985,9 @@ def bracers(mats, body_tree):
     return out
 
 
-def pauldron(mats, body_tree):
-    """Наплечник на правом плече: три внахлёст изогнутые пластины, заклёпки, ремень под мышку."""
+def pauldron(mats, body_tree, s=-1, S=1.0):
+    """Наплечник: четыре внахлёст изогнутые пластины с бортиком, заклёпки, ремень под мышку. s — сторона, S — размер."""
     out = []
-    s = -1
     Sh = ARM[s][0]
     C0 = Sh + V(0.0, s * 0.008, -0.024)
     outv, X, Z = V(0, s, 0), V(1, 0, 0), V(0, 0, 1)
@@ -903,14 +1003,14 @@ def pauldron(mats, body_tree):
             for j in range(NU + 1):
                 a = math.radians(-62 + 124 * j / NU)
                 d = (outv * math.cos(b) + Z * math.sin(b)) * math.cos(a) + X * math.sin(a)
-                e = V(d.x * 0.078, d.y * 0.06, d.z * 0.068)
+                e = V(d.x * 0.078 * S, d.y * 0.06 * S, d.z * 0.068 * S)
                 r = max(e.length, min(cast(C0, d), e.length * 1.12) + 0.012) + 0.006 * (3 - k)
                 vs.append(C0 + d * r)
         for i in range(NV):
             for j in range(NU):
                 a_ = i * (NU + 1) + j
                 fs.append((a_, a_ + 1, a_ + NU + 2, a_ + NU + 1))
-        pl = solid(mesh_obj(f"Pauldron{k}", vs, fs, mats["pot"]), 0.006, off=1.0)
+        pl = solid(mesh_obj(f"Pauldron{s}_{k}", vs, fs, mats["pot"]), 0.006, off=1.0)
         bev = pl.modifiers.new("Bev", "BEVEL")
         bev.width = 0.0015
         set_col(pl, iron_col(V(k * 3, 1, 2), 0.55))
@@ -920,19 +1020,19 @@ def pauldron(mats, body_tree):
         for j in range(NU + 1):
             a = math.radians(-62 + 124 * j / NU)
             d = (outv * math.cos(b) + Z * math.sin(b)) * math.cos(a) + X * math.sin(a)
-            e = V(d.x * 0.078, d.y * 0.06, d.z * 0.068)
+            e = V(d.x * 0.078 * S, d.y * 0.06 * S, d.z * 0.068 * S)
             r = max(e.length, min(cast(C0, d), e.length * 1.12) + 0.012) + 0.006 * (3 - k) + 0.004
             rim.append(C0 + d * r)
-        rm = tube(f"PaulRim{k}", rim, [0.0042] * 3, mats["pot"], n=60, NA=8)
+        rm = tube(f"PaulRim{s}_{k}", rim, [0.0042] * 3, mats["pot"], n=60, NA=8)
         set_col(rm, iron_col(V(k, 5, 2), 0.4))
         out.append(rm)
         b = math.radians(b0 + 4)
         for j in range(7):                                     # заклёпки по нижнему краю
             a = math.radians(-52 + 104 * j / 6)
             d = (outv * math.cos(b) + Z * math.sin(b)) * math.cos(a) + X * math.sin(a)
-            e = V(d.x * 0.078, d.y * 0.06, d.z * 0.068)
+            e = V(d.x * 0.078 * S, d.y * 0.06 * S, d.z * 0.068 * S)
             r = max(e.length, min(cast(C0, d), e.length * 1.12) + 0.012) + 0.006 * (3 - k) + 0.008
-            out.append(ball(f"PaulRivet{k}{j}", C0 + d * r, 0.0035, mats["pot_plain"]))
+            out.append(ball(f"PaulRivet{s}_{k}{j}", C0 + d * r, 0.0035, mats["pot_plain"]))
     # ремень: от переднего края наплечника под мышкой к заднему
     ctrl = [Sh + V(0.07, -s * 0.0, -0.035), Sh + V(0.045, -s * 0.03, -0.06), Sh + V(0.0, -s * 0.045, -0.068),
             Sh + V(-0.045, -s * 0.03, -0.06), Sh + V(-0.07, 0.0, -0.035)]
@@ -940,7 +1040,7 @@ def pauldron(mats, body_tree):
     for p in catmull(ctrl, 30):
         loc, nrm, idx, d = body_tree.find_nearest(p)
         pts.append(loc + nrm * 0.006)
-    out.append(flat_band("PaulStrap", pts, 0.018, lambda p_: body_tree.find_nearest(p_)[1], mats["leather"], COL["strap"]))
+    out.append(flat_band(f"PaulStrap{s}", pts, 0.018, lambda p_: body_tree.find_nearest(p_)[1], mats["leather"], COL["strap"]))
     return out
 
 
@@ -1036,6 +1136,603 @@ def cleaver(mats):
     return out
 
 
+
+# ================================================================ касты: доспех, шлем, щит, оружие, фартук, гончие
+def ring_around(axis_a, axis_b, u, tree, off, n=48):
+    """Кольцо вокруг оси конечности на доле u, по поверхности дерева + off."""
+    ax_ = (axis_b - axis_a).normalized()
+    c = axis_a + (axis_b - axis_a) * u
+    s1 = ax_.cross(V(0, 0, 1))
+    s1 = (s1 if s1.length > 1e-4 else ax_.cross(V(1, 0, 0))).normalized()
+    s2 = ax_.cross(s1)
+    pts = []
+    for j in range(n + 1):
+        ph = 2 * math.pi * j / n
+        dv = s1 * math.cos(ph) + s2 * math.sin(ph)
+        loc, nrm, idx, d = tree.ray_cast(c, dv, 0.25)
+        pts.append(c + dv * ((d if loc is not None else 0.04) + off))
+    return pts, ax_
+
+
+def plate_band(name, pts_a, pts_b, mats, col_sd, th=0.005):
+    """Пластина между двумя линиями точек (полоса), металл с бортиком."""
+    vs = pts_a + pts_b
+    n = len(pts_a)
+    fs = [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)]
+    o = solid(mesh_obj(name, vs, fs, mats["pot"]), th)
+    bev = o.modifiers.new("Bev", "BEVEL")
+    bev.width = 0.0015
+    set_col(o, iron_col(col_sd, 0.32, 55.0, "#6c6966"))
+    return o
+
+
+def armor_latnik(mats, btree, ptree):
+    """Латы: ламели на груди и спине, наручи и налокотники, набедренные пластины, наколенники и поножи."""
+    out = []
+    pc = caster_tree(ptree)
+    # ламели корпуса: перёд и спина отдельно (не лезут под мышки)
+    for k in range(7):
+        z0 = 0.712 + k * 0.022
+        zt = z0 + 0.03
+        for side, (t0, t1) in (("F", (-1.15, 1.15)), ("B", (math.pi - 1.2, math.pi + 1.2))):
+            if z0 > 0.82 and side == "F":
+                t0, t1 = -0.95, 0.95
+            ra, rb = [], []
+            for j in range(37):
+                th = t0 + (t1 - t0) * j / 36
+                dv = V(math.cos(th), math.sin(th), 0)
+                for z_, lst in ((z0, ra), (zt, rb)):
+                    r = pc(V(AX(z_), 0, z_), dv) + 0.02 + 0.004 * (6 - k) * 0.3
+                    lst.append(V(AX(z_), 0, z_) + dv * r + V(0, 0, 0))
+            out.append(plate_band(f"Lame{side}{k}", ra, rb, mats, V(k, 3, 1)))
+            for j in (6, 18, 30):
+                out.append(ball(f"LameRivet{side}{k}{j}", (ra[j] + rb[j]) / 2 + (ra[j] - V(AX(z0), 0, z0)).normalized() * 0.005,
+                                0.0032, mats["pot_plain"]))
+    # горжет: кольцо у шеи
+    gz = 0.866
+    g = []
+    for j in range(49):
+        th = 2 * math.pi * j / 48
+        dv = V(math.cos(th), math.sin(th), 0)
+        g.append(V(AX(gz), 0, gz) + dv * (pc(V(AX(gz), 0, gz), dv) + 0.016))
+    out.append(tube("Gorget", g, [0.012] * 3, mats["pot"], n=96, NA=12, cap0=False, cap1=False,
+                    bulge=lambda t, th: 0.6 * abs(math.cos(th)) - 0.3))
+    set_col(out[-1], iron_col(V(4, 4, 4), 0.45))
+    # руки: кольца на плече, налокотник, наруч из пластин
+    for s in (1, -1):
+        Sh, El, Wr = ARM[s]
+        for q, u in enumerate((0.42, 0.62)):
+            pa, ax_ = ring_around(Sh, El, u, btree, 0.008)
+            pb = [p_ + ax_ * 0.026 for p_ in pa]
+            out.append(plate_band(f"Rere{s}{q}", pa, pb, mats, V(s, q, 5)))
+        ou = (El - (Sh + Wr) / 2)
+        ou = ou.normalized() if ou.length > 1e-4 else V(0, s, 0)
+        cop = ball(f"Couter{s}", El + ou * 0.032, 0.03, mats["pot"], (1.0, 1.0, 0.7))
+        set_col(cop, iron_col(V(s, 7, 1), 0.45))
+        out.append(cop)
+        for q, u in enumerate((0.12, 0.38, 0.64)):
+            pa, ax_ = ring_around(El, Wr, u, btree, 0.008)
+            pb = [p_ + ax_ * 0.032 for p_ in pa]
+            out.append(plate_band(f"Vamb{s}{q}", pa, pb, mats, V(s, q, 9)))
+    # набедренники: широкие пластины от пояса над бёдрами, два ряда
+    for s in (1, -1):
+        for q, (z0, z1, th0, th1) in enumerate(((0.70, 0.6, 0.15, 0.95), (0.62, 0.52, 0.2, 1.0))):
+            ra, rb = [], []
+            for j in range(17):
+                th = s * (th0 + (th1 - th0) * j / 16)
+                dv = V(math.cos(th), math.sin(th), 0)
+                for z_, lst in ((z0, ra), (z1, rb)):
+                    r = 0.135 + 0.012 * q + (0.7 - z_) * 0.25
+                    lst.append(V(AX(z_), 0, z_) + dv * r)
+            out.append(plate_band(f"Tasset{s}{q}", ra, rb, mats, V(s, q, 2)))
+    # наколенники и поножи поверх сапог
+    for s in (1, -1):
+        K_ = V(LEG[1][0], s * LEG[1][1], LEG[1][2])
+        A_ = V(LEG[2][0], s * LEG[2][1], LEG[2][2])
+        kc = ball(f"KneeCop{s}", K_ + V(0.055, 0, 0.012), 0.036, mats["pot"], (0.6, 1.0, 1.0))
+        set_col(kc, iron_col(V(s, 2, 8), 0.45))
+        out.append(kc)
+        gv, gf = [], []
+        for i in range(9):
+            u = i / 8
+            c = A_ + (K_ - A_) * (0.12 + 0.75 * u)
+            for j in range(11):
+                th = -1.1 + 2.2 * j / 10
+                gv.append(c + V(math.cos(th), math.sin(th), 0) * (0.06 + 0.004 * math.sin(math.pi * u)))
+        for i in range(8):
+            for j in range(10):
+                a_ = i * 11 + j
+                gf.append((a_, a_ + 1, a_ + 12, a_ + 11))
+        gr = solid(mesh_obj(f"Greave{s}", gv, gf, mats["pot"]), 0.005)
+        set_col(gr, iron_col(V(s, 5, 5), 0.5))
+        out.append(gr)
+    return out
+
+
+def great_helm(mats):
+    """Топхельм: колпак по голове с плоской макушкой, смотровая щель, дыхательные отверстия, гребень спереди; хвост выходит сверху."""
+    sk = bpy.data.objects["Skull"]
+    P = [sk.matrix_world @ v.co for v in sk.data.vertices]
+    xs = [p.x for p in P]
+    ys = [p.y for p in P]
+    cx, cy = (min(xs) + max(xs)) / 2, 0.0
+    a, b = (max(xs) - min(xs)) / 2 + 0.018, (max(ys) - min(ys)) / 2 + 0.024
+    z0, z1 = 0.884, 1.006
+    NA, NZ = 64, 26
+    vs, fs, cols = [], [], []
+    for k in range(NZ + 1):
+        u = k / NZ
+        z = z0 + (z1 - z0) * u
+        sc = 1.0 - 0.1 * smooth(0.82, 1.0, u) - 0.02 * smooth(0.3, 0.0, u)
+        for j in range(NA):
+            th = 2 * math.pi * j / NA
+            c_, s_ = math.cos(th), math.sin(th)
+            ex = 2 / 3.0
+            x = cx + a * sc * math.copysign(abs(c_) ** ex, c_) + 0.006 * max(0.0, c_) ** 8
+            y = cy + b * sc * math.copysign(abs(s_) ** ex, s_)
+            vs.append(V(x, y, z))
+    for k in range(NZ):
+        for j in range(NA):
+            a0, b0 = k * NA + j, k * NA + (j + 1) % NA
+            fs.append((a0, b0, b0 + NA, a0 + NA))
+    top = len(vs)
+    vs.append(V(cx, cy, z1 + 0.004))
+    fs += [(top, (NZ * NA) + (j + 1) % NA, NZ * NA + j)[::-1] for j in range(NA)]
+    h = solid(mesh_obj("GreatHelm", vs, fs, mats["pot"]), 0.006, off=1.0)
+    bev = h.modifiers.new("Bev", "BEVEL")
+    bev.width = 0.0015
+    zs = 0.952                                            # щель на уровне глаз
+
+    def hcol(co):
+        c = iron_col(V(2, 9, 4), 0.4)(co)
+        th = math.atan2(co.y, co.x - cx)
+        slit = smooth(0.006, 0.003, abs(co.z - zs)) * smooth(1.0, 0.85, abs(th)) * smooth(0.06, 0.12, abs(th))
+        holes = 0.0
+        for hy in (-0.03, -0.042, -0.054):
+            for hz in (0.924, 0.912, 0.9):
+                d = math.hypot(co.y - hy, co.z - hz)
+                holes = max(holes, smooth(0.0035, 0.002, d) * (co.x > cx))
+        k = max(slit, holes)
+        return tuple(np.array(c) * (1 - 0.95 * k))
+    set_col(h, hcol)
+    out = [h]
+    out.append(tube("HelmRidge", [V(cx + a + 0.002, 0, z0 + 0.004), V(cx + a + 0.008, 0, 0.95), V(cx + a * 0.88, 0, z1 - 0.004)],
+                    [0.006, 0.007, 0.005], mats["pot"], n=24, NA=10))
+    set_col(out[-1], iron_col(V(1, 1, 1), 0.4))
+    for zz in (z0 + 0.008, 0.975):                        # обручи с заклёпками
+        ring = []
+        for j in range(65):
+            th = 2 * math.pi * j / 64
+            c_, s_ = math.cos(th), math.sin(th)
+            ring.append(V(cx + (a + 0.005) * math.copysign(abs(c_) ** (2 / 3), c_), (b + 0.005) * math.copysign(abs(s_) ** (2 / 3), s_), zz))
+        out.append(tube(f"HelmBand{zz:.3f}", ring, [0.0045] * 3, mats["pot"], n=128, NA=8, cap0=False, cap1=False))
+        set_col(out[-1], iron_col(V(3, 3, zz * 10), 0.5))
+        for j in range(0, 64, 6):
+            out.append(ball(f"HelmRivet{zz:.3f}_{j}", ring[j] + (ring[j] - V(cx, 0, zz)).normalized() * 0.004, 0.003, mats["pot_plain"]))
+    # прячем под шлемом лицо и уши, оставляем хвост и узел
+    for o in list(bpy.context.scene.objects):
+        if o.name.startswith(("Ear", "Tragus", "HairTop", "HairLoose", "HairCap", "Eye", "Lid", "Nose", "Nostril", "Tusk", "Fang")):
+            if not o.name.startswith("Fang"):
+                bpy.data.objects.remove(o, do_unlink=True)
+    return out
+
+
+def shield(mats):
+    """Круглый щит из досок: железный обод, умбон с ромбом, заклёпки; висит за спиной, выглядывает над правым плечом."""
+    out = []
+    R = 0.15
+    c = V(-0.105, -0.06, 0.8)
+    nrm = V(-0.85, -0.35, 0.25).normalized()
+    u_ = nrm.cross(V(0, 0, 1)).normalized()
+    v_ = nrm.cross(u_).normalized()
+    bpy.ops.mesh.primitive_cylinder_add(radius=R, depth=0.018, vertices=64, location=c)
+    d = bpy.context.object
+    d.name = "Shield"
+    d.rotation_euler = nrm.to_track_quat("Z", "Y").to_euler()
+    d.data.materials.append(mats["wood"])
+    w1, w2 = C("#6a4a32"), C("#4c3424")
+    Mi = d.matrix_world.inverted()
+
+    def scol(co):
+        k = int((co.x + R) / (2 * R / 7))
+        m = (k * 0.41) % 1.0
+        c_ = w1 * (1 - m) + w2 * m
+        return tuple(c_ * (0.75 + 0.3 * noise.noise(V(co.x * 80, co.y * 6, 1))) * (1 - 0.5 * smooth(0.012, 0.004, abs(((co.x + R) % (2 * R / 7)) - 0.0))))
+    set_col(d, scol)
+    out.append(d)
+    rim = [c + (u_ * math.cos(2 * math.pi * j / 64) + v_ * math.sin(2 * math.pi * j / 64)) * R - nrm * 0.0 for j in range(65)]
+    out.append(tube("ShieldRim", rim, [0.011] * 3, mats["pot"], n=128, NA=10, cap0=False, cap1=False))
+    set_col(out[-1], iron_col(V(6, 6, 6), 0.5))
+    boss = ball("ShieldBoss", c - nrm * 0.004, 0.036, mats["pot"])
+    set_col(boss, iron_col(V(7, 2, 2), 0.45))
+    out.append(boss)
+    for j in range(16):
+        a = 2 * math.pi * j / 16
+        out.append(ball(f"ShieldRivet{j}", c + (u_ * math.cos(a) + v_ * math.sin(a)) * (R - 0.018) - nrm * 0.011, 0.0045, mats["pot_plain"]))
+    return out
+
+
+def weapon_hammer(mats):
+    """Боевой молот стоит бойком на земле, руки лежат на конце рукояти."""
+    out = []
+    F1, F2 = G.GRIP_F[1][0], G.GRIP_F[-1][0]
+    hx, hy = (F1.x + F2.x) / 2, (F1.y + F2.y) / 2
+    ztop = max(F1.z, F2.z) + 0.05
+    out.append(tube("HammerShaft", [V(hx, hy, 0.09), V(hx, hy, ztop)], [0.014, 0.013], mats["wood"], n=24, NA=16))
+    set_col(out[-1], lambda co: tuple(C("#5a4030") * (0.75 + 0.3 * noise.noise(V(co.x * 30, co.y * 30, co.z * 200)))))
+    wr = [V(hx, hy, ztop - 0.12 + 0.11 * t) + V(math.cos(t * 2 * math.pi * 6), math.sin(t * 2 * math.pi * 6), 0) * 0.0155
+          for t in [i / 150 for i in range(151)]]
+    out.append(tube("HammerWrap", wr, [0.0034] * 3, mats["leather"], n=300, NA=6))
+    set_col(out[-1], lambda co: lin("#3a2a20"))
+    out.append(ball("HammerPommel", V(hx, hy, ztop + 0.008), 0.02, mats["pot"], (1, 1, 0.8)))
+    set_col(out[-1], iron_col(V(1, 2, 3), 0.4))
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(hx, hy, 0.05))
+    hd = bpy.context.object
+    hd.name = "HammerHead"
+    hd.scale = (0.085, 0.16, 0.095)
+    bev = hd.modifiers.new("Bev", "BEVEL")
+    bev.width = 0.008
+    bev.segments = 2
+    hd.data.materials.append(mats["pot"])
+    bpy.ops.object.transform_apply(scale=True)
+    set_col(hd, iron_col(V(5, 5, 1), 0.5))
+    out.append(hd)
+    out.append(cone("HammerSpike", V(hx, hy, 0.0), V(hx, hy, -0.03), 0.02, mats["pot"], NA=12, n=6))
+    return out
+
+
+def axe(mats, side, name, size=1.0):
+    """Боевой топор: рукоять в кулаке, бородатое лезвие вниз-наружу."""
+    F, ax = G.GRIP_F[side]
+    out = []
+    top = F - ax * 0.05
+    bot = F + ax * 0.22 * size
+    out.append(tube(f"{name}Haft", [top, F, bot], [0.012, 0.012, 0.011], mats["wood"], n=20, NA=14))
+    set_col(out[-1], lambda co: tuple(C("#5c4130") * (0.75 + 0.3 * noise.noise(co * 120))))
+    hd = top - ax * 0.0
+    out_ = V(0, side, 0)
+    out_ = (out_ - ax * out_.dot(ax)).normalized()
+    nrm = ax.cross(out_).normalized()
+    # голова топора у верхнего конца рукояти (рукоять держат за низ — топор висит лезвием вверх-наружу)
+    hd = bot
+    pts = []
+    L = 0.095 * size
+    for i in range(13):
+        u = i / 12
+        ww = 0.026 + 0.085 * u ** 1.8                       # широкое лезвие полумесяцем
+        pts.append((hd + ax * (0.008 * u * u) - out_ * 0.0 + out_ * (L * u - 0.012 * (1 - abs(2 * u - 1)) * 0), ww))
+    vs = []
+    for (c, ww) in pts:
+        for j in range(5):
+            v = j / 4
+            p_ = c + ax * (-ww * 0.6 + ww * 1.1 * v)
+            th = (0.012 * (1 - smooth(0.6, 1.0, (c - hd).length / L)) + 0.0015)
+            vs.append((p_, th))
+    verts = [p_ + nrm * (t / 2) for p_, t in vs] + [p_ - nrm * (t / 2) for p_, t in vs]
+    N = len(vs)
+    fs = []
+    for i in range(12):
+        for j in range(4):
+            a_ = i * 5 + j
+            q = (a_, a_ + 1, a_ + 6, a_ + 5)
+            fs.append(q)
+            fs.append(tuple(N + x for x in reversed(q)))
+    for i in range(12):
+        for j in (0, 4):
+            a_, b_ = i * 5 + j, (i + 1) * 5 + j
+            fs.append((a_, b_, N + b_, N + a_) if j == 0 else (b_, a_, N + a_, N + b_))
+    for j in range(4):
+        a_, b_ = 12 * 5 + j, 12 * 5 + j + 1
+        fs.append((a_, b_, N + b_, N + a_))
+    bl = mesh_obj(f"{name}Head", verts, fs, mats["pot"])
+    set_col(bl, iron_col(V(side, 4, 2), 0.45))
+    out.append(bl)
+    return out
+
+
+def weapon_javelin(mats):
+    F, ax = G.GRIP_F[-1]
+    out = []
+    a, b = F + V(0, 0, -0.26), F + V(0, 0, 0.3)
+    out.append(tube("JavShaft", [a, F, b], [0.009, 0.0095, 0.009], mats["wood"], n=24, NA=12))
+    set_col(out[-1], lambda co: tuple(C("#6a5038") * (0.75 + 0.3 * noise.noise(V(co.x * 40, co.y * 40, co.z * 300)))))
+    out.append(cone("JavHead", b - V(0, 0, 0.01), b + V(0, 0, 0.09), 0.02, mats["pot"], NA=4, n=10, bend=V(0, 0, 0)))
+    set_col(out[-1], iron_col(V(2, 2, 2), 0.4))
+    out.append(cone("JavButt", a + V(0, 0, 0.01), a - V(0, 0, 0.03), 0.01, mats["pot"], NA=8, n=4))
+    return out
+
+
+def quiver(mats):
+    """Колчан за спиной наискось (правое плечо — левое бедро) с пятью дротиками, наконечники над плечом."""
+    out = []
+    top, bot = V(-0.105, -0.07, 0.9), V(-0.1, 0.06, 0.62)
+    out.append(tube("Quiver", [bot, (bot + top) / 2, top], [0.032, 0.036, 0.04], mats["leather"], n=24, NA=24))
+    set_col(out[-1], lambda co: tuple(C("#5a4130") * (0.75 + 0.3 * noise.noise(co * 60))))
+    ax_ = (top - bot).normalized()
+    for q, u in enumerate((0.15, 0.85)):
+        c = bot + (top - bot) * u
+        ring = [c + (V(0, 0, 1).cross(ax_).normalized() * math.cos(t) + ax_.cross(V(0, 0, 1).cross(ax_).normalized()) * math.sin(t)) * 0.041
+                for t in [2 * math.pi * j / 32 for j in range(33)]]
+        out.append(tube(f"QuiverBand{q}", ring, [0.005] * 3, mats["leather"], n=64, NA=6, cap0=False, cap1=False))
+        set_col(out[-1], lambda co: lin(COL["strap"]))
+    rng = random.Random(5)
+    for k in range(5):
+        off = V(0, rng.uniform(-0.018, 0.018), rng.uniform(-0.012, 0.012)) + V(rng.uniform(-0.012, 0.012), 0, 0)
+        a = top - ax_ * 0.12 + off
+        b = top + ax_ * rng.uniform(0.09, 0.14) + off
+        out.append(tube(f"QJav{k}", [a, b], [0.008, 0.008], mats["wood"], n=6, NA=8))
+        set_col(out[-1], lambda co: lin("#6a5038"))
+        out.append(cone(f"QJavHead{k}", b, b + ax_ * 0.07, 0.016, mats["pot"], NA=4, n=8))
+        set_col(out[-1], iron_col(V(k, 1, 1), 0.4))
+    return out
+
+
+def belt_axes(mats):
+    out = []
+    for q, y in enumerate((0.105, 0.123)):
+        c = V(0.07 - 0.012 * q, y, 0.70)
+        F = c + V(0, 0, 0.0)
+        a, b = c + V(0.004, 0, -0.1), c + V(0, 0, 0.07)
+        out.append(tube(f"BeltAxeHaft{q}", [a, b], [0.008, 0.008], mats["wood"], n=6, NA=10))
+        set_col(out[-1], lambda co: lin("#5c4130"))
+        vs = [b + V(0.004, 0, -0.012), b + V(0.004, 0.045, -0.03), b + V(0.004, 0.05, 0.03), b + V(0.004, 0, 0.012)]
+        bl = solid(mesh_obj(f"BeltAxeHead{q}", vs, [(0, 1, 2, 3)], mats["pot"]), 0.005, off=0.0)
+        set_col(bl, iron_col(V(q, 2, 7), 0.4))
+        out.append(bl)
+    return out
+
+
+def apron(mats, ptree, btree):
+    """Кожаный фартук псаря: нагрудник от груди, широкий подол до колен, лямки через плечи крест-накрест на спине."""
+    out = []
+    pc = caster_tree(ptree)
+    vs, fs = [], []
+    NX, NZp = 14, 34
+    rprev = [0.0] * (NX + 1)
+    for i in range(NZp + 1):
+        u = i / NZp
+        z = 0.86 - (0.86 - 0.43) * u
+        half = interp([(0.86, 0.07), (0.8, 0.09), (0.72, 0.11), (0.6, 0.13), (0.43, 0.14)], z)
+        for j in range(NX + 1):
+            yy = (-1 + 2 * j / NX) * half
+            th = yy / 0.11
+            dv = V(math.cos(th), math.sin(th), 0)
+            c0 = V(AX(z), 0, z)
+            r = pc(c0, dv) + 0.012 if z > 0.62 else 0.0
+            if z <= 0.62:
+                cst = caster([bpy.data.objects["Body"]] + [o for o in bpy.context.scene.objects if o.name.startswith("Pant")])
+                r = cst(c0, dv) + 0.014
+            r = max(r, rprev[j]) if z < 0.7 else r
+            rprev[j] = r
+            p = c0 + dv * r
+            if u > 0.9:
+                p.z += 0.015 * abs(noise.noise(V(yy * 50, 2, 3))) * (u - 0.9) / 0.1
+            vs.append(p)
+    for i in range(NZp):
+        for j in range(NX):
+            a_ = i * (NX + 1) + j
+            fs.append((a_, a_ + 1, a_ + NX + 2, a_ + NX + 1))
+    ap = solid(mesh_obj("Apron", vs, fs, mats["leather"]), 0.005)
+    aA, aB = C("#4e3a2c"), C("#3a2b21")
+    set_col(ap, lambda co: tuple((aA * 0.6 + aB * 0.4) * (0.72 + 0.35 * noise.noise(co * 35)) * (1 - 0.25 * smooth(0.5, 0.44, co.z))))
+    out.append(ap)
+    nf = tree_normal(ptree)
+    for s in (1, -1):                                       # лямки: от верхних углов нагрудника через плечо на спину крест-накрест
+        ctrl = [V(0.07, s * 0.06, 0.855), V(0.03, s * 0.088, 0.88), V(-0.04, s * 0.07, 0.86), V(-0.07, s * 0.0, 0.79),
+                V(-0.06, -s * 0.08, 0.72)]
+        pts = surf_path(ptree, ctrl, 0.008, 60)
+        out.append(flat_band(f"ApronStrap{s}", pts, 0.026, nf, mats["leather"], "#3e2e22"))
+        out.append(buckle(f"ApronBuckle{s}", pts[3], nf(pts[3]), V(0, 0, 1), mats, 0.012))
+    return out
+
+
+def chain_links(name, pts, mats, link=0.016, rad=0.0032):
+    """Цепь по точкам: звенья-кольца, через одно повёрнуты на 90°."""
+    out = []
+    cps = catmull(pts, 200)
+    L = sum((cps[i + 1] - cps[i]).length for i in range(len(cps) - 1))
+    n = max(2, int(L / (link * 0.78)))
+    acc = [0.0]
+    for i in range(len(cps) - 1):
+        acc.append(acc[-1] + (cps[i + 1] - cps[i]).length)
+    vs_all, fs_all = [], []
+    for k in range(n):
+        t = L * k / n
+        i = max(0, min(len(cps) - 2, next((j for j in range(len(acc) - 1) if acc[j + 1] >= t), len(cps) - 2)))
+        c = cps[i]
+        d = (cps[i + 1] - cps[i]).normalized()
+        u = d.cross(V(0, 0, 1))
+        u = (u if u.length > 1e-4 else d.cross(V(1, 0, 0))).normalized()
+        w = d.cross(u)
+        if k % 2:
+            u, w = w, u
+        base = len(vs_all)
+        NU, NV = 12, 6
+        for a in range(NU):
+            th = 2 * math.pi * a / NU
+            rc = d * (math.cos(th) * link * 0.5) + u * (math.sin(th) * link * 0.3)
+            for b in range(NV):
+                ph = 2 * math.pi * b / NV
+                rn = (rc.normalized() * math.cos(ph) + w * math.sin(ph)) * rad
+                vs_all.append(c + rc + rn)
+        for a in range(NU):
+            for b in range(NV):
+                fs_all.append((base + a * NV + b, base + ((a + 1) % NU) * NV + b, base + ((a + 1) % NU) * NV + (b + 1) % NV,
+                               base + a * NV + (b + 1) % NV))
+    o = mesh_obj(name, vs_all, fs_all, mats["pot"])
+    for p_ in o.data.polygons:
+        p_.use_smooth = True
+    set_col(o, iron_col(V(len(name), 1, 1), 0.5))
+    out.append(o)
+    return out
+
+
+def whip_rope(mats):
+    """Свёрнутая верёвка с крюком в правой руке."""
+    F, ax = G.GRIP_F[-1]
+    out = []
+    pts = []
+    c0 = F + V(0.0, 0.0, -0.04)
+    for k in range(5):                                     # кольца бухты, свисают из кулака
+        for j in range(33):
+            th = 2 * math.pi * j / 32
+            r = 0.055 + 0.004 * k
+            pts.append(c0 + V(math.sin(th) * r * 0.35 + 0.004 * k, math.sin(th) * r * 0.15, -r + math.cos(th) * r) + V(0, 0.004 * k, 0))
+    o = tube("RopeCoil", pts, [0.0055] * 3, mats["rope"], n=len(pts) * 2, NA=8)
+    set_col(o, lambda co: tuple(C("#7a6448") * (0.8 + 0.3 * noise.noise(co * 200))))
+    out.append(o)
+    tail = [c0 + V(0.01, 0.0, -0.11), c0 + V(0.04, -0.02, -0.2), c0 + V(0.05, -0.02, -0.32), c0 + V(0.045, -0.02, -0.4)]
+    o = tube("RopeTail", tail, [0.0055] * 3, mats["rope"], n=40, NA=8)
+    set_col(o, lambda co: tuple(C("#7a6448") * (0.8 + 0.3 * noise.noise(co * 200))))
+    out.append(o)
+    h0 = tail[-1]
+    hook = [h0, h0 + V(0, 0, -0.03), h0 + V(0.012, 0, -0.05), h0 + V(0.03, 0, -0.045), h0 + V(0.034, 0, -0.03)]
+    out.append(tube("RopeHook", hook, [0.006, 0.006, 0.0055, 0.005, 0.003], mats["pot"], n=30, NA=10))
+    set_col(out[-1], iron_col(V(1, 9, 3), 0.5))
+    return out
+
+
+def belt_chains(mats):
+    out = []
+    for q, (y0, y1, sag) in enumerate(((0.09, 0.03, 0.09), (0.11, 0.05, 0.13), (-0.08, -0.11, 0.08))):
+        a, b = V(0.105, y0, 0.71), V(0.11, y1, 0.71)
+        if y0 < 0:
+            a, b = V(0.07, -0.1, 0.71), V(0.0, -0.125, 0.71)
+        mid = (a + b) / 2 + V(0.012, 0, -sag)
+        out += chain_links(f"BeltChain{q}", [a, mid, b], mats, link=0.016, rad=0.003)
+    return out
+
+
+def hellhounds(mats, n=2):
+    """Адские гончие: чёрные собаки с телёнка, глаза-угли, дымящаяся пасть, ошейники с шипами; сидят на цепи у левой руки."""
+    out = []
+    harness0 = G.build_wolf_harness
+    G.build_wolf_harness = lambda *a, **k_: []
+    eye = bpy.data.materials.new("HoundEye")
+    eye.use_nodes = True
+    b = eye.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.9, 0.12, 0.03, 1)
+    b.inputs["Emission Color"].default_value = (1.0, 0.18, 0.04, 1)
+    b.inputs["Emission Strength"].default_value = 6.0
+    mats["eyewolf"] = eye
+    mats.setdefault("slime", G.mat_plain("Slime", "#3a1410", 0.2, 0.6))
+    smoke = bpy.data.materials.new("Smoke")
+    smoke.use_nodes = True
+    nt = smoke.node_tree
+    for nd in list(nt.nodes):
+        if nd.type == "BSDF_PRINCIPLED":
+            nt.nodes.remove(nd)
+    vol = nt.nodes.new("ShaderNodeVolumePrincipled")
+    vol.inputs["Color"].default_value = (0.55, 0.53, 0.5, 1)
+    vol.inputs["Density"].default_value = 1.6
+    nt.links.new(vol.outputs["Volume"], nt.nodes["Material Output"].inputs["Volume"])
+    SPOT = [(V(0.3, 0.4, 0.0), 0.0), (V(0.16, 0.64, 0.0), 0.12)][:n]
+    collars = []
+    for q, (pos, yaw) in enumerate(SPOT):
+        before = {o.name for o in bpy.context.scene.objects}
+        G.build_mount_wolf(mats)
+        objs = [o for o in bpy.context.scene.objects if o.name not in before]
+        frng = random.Random(40 + q)                       # мех реже: сцена с обводкой иначе не влезает в память
+        keep = []
+        for o in objs:
+            if o.name.startswith(("WolfFur", "WolfTailFur")) and frng.random() > 0.4:
+                bpy.data.objects.remove(o, do_unlink=True)
+            else:
+                keep.append(o)
+        objs = keep
+        for o in objs:                                     # нос тёмный, светятся только глаза
+            if "Nose" in o.name and o.type == "MESH":
+                o.data.materials.clear()
+                o.data.materials.append(mats["claw"])
+        for o in objs:                                     # тело зверя проще — без потери формы на витрине
+            if o.name.startswith(("WolfBody", "WolfHead")) and o.type == "MESH":
+                dm = o.modifiers.new("Dec", "DECIMATE")
+                dm.ratio = 0.25 if o.name.startswith("WolfBody") else 0.5
+                bpy.context.view_layer.objects.active = o
+                bpy.ops.object.modifier_apply(modifier=dm.name)
+        S_ = 0.76
+        R = Matrix.Rotation(yaw, 3, "Z")
+        for o in objs:
+            G.deform(o, lambda p, pos=pos, R=R: pos + (R @ (p * S_)))
+            o.name = f"Hound{q}_{o.name}"
+            ca = o.data.color_attributes.get("Col") if o.type == "MESH" else None
+            if ca:
+                cols = np.empty(len(ca.data) * 4)
+                ca.data.foreach_get("color", cols)
+                cols = cols.reshape(-1, 4)
+                lum = cols[:, :3].mean(1, keepdims=True)
+                cols[:, :3] = (lum * 0.32 + cols[:, :3] * 0.08) * np.array([1.0, 0.92, 0.88])
+                ca.data.foreach_set("color", cols.ravel())
+        out += objs
+        # ошейник с шипами
+        nc = pos + R @ (V(0.36, 0, 0.635) * S_)
+        nd = (R @ V(0.6, 0, 0.6)).normalized()
+        u_ = nd.cross(V(0, 0, 1)).normalized()
+        w_ = nd.cross(u_).normalized()
+        ring = [nc + (u_ * math.cos(t) + w_ * math.sin(t)) * 0.07 for t in [2 * math.pi * j / 40 for j in range(41)]]
+        col_ = tube(f"Hound{q}_Collar", ring, [0.012] * 3, mats["leather"], n=80, NA=8, cap0=False, cap1=False,
+                    bulge=lambda t, th: 0.6 * abs(math.cos(th)) - 0.3)
+        set_col(col_, lambda co: lin("#3a2a20"))
+        out.append(col_)
+        for j in range(0, 40, 4):
+            p_ = ring[j]
+            dn = (p_ - nc).normalized()
+            out.append(cone(f"Hound{q}_Spike{j}", p_ + dn * 0.008, p_ + dn * 0.034, 0.006, mats["pot"], NA=8, n=4))
+            set_col(out[-1], iron_col(V(q, j, 1), 0.4))
+        collars.append(ring[30])
+        # дым из пасти
+        mouth = pos + R @ (V(0.6, 0, 0.6) * S_)
+        rng = random.Random(q + 3)
+        for k in range(6):
+            p_ = mouth + R @ V(0.015 + 0.022 * k, rng.uniform(-0.012, 0.012), 0.014 * k + rng.uniform(-0.006, 0.006))
+            sm = ball(f"Hound{q}_Smoke{k}", p_, 0.01 + 0.005 * k, smoke)
+            out.append(sm)
+    G.build_wolf_harness = harness0
+    nl = bpy.data.collections.get("NoLine") or bpy.data.collections.new("NoLine")
+    if nl.name not in bpy.context.scene.collection.children:
+        bpy.context.scene.collection.children.link(nl)
+    for o in out:
+        if "Smoke" in o.name or "Fur" in o.name:
+            if o.name not in nl.objects:
+                nl.objects.link(o)
+    # цепи от левой руки к ошейникам
+    F = G.GRIP_F[1][0]
+    for q, cpt in enumerate(collars):
+        mid = (F + cpt) / 2 + V(0, 0, -0.08)
+        out += chain_links(f"Leash{q}", [F + V(0, 0, -0.02), mid, cpt], mats, link=0.017, rad=0.0032)
+    return out
+
+
+def berserk_paint(body):
+    """Боевая раскраска: широкие красные полосы-когти — три наискось через грудь, две на левой груди, кольца на руках."""
+    ca = body.data.color_attributes["Col"]
+    red = C("#8e2a1e")
+    for v in body.data.vertices:
+        p = v.co
+        if p.z < 0.6 or p.z > 0.88:
+            continue
+        w = noise.noise(p * 14) * 0.006
+        k = 0.0
+        if abs(p.y) < 0.125 and p.x > -0.02:                 # грудь и живот спереди
+            t = p.z + 0.75 * p.y + w
+            for t0 in (0.79, 0.825, 0.86):
+                k = max(k, smooth(0.011, 0.006, abs(t - t0)) * smooth(-0.11, -0.07, p.y) * smooth(0.11, 0.05, p.y + 0.05))
+            if p.y > 0.0:
+                t2 = p.z - 0.6 * p.y + w
+                for t0 in (0.745, 0.775):
+                    k = max(k, smooth(0.01, 0.005, abs(t2 - t0)) * smooth(0.02, 0.05, p.y))
+        else:                                                # руки: кольца на плече и предплечье
+            for z0 in (0.8, 0.775, 0.655, 0.632):
+                k = max(k, smooth(0.009, 0.005, abs(p.z + 0.25 * p.x - z0 + w)))
+            if p.y < 0 and p.x > 0.0:
+                t3 = p.z + 0.5 * p.x + w
+                k = max(k, smooth(0.01, 0.005, abs(t3 - 0.72)))
+        if k > 0.01:
+            c = np.array(ca.data[v.index].color[:3])
+            c = c * (1 - 0.85 * k) + red * 0.85 * k
+            ca.data[v.index].color = (*c, 1)
+
+
 # ---------------------------------------------------------------- потёртости: грязь во впадинах, затёртые края
 WEAR = {"Skin": (0.32, 0.1, 0.0), "SkinHead": (0.3, 0.08, 0.0), "Ear": (0.3, 0.08, 0.0), "Leather": (0.45, 0.22, 0.3),
         "StrapF": (0.35, 0.2, 0.3), "Cloth": (0.35, 0.12, 0.2), "Pot": (0.5, 0.35, 0.45), "PotRim": (0.3, 0.3, 0.3),
@@ -1105,17 +1802,53 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = make_mats()
     body, loose = orc_body(mats)
+    if KC.get("paint"):
+        berserk_paint(body)
     btree = tree_of([body])
     ptree = torso_proxy()
     orc_head(mats)
-    vest(mats, ptree, btree)
-    straps_and_plates(mats, ptree)
+    if KC["vest"] == "vest":
+        vest(mats, ptree, btree)
+    if KC["straps"]:
+        straps_and_plates(mats, ptree)
+    if KC["bosses"]:
+        chest_bosses(mats, ptree)
     belt_and_skirt(mats, btree, ptree)
+    if KC["vest"] == "apron":
+        apron(mats, ptree, btree)
     boots(mats)
-    bracers(mats, btree)
-    pauldron(mats, btree)
-    necklace(mats, ptree)
-    cleaver(mats)
+    if KC["bracers"]:
+        bracers(mats, btree)
+    for s_, S_ in KC["paul"]:
+        pauldron(mats, btree, s_, S_)
+    if KC["necklace"]:
+        necklace(mats, ptree)
+    w = KC["weapon"]
+    if w == "cleaver":
+        cleaver(mats)
+    elif w == "hammer":
+        weapon_hammer(mats)
+    elif w == "axes":
+        axe(mats, -1, "AxeR")
+        axe(mats, 1, "AxeL")
+    elif w == "javelin":
+        weapon_javelin(mats)
+    elif w == "whip":
+        whip_rope(mats)
+    if KC.get("armor"):
+        armor_latnik(mats, btree, ptree)
+    if KC.get("helm"):
+        great_helm(mats)
+    if KC.get("shield"):
+        shield(mats)
+    if KC.get("quiver"):
+        quiver(mats)
+    if KC.get("belt_axes"):
+        belt_axes(mats)
+    if KC.get("chains"):
+        belt_chains(mats)
+    if KC.get("hounds"):
+        hellhounds(mats, KC["hounds"])
     DEF = {"Tooth": COL["tooth"], "Skin": "#84816d", "SkinHead": "#84816d", "Ear": "#84816d", "Leather": COL["belt"],
            "StrapF": COL["strap"], "Cloth": COL["cloth"], "Pot": COL["iron"], "Rope": COL["cord"], "HairC": COL["hair"], "Bone": "#d8ccb0"}
     for o in bpy.context.scene.objects:                     # у кого нет цвета-атрибута — цвет материала по умолчанию
@@ -1138,7 +1871,7 @@ def main():
     nl = bpy.data.collections.new("NoLine")                 # пряди без тушевой обводки
     bpy.context.scene.collection.children.link(nl)
     for o in bpy.context.scene.objects:
-        if o.name.startswith(("HairTop", "HairTail", "HairLoose", "Vein")):
+        if o.name.startswith(("HairTop", "HairTail", "HairLoose", "Vein", "FurFringe", "HairBraid")):
             nl.objects.link(o)
     polys = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == "MESH")
     bpy.ops.wm.save_as_mainfile(filepath=OUT)

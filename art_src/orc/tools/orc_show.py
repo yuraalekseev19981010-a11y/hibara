@@ -121,10 +121,16 @@ for v in VIEWS:
         az = {"front": 0.0, "side": math.pi / 2, "back": math.pi, "tql": math.radians(37)}[v]
         d = Vector((math.cos(az), math.sin(az), 0))
         cd.type = "ORTHO"
+        cd.sensor_fit = "VERTICAL"
         cd.ortho_scale = H * 1.1
         cam.location = Vector((C.x, C.y, H * 0.5)) + d * D
         cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
-        scn.render.resolution_x, scn.render.resolution_y = int(R_ * 0.62), R_
+        side_ = Vector((-d.y, d.x, 0))                        # ширина сцены поперёк взгляда (гончие и т. п.)
+        ws = [ (Vector(c_) - C).dot(side_) for o in scn.objects if o.type == "MESH" and o.name != "Plane"
+               for c_ in [o.matrix_world @ Vector(b) for b in o.bound_box]]
+        half = max(abs(min(ws)), abs(max(ws))) if ws else H * 0.3
+        asp = max(0.62, (2 * half + 0.1 * H) / (H * 1.1))
+        scn.render.resolution_x, scn.render.resolution_y = int(R_ * asp), R_
     elif v == "head":
         az = math.radians(40)
         d = Vector((math.cos(az), math.sin(az), 0.05)).normalized()
