@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.88</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.89</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -559,6 +559,7 @@ function bakeGround(g, x0, y0, x1, y1, noGrain) {
   };
   const tx0 = Math.floor(x0) - 1, tx1 = Math.ceil(x1) + 1, ty0 = Math.floor(y0) - 1, ty1 = Math.ceil(y1) + 1;
   const tr = [];
+  wearBake(g, tx0, ty0, tx1, ty1, px, E);   // вытоптанная земля — первой, под всем остальным
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const i = tx + OFF, j = ty + OFF; if (i < 0 || j < 0 || i >= NB || j >= NB) continue;
     const b = BIOV[j * NB + i], h1 = hash(tx, ty), h2 = hash(tx + 911, ty - 37), h3 = hash(tx - 5, ty + 9), h4 = hash(tx + 47, ty + 133);
@@ -580,11 +581,11 @@ function bakeGround(g, x0, y0, x1, y1, noGrain) {
         forestBake(g, tx, ty, b, h1, h2, h3, h4, px, E);
         if (h3 < .3) { const x = tx + h2, y = ty + h4, r = .3 + h3, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, b === B.DARK ? 'rgba(40,74,36,.36)' : 'rgba(96,142,58,.32)'); gr.addColorStop(1, 'rgba(60,100,40,0)'); g.fillStyle = gr; E(x, y, r, r * .7, h2 * 3); g.fill(); }   // мох
         if (h1 < (b === B.DARK ? .55 : .42) && Math.hypot(tx - PL.tree.x, ty - PL.tree.y - 1) > 9) tr.push([tx + h2 * .8 + .1, ty + h3 * .8 + .1, .75 + h2 * .55, b === B.DARK]);
-        else if (h1 > .9) {   // куст
+        else if (h1 > .9 && WEAR[j * NB + i] < 110) {   // куст (на тропе — нет)
           const x = tx + .5, y = ty + .5, r = .22, c = b === B.DARK ? ['#1b2c19', '#2c4428', '#0f1a0e'] : ['#36522a', '#56783e', '#22351b'];
           for (const [ox, oy, rr] of [[-.09, .04, .13], [.09, .05, .12], [0, -.07, .14], [0, .03, .15]]) { const gr = g.createRadialGradient(x + ox - rr * .4, y + oy - rr * .45, rr * .1, x + ox, y + oy, rr * 1.1); gr.addColorStop(0, c[1]); gr.addColorStop(.6, c[0]); gr.addColorStop(1, c[2]); g.fillStyle = gr; E(x + ox, y + oy, rr, rr * .9); g.fill(); }
         }
-        else if (h1 > .72) { g.strokeStyle = 'rgba(96,130,70,.85)'; g.lineWidth = px * 1.4; g.lineCap = 'round'; const x = tx + h2, y = ty + .7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + px, y - .2); g.stroke(); }
+        else if (h1 > .72 && WEAR[j * NB + i] < 110) { g.strokeStyle = 'rgba(96,130,70,.85)'; g.lineWidth = px * 1.4; g.lineCap = 'round'; const x = tx + h2, y = ty + .7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + px, y - .2); g.stroke(); }
         if (h4 < .45) {   // палая листва и хвоя
           for (let q = 0; q < 3; q++) { const a = hash(tx * 3 + q, ty * 7 - q), c2 = hash(tx - q * 13, ty + q * 5); g.fillStyle = b === B.DARK ? `rgba(${60 + c2 * 30},${50 + c2 * 20},${30},.45)` : c2 < .4 ? 'rgba(150,120,50,.5)' : c2 < .75 ? 'rgba(110,90,40,.45)' : 'rgba(170,140,60,.5)'; E(tx + a, ty + hash(tx + q, ty - q * 3), .045, .022, a * 6); g.fill(); }
         }
@@ -618,7 +619,7 @@ function bakeGround(g, x0, y0, x1, y1, noGrain) {
       }
       case B.STEPPE: {   // сухая трава: пучки и проплешины
         steppeBake(g, tx, ty, h1, h2, h3, h4, px, E);
-        for (let q = 0; q < 2; q++) { if (hash(tx + q * 9, ty - q) > .7) continue; const x = tx + hash(tx * 3 + q, ty * 5), y = ty + hash(tx * 7, ty * 3 + q) * .9 + .1; g.lineCap = 'round'; g.lineWidth = px * 1.3;
+        if (WEAR[j * NB + i] < 90) for (let q = 0; q < 2; q++) { if (hash(tx + q * 9, ty - q) > .7) continue; const x = tx + hash(tx * 3 + q, ty * 5), y = ty + hash(tx * 7, ty * 3 + q) * .9 + .1; g.lineCap = 'round'; g.lineWidth = px * 1.3;
           for (let w = 0; w < 5; w++) { const a = -1.57 + (w - 2) * .32 + (h2 - .5) * .3, l = .1 + hash(tx * 2 + w, ty + q) * .12; g.strokeStyle = w % 2 ? 'rgba(170,140,70,.5)' : 'rgba(205,178,100,.5)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } }
         if (h4 < .12) { g.fillStyle = 'rgba(120,96,50,.22)'; E(tx + h2, ty + h3, .2, .1, h1 * 3); g.fill(); }
         break;
@@ -792,6 +793,7 @@ function gcSnap() {   // развернуть кольцо в обычную к�
 function liveBase(x0, y0) { cx.fillStyle = '#05070b'; cx.fillRect(0, 0, W, H); cx.imageSmoothingEnabled = true; cx.drawImage(gcv, (x0 + OFF) * GR, (y0 + OFF) * GR, W / TS * GR, H / TS * GR, 0, 0, W, H); }
 const gcPad = () => Math.round(clamp(5 * BASE_TS * RS, 48 * RS, 600));   // запас кэша земли за краем экрана: ~5 клеток (от зума не зависит — кэш при зуме не пересоздаётся)
 function groundBase(x0, y0) {
+  wearSync();   // тропы и утоптанная земля: загрузка, откат дня, новые постройки
   if (TER.on) { const t0 = performance.now(), ok = terRing(x0, y0); PERF.gt += performance.now() - t0; if (ok) return; TER.on = 0; TER.gp = 0; TLIFT = 0; jrEv('земля на кадр плоская: кэш пересобирается во время зума'); }   // рельеф: подложка уходит текстурой на сетку высот
   const tsd = TS * RS, Wd = cv.width, Hd = cv.height, PAD = gcPad(), CW = Wd + PAD * 2, CH = Hd + PAD * 2;
   if (GC.ter && GC.has && typeof terVis === 'function' && terVis()) {   // объёмная земля на миг недоступна (сброс WebGL): рисуем плоско из её же кэша, не ломая его
@@ -824,6 +826,7 @@ function groundBase(x0, y0) {
   GC.lin = false; GC.used = true;
   {
     gcScroll(gx, gy, Wd, Hd, CW, CH, PAD);   // сдвиг кэша заранее и по кускам — без рывка раз в клетку
+    wearPump(Math.min(1.5, Math.max(.4, FB.left())));   // тропы: изменившиеся куски — по одному за кадр
   }
   gcBlit(gx, gy, Wd, Hd, CW, CH);
 }
@@ -3682,7 +3685,7 @@ function sim(g) {
   slowT -= g; potCd -= g;
   if (poisonT > 0) { poisonT -= g; h.hp -= g * 1.2; }
   // время
-  const pt = S.t; S.t += g;
+  const pt = S.t; S.t += g; wearStep(g);
   if (S.lit && (S.heart || 1) >= 3 && S.logAuto !== 0 && S.fuel < 50 && S.inv.wood >= 1) { S.inv.wood--; S.fuel = Math.min(240, S.fuel + 60); if (!S.logTold) { S.logTold = 1; toast('[Поленница: очаг сам взял полено из запаса]'); } }   // чулан
   if (S.lit) { S.fuel -= g * (S.stage >= 7 ? .5 : 1); if (S.fuel <= 0) { S.fuel = 0; S.lit = false; } }
   drgStep(g); artStep(g);
@@ -4310,7 +4313,7 @@ function drawGround() {
     switch (b) {
       case B.PUST: {
         if (h1 > .955 && h1 <= .965 && Math.hypot(tx, ty) > 12) GSH.push(X + k * .5, Y + k * .5, .19, 1); else if (h1 > .965) GSH.push(X + k * .4, Y + k * .5, .075, 1);
-        if (PATHM[j * NB + i] > 70) break;   // на тропе трава вытоптана
+        if (PATHM[j * NB + i] > 70 || WEAR[j * NB + i] > 50 + h2 * 120) break;   // на тропе трава вытоптана
         const tg = vnoise(tx * .17 + 5, ty * .17 + 9), th = tg > .6 ? .7 : tg < .32 ? .1 : .26;   // пятнами: где трава гуще и выше, где почти голо
         if (h1 < th) { const T = tg > .6 ? 1 + (tg - .6) * 3.4 : 1, bx = tx + h2, by = ty + hash(tx, ty + 77), px = sx(bx), py = sy(by), s1 = (hash(tx, ty + 5) - .5) * 3.6, wv = windAt(tx, ty) * 2.6 * T; part(bx, by, oi); pG.moveTo(px, py); pG.lineTo(px - 2 + wv + s1 + PX, py - k * (.18 + h2 * .12) * T + PY); pG.moveTo(px + 3, py); pG.lineTo(px + 4 + wv + PX, py - k * (.12 + h1 * .2) * T + PY); pG.moveTo(px + 6, py); pG.lineTo(px + 8 + wv - s1 + PX, py - k * .12 * T + PY); if (T > 1.3) { pG.moveTo(px + 1.5, py); pG.lineTo(px + 2 + wv + PX, py - k * .3 * T + PY); pG.moveTo(px + 4.5, py); pG.lineTo(px + 6 + wv * 1.1 + PX, py - k * .24 * T + PY); } }
         break;
@@ -4324,7 +4327,7 @@ function drawGround() {
       case B.HILLS: {
         if (h1 > .986 && ty > -150) canopies.push({ sp: 0, X: X + k * .5, Y: Y + k * .5, s: k * (.5 + h2 * .25), pine: true, dark: false, h: h2 });   // скрюченная сосна на камнях
         if (h1 < .13) GSH.push(X + k * .5, Y + k * .5, .22 + h2 * .3, 2);
-        if (h1 >= .13 && h1 < .3) { const bx = tx + h2, by = ty + .7, px = sx(bx), py = sy(by); part(bx, by, oi); pG.moveTo(px, py); pG.lineTo(px - 1 + windAt(tx, ty) * 2 + PX, py - k * .18 + PY); }
+        if (h1 >= .13 && h1 < .3 && WEAR[j * NB + i] < 60) { const bx = tx + h2, by = ty + .7, px = sx(bx), py = sy(by); part(bx, by, oi); pG.moveTo(px, py); pG.lineTo(px - 1 + windAt(tx, ty) * 2 + PX, py - k * .18 + PY); }
         break;
       }
       case B.SWAMP: {
@@ -4335,7 +4338,7 @@ function drawGround() {
       }
       case B.STEPPE: {
         { const tr = steppeTree(tx, ty, X, Y, k, h1, h2); if (tr) canopies.push(tr); }
-        { const wv = windAt(tx, ty) * 3.4; for (let q = 0; q < 4; q++) { const q1 = hash(tx * 4 + q, ty), q2 = hash(tx, ty * 4 + q); if (q1 > .8) continue; const bx = tx + q1, by = ty + q2, px = sx(bx), py = sy(by), ht = k * (.35 + q2 * .35); part(bx, by, oi);
+        if (WEAR[j * NB + i] < 50 + h2 * 120) { const wv = windAt(tx, ty) * 3.4; for (let q = 0; q < 4; q++) { const q1 = hash(tx * 4 + q, ty), q2 = hash(tx, ty * 4 + q); if (q1 > .8) continue; const bx = tx + q1, by = ty + q2, px = sx(bx), py = sy(by), ht = k * (.35 + q2 * .35); part(bx, by, oi);
           pS.moveTo(px, py); pS.quadraticCurveTo(px + wv * .4 + (q1 - .5) * 4 + PX * .5, py - ht * .55 + PY * .5, px + wv + (q2 - .5) * 6 + PX * 1.4, py - ht + PY * 1.4 + Math.abs(wv) * .25); } }
         break;
       }
@@ -6626,7 +6629,7 @@ function pustBake(g, tx, ty, h1, h2, h3, h4, px, E, rock) {
     g.strokeStyle = `rgba(48,36,20,${(.34 * f).toFixed(3)})`; g.lineWidth = px * 2.8; g.lineCap = 'round'; g.beginPath(); for (const o of [-.17, .17]) { g.moveTo(x - ca * .62 - sa * o, y - sa * .62 + ca * o); g.lineTo(x + ca * .62 - sa * o, y + sa * .62 + ca * o); } g.stroke();   // две колеи
     if (h2 > .7) { g.fillStyle = 'rgba(120,108,86,.6)'; E(x + (h3 - .5) * .6, y + (h4 - .5) * .4, .035, .025); g.fill(); }
     return; }
-  const r = Math.hypot(tx, ty); if (r < 9) return;
+  const r = Math.hypot(tx, ty); if (r < 9 || WEAR[(ty + OFF) * NB + tx + OFF] > 100) return;   // на вытоптанном ни куста, ни лопуха
   if (h4 > .962 && h4 < .975) {   // шиповник
     const x = tx + .5, y = ty + .5; for (const [ox, oy, rr] of [[-.12, .03, .14], [.12, .04, .13], [0, -.08, .15], [0, .04, .16]]) { const gr = g.createRadialGradient(x + ox - rr * .4, y + oy - rr * .45, rr * .1, x + ox, y + oy, rr * 1.1); gr.addColorStop(0, '#5a7c3e'); gr.addColorStop(.6, '#3c5a2c'); gr.addColorStop(1, '#22341a'); g.fillStyle = gr; E(x + ox, y + oy, rr, rr * .88); g.fill(); }
     g.fillStyle = '#b8321e'; for (let i = 0; i < 5; i++) { const a = i * 1.3 + h1 * 6, rr = .07 + (i % 3) * .04; E(x + Math.cos(a) * rr, y - .03 + Math.sin(a) * rr * .8, .028, .034); g.fill(); } }
@@ -6646,6 +6649,126 @@ function decoBake(g, tx, ty, px, E, rock) {   // валуны гряды и ме
 function decoShadow(tx, ty, X, Y, k) {   // их тени ходят за солнцем
   const di = DECI[(ty + OFF) * NB + tx + OFF]; if (di > 20 || di <= -21) return; if (di > 0) { const [bx, by, br] = RIDGEB[di - 1]; GSH.push(X + (bx - tx) * k, Y + (by - ty) * k, br, 1); } else if (di < 0) { const [mx, my] = MEZHA[-di - 1]; GSH.push(X + (mx - tx) * k, Y + (my - ty) * k, .3, 1); }
 }
+// ---- вытоптанная земля и тропы (10.89). Где жители и ты часто ходите — земля голая, трава сходит; где перестали ходить — зарастает за полтора-два дня.
+// Вокруг построек, у дверей и на стройке земля утоптана всегда. Износ считается раз в игровой час; перерисовываются только изменившиеся куски земли,
+// по одному за кадр (не больше ~1,5 мс), — чтобы не вернулись рывки.
+const WEAR = new Uint8Array(NB * NB);       // что видно на земле (0..255, 11 ступеней): его читает запечённая земля и живая трава
+const WDYN = new Float32Array(NB * NB);     // износ от ходьбы (0..1)
+const WACC = new Float32Array(NB * NB);     // пройдено по клетке за этот час (в клетках пути)
+const WBASE = new Uint8Array(NB * NB);      // утоптано у построек (0..255)
+const WIN = new Uint8Array(NB * NB); let WACT = [];   // клетки, где износ от ходьбы есть: считаем только их (по всей земле — 160 тысяч клеток — дорого раз в час)
+const WBS = 2, WBN = Math.ceil(NB / WBS);   // кусок перерисовки — 2×2 клетки (с запасом по краю на размытые пятна)
+const WR = { h: null, bk: '', S: null, q: [], qs: new Set(), rec: [], recT: -1e9, cv: null, pos: new WeakMap(), st: 0, n: 0, ms: 0, mx: 0, hours: 0, cells: 0, hms: 0, tmp: null, dots: new Map(), skip: 0, kf: 0 };
+const WCOL = { [B.PUST]: '178,142,98', [B.STEPPE]: '160,126,84', [B.FOREST]: '120,94,64', [B.DARK]: '98,80,58', [B.HILLS]: '150,134,108', [B.BURNT]: '104,94,84', [B.SWAMP]: '112,96,66', [B.ROCK]: '140,130,116', [B.HOT]: '156,120,88', [B.POISON]: '124,110,76', [B.CRACK]: '136,112,86' };
+function wearStep(g) {   // из sim: кто сколько прошёл; раз в игровой час — пересчёт
+  if (S.zone !== 'pocket') return;
+  WR.st += g; if (WR.st >= .25) { WR.st = 0; wearWalk(S.hero, 1); for (const a of S.allies) if (a.mode !== 'tower') wearWalk(a, 1); if (S.dogs) for (const d of S.dogs) wearWalk(d, .35); }
+  const hh = (S.day || 1) * 24 + Math.floor(S.t / 25);
+  if (WR.h === null || hh < WR.h) WR.h = hh;
+  else if (hh > WR.h) { const n = hh - WR.h; WR.h = hh; wearHour(Math.min(n, 72)); }
+}
+function wearWalk(o, k) {
+  if (!o || o.x == null || o.dead) return; const p = WR.pos.get(o); if (!p) { WR.pos.set(o, { x: o.x, y: o.y }); return; }
+  const x0 = p.x, y0 = p.y, d = Math.hypot(o.x - x0, o.y - y0); p.x = o.x; p.y = o.y; if (d < .04 || d > 3) return;   // стоит на месте или перенесён
+  const n = Math.ceil(d / .7), dd = d / n * k;   // по всему отрезку, без пропусков на бегу
+  for (let s = 1; s <= n; s++) { const x = x0 + (o.x - x0) * s / n, y = y0 + (o.y - y0) * s / n, i = Math.floor(x) + OFF, j = Math.floor(y) + OFF; if (i < 1 || j < 1 || i >= NB - 1 || j >= NB - 1) continue;
+    const p2 = j * NB + i, b = BIOV[p2]; if (b === B.WATER || b === B.FORD || b === B.OUT) continue; WACC[p2] += dd; if (!WIN[p2]) { WIN[p2] = 1; WACT.push(p2); } }
+}
+function wearHour(n) {   // n часов прошло (сон, отлучка): что натоптали — прибавить, остальное зарастает
+  const t0 = performance.now(), blk = wearBlk(), A = WACT, keep = []; let ch = 0;
+  for (let k = 0; k < A.length; k++) { const p = A[k]; let w = WDYN[p]; const a = WACC[p];
+    if (a) { w = Math.min(1, w + Math.min(.6, a * .15)); WACC[p] = 0; }
+    for (let q = 0; q < n && w > 0; q++) w = Math.max(0, w * .97 - .012);
+    WDYN[p] = w; if (w > 0) keep.push(p); else WIN[p] = 0;
+    const v = wearShow(p); if (v !== WEAR[p]) { WEAR[p] = v; blk[((p / NB / WBS) | 0) * WBN + (((p % NB) / WBS) | 0)] = 1; ch++; } }
+  WACT = keep; if (ch) wearQueue(blk, ch); WR.hours++; S.wr = wearStr(); WR.hms = performance.now() - t0;
+}
+function wearShow(p) { const d = WDYN[p], dv = d < .1 ? 0 : Math.min(255, (d - .1) * 322), v = Math.max(WBASE[p], dv); return v < 13 ? 0 : Math.min(255, Math.round(Math.round(v / 25.5) * 25.5)); }   // 11 ступеней: зарастание перерисовывает землю реже
+function wearBlk() { const b = WR.tmp || (WR.tmp = new Uint8Array(WBN * WBN)); b.fill(0); return b; }
+function wearApply() {   // вся земля заново (загрузка, новые постройки): что изменилось — на перерисовку
+  const blk = wearBlk(); let ch = 0;
+  for (let j = 0; j < NB; j++) for (let i = 0; i < NB; i++) { const p = j * NB + i; if (!WEAR[p] && !WBASE[p] && !WIN[p]) continue; const v = wearShow(p); if (v !== WEAR[p]) { WEAR[p] = v; blk[((j / WBS) | 0) * WBN + ((i / WBS) | 0)] = 1; ch++; } }
+  if (ch) wearQueue(blk, ch); return ch;
+}
+function wearQueue(blk, ch) {   // ближние к камере — первыми
+  WR.cells += ch; if (typeof GC === 'undefined' || !GC.has) return;   // земли ещё нет: соберётся целиком уже с тропами
+  const L = []; for (let b = 0; b < blk.length; b++) if (blk[b]) L.push(b);
+  const cxb = (cam.x + OFF) / WBS - .5, cyb = (cam.y + OFF) / WBS - .5; L.sort((a, b) => Math.hypot(a % WBN - cxb, ((a / WBN) | 0) - cyb) - Math.hypot(b % WBN - cxb, ((b / WBN) | 0) - cyb));
+  WR.rec = L; WR.recT = performance.now(); for (const b of L) wearQ(b);
+}
+function wearQ(b) { if (WR.qs.has(b)) return; WR.qs.add(b); WR.q.push(b); }
+function wearSync() {   // раз в кадр перед землёй: другое состояние (загрузка, откат дня) или постройки поменялись
+  if (WR.S !== S) { WR.S = S; WR.h = null; WR.bk = ''; wearLoad(S.wr); }
+  if (WR.bk && ++WR.kf < 15) return; WR.kf = 0;   // постройки сверяем раз в 15 кадров
+  let n = 0, j = 0; for (const q in S.bld || {}) { n++; if (S.bld[q].job) j++; }
+  const k = solV + '|' + yardV + '|' + (S.heart || 1) + '|' + (S.hj ? S.hj.L : 0) + '|' + n + '|' + j;
+  if (k !== WR.bk) { WR.bk = k; wearBase(); wearApply(); }
+}
+function wbRect(x0, x1, y0, y1, R, pk, inPk) {   // кольцо утоптанной земли вокруг прямоугольника (клетки мира), внутри — inPk
+  const i0 = Math.max(0, Math.floor(x0 - R) + OFF), i1 = Math.min(NB - 1, Math.ceil(x1 + R) + OFF), j0 = Math.max(0, Math.floor(y0 - R) + OFF), j1 = Math.min(NB - 1, Math.ceil(y1 + R) + OFF);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const cx = i - OFF + .5, cy = j - OFF + .5, d = Math.hypot(Math.max(x0 - cx, 0, cx - x1), Math.max(y0 - cy, 0, cy - y1));
+    const v = d <= 0 ? inPk : d < R ? pk * Math.pow(1 - d / R, .9) : 0, p = j * NB + i; if (v > WBASE[p]) WBASE[p] = v; }
+}
+function wearBase() {   // утоптано всегда: вокруг построек и дома, у дверей, на стройке
+  WBASE.fill(0);
+  for (const k in S.bld || {}) { const b = S.bld[k], t = realT(b), B0 = BLD[t], q = plotPos(k); if (!B0 || !q || bldHidden(k)) continue;
+    if (!B0.w) { if (t === 'fire' || t === 'beacon') wbRect(q.x, q.x, q.y, q.y, 1.2, 150, 150); continue; }
+    if (t === 'garden') continue; const w = B0.w / 2, d = B0.d / 2;
+    if (b.job) { wbRect(q.x - w, q.x + w, q.y - d, q.y + d, 2.6, 215, 225); continue; }   // стройка: голая земля под ней и вокруг
+    if (t === 'train') { wbRect(q.x - w, q.x + w, q.y - d, q.y + d, .9, 160, 215); continue; }   // площадка вытоптана целиком
+    wbRect(q.x - w, q.x + w, q.y - d, q.y + d, 2.1, 180, 190); wbRect(q.x - w * .35, q.x + w * .35, q.y + d + 1, q.y + d + 1, 1.4, 215, 215); }   // кольцо и пятно у двери (юг: перед стеной, что видна камере)
+  const cit = typeof isCit === 'function' && isCit();
+  if (S.hj) { const c = S.hj.L === 11 ? 14 : HUTS[S.hj.L - 1]; wbRect(-c, c, -c, c, 2.6, 215, 225); }
+  else if (!cit) { const H = HUT; wbRect(-H, H, -H, H, 2.2, 180, 190); wbRect(-.6, .6, H + 1.1, H + 1.1, 1.7, 220, 220);
+    for (const [x0, x1, y0, y1] of houseAnn(S.heart)) wbRect(x0, x1, y0, y1, 1.2, 130, 140); }
+}
+function wearStr() {   // для сохранения: износ от ходьбы, 15 ступеней, кусками «начало:буквы;»
+  const A = WACT.slice().sort((a, b) => a - b);
+  for (const th of [.034, .2, .4, .6]) { let s = '';
+    for (let k = 0; k < A.length;) { if (WDYN[A[k]] < th) { k++; continue; } const a0 = A[k]; let t = '', e = k;
+      while (e < A.length && A[e] === a0 + (e - k) && WDYN[A[e]] >= th) { t += String.fromCharCode(96 + Math.max(1, Math.min(15, Math.round(WDYN[A[e]] * 15)))); e++; }
+      s += a0.toString(36) + ':' + t + ';'; k = e; }
+    if (s.length < 16000) return s; }
+  return '';
+}
+function wearLoad(s) {
+  for (const p of WACT) { WDYN[p] = 0; WACC[p] = 0; WIN[p] = 0; } WACT = []; if (typeof s !== 'string' || !s) return;
+  for (const part of s.split(';')) { const c = part.indexOf(':'); if (c < 1) continue; const a = parseInt(part.slice(0, c), 36); if (!(a >= 0)) continue; const t = part.slice(c + 1);
+    for (let k = 0; k < t.length && a + k < NB * NB; k++) { const p = a + k; WDYN[p] = clamp((t.charCodeAt(k) - 96) / 15, 0, 1); if (!WIN[p]) { WIN[p] = 1; WACT.push(p); } } }
+}
+function wearDot(col, cpu) {   // мягкое пятно голой земли (своя копия для процессорного холста: рисовать видеокарточный в него — снова ждать видеокарту)
+  const key = col + (cpu ? 'c' : 'g'); let c = WR.dots.get(key); if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d', cpu ? { willReadFrequently: true } : undefined), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+  gr.addColorStop(0, `rgba(${col},1)`); gr.addColorStop(.5, `rgba(${col},.9)`); gr.addColorStop(.8, `rgba(${col},.35)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(0, 0, 48, 48);
+  WR.dots.set(key, c); return c;
+}
+function wearBake(g, tx0, ty0, tx1, ty1, px, E) {   // утоптанная земля — под всем прочим, что запекается на клетке
+  const cpu = !!(g.__cpu || (g.canvas && g.canvas.cpu)); let any = 0;
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) { const i = tx + OFF, j = ty + OFF; if (i < 0 || j < 0 || i >= NB || j >= NB) continue;
+    const v = WEAR[j * NB + i]; if (!v) continue; const b = BIOV[j * NB + i]; if (b === B.WATER || b === B.FORD || b === B.OUT) continue;
+    const f = v / 255, h1 = hash(tx + 71, ty - 13), h2 = hash(tx - 29, ty + 57), r = .6 + .32 * f;
+    g.globalAlpha = .22 + .62 * f; g.drawImage(wearDot(WCOL[b] || WCOL[B.PUST], cpu), tx + .5 + (h1 - .5) * .3 - r, ty + .5 + (h2 - .5) * .3 - r, r * 2, r * 2); any = 1; }
+  if (!any) return; g.globalAlpha = 1;
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) { const i = tx + OFF, j = ty + OFF; if (i < 0 || j < 0 || i >= NB || j >= NB) continue;   // мелкие камешки и вмятины на сильно вытоптанном
+    const v = WEAR[j * NB + i]; if (v < 120) continue; const b = BIOV[j * NB + i]; if (b === B.WATER || b === B.FORD) continue;
+    for (let q = 0; q < 3; q++) { const a = hash(tx * 5 + q, ty * 3 - q), c = hash(tx - q * 17, ty + q * 11); if (a > .55 + v / 800) continue;
+      const x = tx + hash(tx * 3 + q, ty * 7), y = ty + hash(tx * 7 - q, ty * 3 + q), s = .018 + c * .03;
+      g.fillStyle = c < .5 ? 'rgba(84,68,48,.55)' : 'rgba(206,188,150,.5)'; E(x, y, s * 1.3, s, a * 6); g.fill(); } }
+}
+function wearPump(budget) {   // перерисовать изменившиеся куски земли: за кадр один (или больше, пока укладываемся во время)
+  if (typeof GC === 'undefined' || !GC.has || !GC.cv) return;
+  if (WR.cv !== GC.cv) { const was = WR.cv; WR.cv = GC.cv; if (was && performance.now() - WR.recT < 8000) for (const b of WR.rec) wearQ(b); }   // подложку собрали заново (зум) — недавнее могло не попасть
+  if (!WR.q.length) return;
+  if (FB.left() < 2 && WR.skip++ < 3) return; WR.skip = 0;   // кадр и так тяжёлый — подождать (но не дольше трёх кадров)
+  const ts = GC.tsd, cw = GC.cv.width, ch = GC.cv.height, t0 = performance.now(); let n = 0;
+  while (WR.q.length && (n === 0 || performance.now() - t0 < budget)) { const b = WR.q.shift(); WR.qs.delete(b);
+    const bx = b % WBN, by = (b - bx) / WBN, X0 = (bx * WBS - OFF - .75) * ts, Y0 = (by * WBS - OFF - .75) * ts, X1 = X0 + (WBS + 1.5) * ts, Y1 = Y0 + (WBS + 1.5) * ts;
+    const ax = Math.max(Math.floor(X0), GC.vx), ay = Math.max(Math.floor(Y0), GC.vy), ex = Math.min(Math.ceil(X1), GC.vx + cw), ey = Math.min(Math.ceil(Y1), GC.vy + ch);
+    if (ex <= ax || ey <= ay) continue;   // вне подложки — нарисуется сама, когда до неё дойдёт
+    gcFill(ax, ay, ex - ax, ey - ay); n++; }
+  const d = performance.now() - t0; if (n) { WR.n += n; WR.ms += d; if (d > WR.mx) WR.mx = d; } FB.used += d;
+}
+function wearText() { return WR.n || WR.hours ? `Тропы: часов ${WR.hours}, пересчёт ${WR.hms.toFixed(1)} мс; перерисовано кусков ${WR.n}${WR.n ? ', в среднем ' + (WR.ms / WR.n).toFixed(1) + ' мс, самый долгий кадр ' + WR.mx.toFixed(0) + ' мс' : ''}.` : ''; }
 // ---- река, брод, омут, приток: видное течение, перекаты, бобровые плотины, водоворот, сом с предупреждением, снос течением, верши, раки, глина ----
 const FLOWA = new Uint8Array(NB * NB), FLOWS = new Uint8Array(NB * NB);   // направление течения (0..255 → 0..2π) и сила (0..255) в клетках воды
 const WSTONE = [], DAMS = [[-118, -20], [-76, -25]], LODGE = [[-116, -22.6], [-74, -27.6]];
@@ -7581,6 +7704,7 @@ function terRing(x0, y0) {   // поддержать кэш подложки н�
   const ts = GC.tsd, rr = ts / tsd, Wv = Math.round(Wd * rr), Hv = Math.round(Hd * rr), cw = GC.cv.width, ch = GC.cv.height;
   const gx = Math.round(x0 * ts), gy = Math.round(y0 * ts - Ed * rr); GC.dirty = [];
   if (!full && gcScroll(gx, gy, Wv, Hv, cw, ch, Math.max(8, Math.floor(Math.min(cw - Wv, ch - Hv) / 2)))) full = 1;
+  if (!full && typeof wearPump === 'function') wearPump(Math.min(1.5, Math.max(.4, FB.left())));   // тропы: изменившиеся куски земли — по одному за кадр
   GC.lin = false; GC.used = true; const dirty = GC.dirty; GC.dirty = null;
   const gl = TER.gl; gl.bindTexture(gl.TEXTURE_2D, TER.tex);
   if (full || TER.tw !== cw || TER.th !== ch) { const t0 = performance.now(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, GC.cv); TUP.fms += performance.now() - t0; TER.tw = cw; TER.th = ch; TUP.gen++; TUP.full++; TUP.dq.length = 0; tupFlush(gl); }
@@ -12782,7 +12906,7 @@ function jrText() {
   const rd = `Рендер: ${glrName()}${GLR.live >= FRAME - 2 ? ` — весь мир рисует видеокарта: треугольников за кадр ${GLR.last}, вызовов ${GLR.dc}, картинок в видеопамяти ${GLR.texs.size} (${Math.round(GLR.mem / 1048576)} МБ), ${glrCfgText()}${GLR.x && GLR.x.miss ? ', пропущено фигур ' + GLR.x.miss : ''}` : GLR.want ? ' — сейчас кадр по-старому' + (GLR.fail ? ' (' + GLR.fail + ')' : '') : GLR.boot ? ' — ' + GLR.boot + (GLR.bootLog ? '; ' + glrLogText(GLR.bootLog) : '') : ''}.`;
   const gl = `Объём: земля ${TER.vis ? (TER.gl && !TER.gl.isContextLost() ? 'работает' : 'не работает') : 'выключена'} (сбросов WebGL ${TER.err || 0}), постройки ${M3S.off ? 'выключены' : M3.ok && !m3IsLost() ? 'работают' : 'не работают'}.`;
   const ev = JR.ev.length ? ['События графики:'].concat(JR.ev.slice(-20).map(e => `${e.t}${e.n > 1 ? ' ×' + e.n : ''} — ${e.w}, ${ago(e.at)} назад`)) : ['События графики: нет.'];
-  return [`${ver} · графика ${QN[QMODE]} · рельеф ${TER.vis ? 'объёмный' : 'плоский'} · ${PERF.fps} к/с`, rd, gl, mem, `Земля рисуется ${GC.cv.cpu ? 'процессором' : 'видеокартой'}: кусков ${GCS.n}, в среднем ${(GCS.ms / Math.max(1, GCS.n)).toFixed(1)} мс.`, `Заливка земли в видеопамять: ${tupName()}${TUP.res ? ' (замер: ' + TUP.res + ')' : ''}; заливок ${TUP.n}, в среднем ${(TUP.ms / Math.max(1, TUP.n)).toFixed(1)} мс;${tupCopyText() ? ' ' + tupCopyText() + ';' : ''} целиком ${TUP.full}${TUP.full ? ', в среднем ' + (TUP.fms / TUP.full).toFixed(0) + ' мс' : ''}; новая земля во вторую текстуру: кусков ${TUP.gbn}${TUP.gbn ? ', в среднем ' + (TUP.gbms / TUP.gbn).toFixed(1) + ' мс' : ''}, подмен ${TUP.swp}.${tupLiveText() ? ' На ходу: ' + tupLiveText() + '.' : ''}${TUP.sw ? ' Переключения: ' + TUP.sw + '.' : ''}`, `За минуту рывков: ${min.length} (кадр дольше 24 мс). Всего с запуска: ${JR.list.length}.`].concat(ev, ['Самые долгие:'], JR.top.map(jrLine)).join('\n');
+  return [`${ver} · графика ${QN[QMODE]} · рельеф ${TER.vis ? 'объёмный' : 'плоский'} · ${PERF.fps} к/с`, rd, gl, mem, `Земля рисуется ${GC.cv.cpu ? 'процессором' : 'видеокартой'}: кусков ${GCS.n}, в среднем ${(GCS.ms / Math.max(1, GCS.n)).toFixed(1)} мс.${wearText() ? ' ' + wearText() : ''}`, `Заливка земли в видеопамять: ${tupName()}${TUP.res ? ' (замер: ' + TUP.res + ')' : ''}; заливок ${TUP.n}, в среднем ${(TUP.ms / Math.max(1, TUP.n)).toFixed(1)} мс;${tupCopyText() ? ' ' + tupCopyText() + ';' : ''} целиком ${TUP.full}${TUP.full ? ', в среднем ' + (TUP.fms / TUP.full).toFixed(0) + ' мс' : ''}; новая земля во вторую текстуру: кусков ${TUP.gbn}${TUP.gbn ? ', в среднем ' + (TUP.gbms / TUP.gbn).toFixed(1) + ' мс' : ''}, подмен ${TUP.swp}.${tupLiveText() ? ' На ходу: ' + tupLiveText() + '.' : ''}${TUP.sw ? ' Переключения: ' + TUP.sw + '.' : ''}`, `За минуту рывков: ${min.length} (кадр дольше 24 мс). Всего с запуска: ${JR.list.length}.`].concat(ev, ['Самые долгие:'], JR.top.map(jrLine)).join('\n');
 }
 // ---- проверка скорости: 9 режимов по ~2,6 с — сколько кадров в каждом. Показывает, что тормозит именно на этом устройстве
 const PT = { on: false, i: 0, t: 0, fr: [], js: [], res: [], keep: null, el: null, noDeco: false, noMonDraw: false, noMonAI: false };
