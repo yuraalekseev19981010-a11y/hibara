@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.90</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.91</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -5144,20 +5144,35 @@ function glrBmpTest() {   // как браузер отдаёт готовые �
         done(px[3] > 250 ? 1 : px[0] > 200 ? 0 : 1); } catch (e) { done(1); } }, () => done(1)); }, 'image/png');
   } catch (e) { done(1); }
 }
-function glrTex(src, now) {   // картинка → текстура (одна на источник). Тяжёлая загрузка — не больше ~1,3 млн точек за кадр (кроме now); пока не загружена — null
+function glrTex(src, now) {   // картинка → текстура (одна на источник). За кадр — не больше ~0,5 млн точек (мелкие, now, — до ~1 млн; now === 2 — прогрев, без предела); крупная — полосами за несколько кадров (10.91: журнал 10.90 — пачка картинок 177–196 мс за кадр); пока не загружена — null
   let t = src.__glr; if (t && t.gen === GLR.gen && !t.dead) { t.u = FRAME; return t; }
   if (!glrInit()) return null;
   const bmp = typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap; if (bmp && !GLR.bmpK) return null;
   const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height; if (!w || !h) return null;
   if (GLR.upF !== FRAME) { GLR.upF = FRAME; GLR.upA = 0; }
-  if (!now && GLR.upA > 0 && GLR.upA + w * h > 1.3e6) return null; GLR.upA += w * h;
-  const gl = GLR.gl, tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx);
-  if (!bmp) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+  const B = now === 2 ? Infinity : now ? 1e6 : 5e5, left = B - GLR.upA, gl = GLR.gl; if (left <= 0) { GLR.upW = (GLR.upW || 0) + 1; return null; }
+  let p = src.__glrP; if (p && (p.gen !== GLR.gen || p.w !== w || p.h !== h)) { try { if (p.gen === GLR.gen) gl.deleteTexture(p.t); } catch (e) { } p = src.__glrP = null; }
+  if (!p && w * h <= left) {   // целиком, как раньше
+    GLR.upA += w * h; const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx);
+    if (!bmp) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    return glrTexDone(src, tx, w, h, bmp); }
+  if (!TER.v2) { if (GLR.upA > 0) return null; GLR.upA += w * h; const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx); if (!bmp) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); return glrTexDone(src, tx, w, h, bmp); }
+  if (!p) { const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); p = src.__glrP = { t: tx, gen: GLR.gen, w, h, y: 0 }; GLR.upS = (GLR.upS || 0) + 1; }
+  else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, p.t); }
+  const rows = Math.min(h - p.y, Math.max(16, Math.floor(left / w)));   // крупная: следующая полоса строк
+  if (!bmp) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, p.y);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, p.y, w, rows, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  GLR.upA += w * rows; p.y += rows;
+  if (p.y < h) { gl.bindTexture(gl.TEXTURE_2D, TER.tex); return null; }
+  src.__glrP = null; return glrTexDone(src, p.t, w, h, bmp);
+}
+function glrTexDone(src, tx, w, h, bmp) {
+  const gl = GLR.gl; for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
   gl.bindTexture(gl.TEXTURE_2D, TER.tex);
-  t = { t: tx, gen: GLR.gen, w, h, pm: bmp ? GLR.bmpPm : 1, u: FRAME, bytes: w * h * 4, dead: 0 }; try { src.__glr = t; } catch (e) { }
+  const t = { t: tx, gen: GLR.gen, w, h, pm: bmp ? GLR.bmpPm : 1, u: FRAME, bytes: w * h * 4, dead: 0 }; try { src.__glr = t; } catch (e) { }
   GLR.texs.add(t); GLR.mem += t.bytes; GLR.ups = (GLR.ups || 0) + 1; return t;
 }
 function glrAtOn() { return !GLR.noAt && !GLR.atBad && GLR.live === FRAME && !!cx && cx === GLR.x; }   // можно ли сейчас печь картинки прямо в видеопамяти
@@ -7730,26 +7745,36 @@ function tupRing(gx, gy, w, h, cw, ch) {   // видимая часть экра
 const tupHit = (r, q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1];
 function tupKill(r) { for (const e of TUP.pend) if (e.gen === TUP.gen && tupHit(r, e.r)) e.gen = -1; }   // более свежая заливка того же места — прежняя (ещё в пути) не нужна
 // ---- заливка через копию: кусок — сначала в отдельную текстуру (её никто не рисует), потом видеокарта сама копирует его в подложку. Запись прямо в подложку, которую видеокарта в этот кадр рисует, на iPhone ждёт её: на ходу 40–200 мс (журнал 10.83: в подложку 40,7 мс, в запасную текстуру 9). hibara_tupc=0 — по-старому ----
-const TUPC = { on: true, gl: null, i: 0, tx: [], fb: null, ok: 0, n: 0, ms: 0, bad: '' };
+const TUPC = { on: true, gl: null, i: 0, tx: [], fb: null, ok: 0, n: 0, ms: 0, wms: 0, cms: 0, tl: 0, bad: '' };
 try { if (localStorage.getItem('hibara_tupc') === '0') TUPC.on = false; } catch (e) { }
-function tupCopy(gl, x, y, w, h, put) {   /* put() заливает кусок w×h в привязанную текстуру с угла (0,0); true — кусок уже в подложке */
-  if (!TUPC.on || TUPC.bad || !gl.copyTexSubImage2D) return false;
+const TUPS = 512, TUPK = 6;   /* 10.91: промежуточные текстуры заводятся один раз (6 штук по 512×512, 6 МБ) и только перезаливаются; раньше каждая заливка заново создавала текстуру своего размера — на iPhone это ждало видеокарту (журнал 10.90: 43 мс в среднем) */
+function tupCopy(gl, x, y, w, h, src) {   /* src — картинка, чей угол (0,0) — угол куска; кусок режется на клетки 512×512; true — кусок уже в подложке */
+  if (!TUPC.on || TUPC.bad || !gl.copyTexSubImage2D || !TER.v2) return false;
   if (TUPC.gl !== gl) { TUPC.gl = gl; TUPC.tx = []; TUPC.fb = null; TUPC.ok = 0; }   /* новый контекст после сброса WebGL — всё заново */
-  const t0 = performance.now(); let pf = null;
+  const t0 = performance.now(); let pf = null, tw = 0;
   try {
     if (!TUPC.fb) TUPC.fb = gl.createFramebuffer();
-    const k = TUPC.i = (TUPC.i + 1) % 4; let t = TUPC.tx[k];   /* четыре по кругу: та, что заливается, давно не в работе у видеокарты */
-    if (!t) { t = TUPC.tx[k] = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); }
-    else gl.bindTexture(gl.TEXTURE_2D, t);
-    put();
-    pf = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, TUPC.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-    if (!TUPC.ok && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('кадр копии неполный');   /* проверки с ожиданием — только в первый раз */
-    gl.bindTexture(gl.TEXTURE_2D, TER.tex); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x, y, 0, 0, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, pf);
-    if (!TUPC.ok) { const e = gl.getError(); if (e) throw new Error('ошибка WebGL ' + e); TUPC.ok = 1; }
-  } catch (e) { TUPC.bad = String(e && e.message || e).slice(0, 60); try { gl.bindFramebuffer(gl.FRAMEBUFFER, pf); gl.bindTexture(gl.TEXTURE_2D, TER.tex); } catch (e2) { } jrEv('заливка земли через копию не работает: ' + TUPC.bad + ' — по-старому'); return false; }
-  TUPC.n++; TUPC.ms += performance.now() - t0; return true;
+    pf = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+    for (let oy = 0; oy < h; oy += TUPS) for (let ox = 0; ox < w; ox += TUPS) { const cw = Math.min(TUPS, w - ox), ch = Math.min(TUPS, h - oy);
+      const k = TUPC.i = (TUPC.i + 1) % TUPK; let t = TUPC.tx[k];   /* по кругу: та, что заливается, у видеокарты в работе была шесть клеток назад */
+      if (!t) { t = TUPC.tx[k] = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TUPS, TUPS, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); }
+      else gl.bindTexture(gl.TEXTURE_2D, t);
+      const t1 = performance.now();
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, ox); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, oy);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      const t2 = performance.now(); TUPC.wms += t2 - t1;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, TUPC.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      if (!TUPC.ok && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('кадр копии неполный');   /* проверки с ожиданием — только в первый раз */
+      gl.bindTexture(gl.TEXTURE_2D, TER.tex); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x + ox, y + oy, 0, 0, cw, ch);
+      TUPC.cms += performance.now() - t2; tw++;
+      if (!TUPC.ok) { const e = gl.getError(); if (e) throw new Error('ошибка WebGL ' + e); TUPC.ok = 1; } }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, pf);
+  } catch (e) { TUPC.bad = String(e && e.message || e).slice(0, 60); try { gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, pf); gl.bindTexture(gl.TEXTURE_2D, TER.tex); } catch (e2) { } jrEv('заливка земли через копию не работает: ' + TUPC.bad + ' — по-старому'); return false; }
+  TUPC.n++; TUPC.tl += tw; TUPC.ms += performance.now() - t0; return true;
 }
-function tupCopyText() { return TUPC.bad ? 'через копию не работает (' + TUPC.bad + ')' : !TUPC.on ? 'через копию выключено' : TUPC.n ? `через копию ${TUPC.n}, в среднем ${(TUPC.ms / TUPC.n).toFixed(1)} мс` : ''; }
+function tupCopyText() { return TUPC.bad ? 'через копию не работает (' + TUPC.bad + ')' : !TUPC.on ? 'через копию выключено' : TUPC.n ? `через копию ${TUPC.n} (клеток ${TUPC.tl}), в среднем ${(TUPC.ms / TUPC.n).toFixed(1)} мс: запись ${(TUPC.wms / TUPC.n).toFixed(1)}, копия ${(TUPC.cms / TUPC.n).toFixed(1)}` : ''; }
 function tupRect(gl, r, m) {   // одна заливка прямоугольника подложки (координаты кольца = координаты текстуры)
   const x = r[0], y = r[1], w = r[2] - r[0], h = r[3] - r[1]; if (w <= 0 || h <= 0) return;
   if (!TER.v2 && m !== 'bm') m = 'id';
@@ -7758,11 +7783,11 @@ function tupRect(gl, r, m) {   // одна заливка прямоугольн
     const e = { gen: TUP.gen, r, b: null, bad: 0, c: 0 }; TUP.pend.push(e); TUP.as++;
     try { createImageBitmap(GC.cv, x, y, w, h).then(b => { e.b = b; }, () => { e.bad = 1; }); } catch (er) { e.bad = 1; } e.c = performance.now() - t0; return; }
   if (m === 'bm') m = TUP.sm;
-  if (m === 'id') { const d = GC.g.getImageData(x, y, w, h); if (!tupCopy(gl, x, y, w, h, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d))) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, d); tupLive('id', performance.now() - t0); return; }
+  if (m === 'id') { const d = GC.g.getImageData(x, y, w, h); if (!tupCopy(gl, x, y, w, h, d)) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, d); tupLive('id', performance.now() - t0); return; }
   const cpu = GC.cv.cpu ? 1 : 0, key = 'sc' + cpu; let c = TER[key]; if (!c) { c = TER[key] = document.createElement('canvas'); c.width = c.height = 1; c.g = c.getContext('2d', cpu ? { alpha: false, willReadFrequently: true } : { alpha: false }); }   /* один холст на все полосы (было четыре, только росли: 42 МБ); без дела 2 с — сжимается (tupFlush) */
   if (c.width < w || c.height < h || c.width * c.height > 2 * (w + 16) * (h + 16)) { c.width = w + 16; c.height = h + 16; c.g = c.getContext('2d', cpu ? { alpha: false, willReadFrequently: true } : { alpha: false }); } TER.scT = performance.now();   /* по размеру полосы: не больше вдвое */
   c.g.drawImage(GC.cv, x, y, w, h, 0, 0, w, h);
-  gl.pixelStorei(gl.UNPACK_ROW_LENGTH, c.width); if (!tupCopy(gl, x, y, w, h, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, c))) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+  if (!tupCopy(gl, x, y, w, h, c)) { gl.pixelStorei(gl.UNPACK_ROW_LENGTH, c.width); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); }
   tupLive('cv', performance.now() - t0);
 }
 const TUPN = { cv: 'из холста', id: 'через данные', bm: 'картинкой' };
@@ -7780,7 +7805,7 @@ function tupFlush(gl) {   // готовые картинки — в тексту
   const P = TUP.pend; let n = 0;
   if (TER.scT && performance.now() - TER.scT > 2000) { TER.scT = 0; for (const k of ['sc0', 'sc1']) { const c = TER[k]; if (c && c.width > 1) { c.width = c.height = 1; c.g = c.getContext('2d'); } } }   /* земля стоит — холст полос сжать */
   while (P.length && (P[0].b || P[0].bad || P[0].gen !== TUP.gen)) { const e = P.shift();
-    if (e.gen === TUP.gen) { if (e.b) { const t0 = performance.now(), b = e.b; if (!tupCopy(gl, e.r[0], e.r[1], b.width, b.height, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b))) gl.texSubImage2D(gl.TEXTURE_2D, 0, e.r[0], e.r[1], gl.RGBA, gl.UNSIGNED_BYTE, b); n++; tupLive('bm', e.c + performance.now() - t0); } else tupRect(gl, e.r, TUP.sm); }
+    if (e.gen === TUP.gen) { if (e.b) { const t0 = performance.now(), b = e.b; if (!tupCopy(gl, e.r[0], e.r[1], b.width, b.height, b)) gl.texSubImage2D(gl.TEXTURE_2D, 0, e.r[0], e.r[1], gl.RGBA, gl.UNSIGNED_BYTE, b); n++; tupLive('bm', e.c + performance.now() - t0); } else tupRect(gl, e.r, TUP.sm); }
     if (e.b && e.b.close) e.b.close(); }
   if (P.length > 64) { for (const e of P) e.gen = -1; jrEv('подложка земли: очередь заливки сброшена'); }
   return n;
@@ -12885,7 +12910,7 @@ function warmStep(ms) {   // true — прогрев окончен (или не
   const t0 = performance.now(), g = Q.c.getContext('2d'); let gl = false; try { gl = GLR.want && !GLR.fail && glrInit(); } catch (e) { }
   while (Q.i < Q.n && performance.now() - t0 < ms) { const src = Q.q[Q.i++]; if (!src || !(src.width || src.naturalWidth)) continue;
     try { g.drawImage(src, 0, 0, 4, 4); } catch (e) { }   // картинка распакована, страница её уже держит у себя
-    if (gl && src !== CRT.wh) { try { const t = glrTex(src, true); if (t) { t.u = FRAME + 3600; Q.up++; } } catch (e) { } } }   // новый рендер: сразу в видеопамять, с запасом, чтобы чистка не убрала до первого показа (белая копия существ ему не нужна)
+    if (gl && src !== CRT.wh) { try { const t = glrTex(src, 2); if (t) { t.u = FRAME + 3600; Q.up++; } } catch (e) { } } }   // новый рендер: сразу в видеопамять, с запасом, чтобы чистка не убрала до первого показа (белая копия существ ему не нужна)
   Q.ms += performance.now() - t0; return Q.i >= Q.n;
 }
 const LOAD_SWEEP = [[0, 0], [.8, 0], [.8, .8], [0, .8], [-.8, .8], [-.8, 0], [-.8, -.8], [0, -.8], [.8, -.8], [0, 0]];
@@ -12992,7 +13017,7 @@ function jrText() {
   const now = Date.now(), min = JR.list.filter(e => now - e.at < 60000), ver = ($('ver') && $('ver').textContent) || '';
   let mem = ''; try { const m = memNow(); mem = `Память под картинки: ${Math.round(m.all)} МБ (холсты ${Math.round(m.cv)}, картинки ${Math.round(m.bm)}, земля в видеопамяти ${Math.round(m.gl)}), пик ${Math.round(Math.max(GMEM.peak, m.all))}. Больше всего: ${m.top.join(', ')}.`; } catch (e) { }
   const ago = at => { const a = Math.round((now - at) / 1000); return a < 90 ? a + ' с' : Math.round(a / 60) + ' мин'; };
-  const rd = `Рендер: ${glrName()}${GLR.live >= FRAME - 2 ? ` — весь мир рисует видеокарта: треугольников за кадр ${GLR.last}, вызовов ${GLR.dc}, картинок в видеопамяти ${GLR.texs.size} (${Math.round(GLR.mem / 1048576)} МБ), ${glrCfgText()}${GLR.x && GLR.x.miss ? ', пропущено фигур ' + GLR.x.miss : ''}` : GLR.want ? ' — сейчас кадр по-старому' + (GLR.fail ? ' (' + GLR.fail + ')' : '') : GLR.boot ? ' — ' + GLR.boot + (GLR.bootLog ? '; ' + glrLogText(GLR.bootLog) : '') : ''}.`;
+  const rd = `Рендер: ${glrName()}${GLR.live >= FRAME - 2 ? ` — весь мир рисует видеокарта: треугольников за кадр ${GLR.last}, вызовов ${GLR.dc}, картинок в видеопамяти ${GLR.texs.size} (${Math.round(GLR.mem / 1048576)} МБ; полосами ${GLR.upS || 0}, отложено ${GLR.upW || 0}), ${glrCfgText()}${GLR.x && GLR.x.miss ? ', пропущено фигур ' + GLR.x.miss : ''}` : GLR.want ? ' — сейчас кадр по-старому' + (GLR.fail ? ' (' + GLR.fail + ')' : '') : GLR.boot ? ' — ' + GLR.boot + (GLR.bootLog ? '; ' + glrLogText(GLR.bootLog) : '') : ''}.`;
   const gl = `Объём: земля ${TER.vis ? (TER.gl && !TER.gl.isContextLost() ? 'работает' : 'не работает') : 'выключена'} (сбросов WebGL ${TER.err || 0}), постройки ${M3S.off ? 'выключены' : M3.ok && !m3IsLost() ? 'работают' : 'не работают'}.`;
   const ev = JR.ev.length ? ['События графики:'].concat(JR.ev.slice(-20).map(e => `${e.t}${e.n > 1 ? ' ×' + e.n : ''} — ${e.w}, ${ago(e.at)} назад`)) : ['События графики: нет.'];
   return [`${ver} · графика ${QN[QMODE]} · рельеф ${TER.vis ? 'объёмный' : 'плоский'} · ${PERF.fps} к/с`, rd, gl, mem, `Земля рисуется ${GC.cv.cpu ? 'процессором' : 'видеокартой'}: кусков ${GCS.n}, в среднем ${(GCS.ms / Math.max(1, GCS.n)).toFixed(1)} мс.${wearText() ? ' ' + wearText() : ''}`, `Заливка земли в видеопамять: ${tupName()}${TUP.res ? ' (замер: ' + TUP.res + ')' : ''}; заливок ${TUP.n}, в среднем ${(TUP.ms / Math.max(1, TUP.n)).toFixed(1)} мс;${tupCopyText() ? ' ' + tupCopyText() + ';' : ''} целиком ${TUP.full}${TUP.full ? ', в среднем ' + (TUP.fms / TUP.full).toFixed(0) + ' мс' : ''}; новая земля во вторую текстуру: кусков ${TUP.gbn}${TUP.gbn ? ', в среднем ' + (TUP.gbms / TUP.gbn).toFixed(1) + ' мс' : ''}, подмен ${TUP.swp}.${tupLiveText() ? ' На ходу: ' + tupLiveText() + '.' : ''}${TUP.sw ? ' Переключения: ' + TUP.sw + '.' : ''}`, `За минуту рывков: ${min.length} (кадр дольше 24 мс). Всего с запуска: ${JR.list.length}.`].concat(ev, ['Самые долгие:'], JR.top.map(jrLine)).join('\n');
