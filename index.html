@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.89</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.90</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -560,6 +560,7 @@ function bakeGround(g, x0, y0, x1, y1, noGrain) {
   const tx0 = Math.floor(x0) - 1, tx1 = Math.ceil(x1) + 1, ty0 = Math.floor(y0) - 1, ty1 = Math.ceil(y1) + 1;
   const tr = [];
   wearBake(g, tx0, ty0, tx1, ty1, px, E);   // вытоптанная земля — первой, под всем остальным
+  mndBakeAll(g, tx0, ty0, tx1, ty1, E);   // откос насыпи: дёрн и камни, у Цитадели — облицовка
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const i = tx + OFF, j = ty + OFF; if (i < 0 || j < 0 || i >= NB || j >= NB) continue;
     const b = BIOV[j * NB + i], h1 = hash(tx, ty), h2 = hash(tx + 911, ty - 37), h3 = hash(tx - 5, ty + 9), h4 = hash(tx + 47, ty + 133);
@@ -793,7 +794,7 @@ function gcSnap() {   // развернуть кольцо в обычную к�
 function liveBase(x0, y0) { cx.fillStyle = '#05070b'; cx.fillRect(0, 0, W, H); cx.imageSmoothingEnabled = true; cx.drawImage(gcv, (x0 + OFF) * GR, (y0 + OFF) * GR, W / TS * GR, H / TS * GR, 0, 0, W, H); }
 const gcPad = () => Math.round(clamp(5 * BASE_TS * RS, 48 * RS, 600));   // запас кэша земли за краем экрана: ~5 клеток (от зума не зависит — кэш при зуме не пересоздаётся)
 function groundBase(x0, y0) {
-  wearSync();   // тропы и утоптанная земля: загрузка, откат дня, новые постройки
+  mndSync(); wearSync();   // насыпь под домом (уровень дома); тропы и утоптанная земля: загрузка, откат дня, новые постройки
   if (TER.on) { const t0 = performance.now(), ok = terRing(x0, y0); PERF.gt += performance.now() - t0; if (ok) return; TER.on = 0; TER.gp = 0; TLIFT = 0; jrEv('земля на кадр плоская: кэш пересобирается во время зума'); }   // рельеф: подложка уходит текстурой на сетку высот
   const tsd = TS * RS, Wd = cv.width, Hd = cv.height, PAD = gcPad(), CW = Wd + PAD * 2, CH = Hd + PAD * 2;
   if (GC.ter && GC.has && typeof terVis === 'function' && terVis()) {   // объёмная земля на миг недоступна (сброс WebGL): рисуем плоско из её же кэша, не ломая его
@@ -7370,7 +7371,7 @@ function mtnNodes() {   // старые россыпи на теле горы н
 const mtnWalkAt = (x, y) => MTN.walk[mtnI(x, y)] === 1;
 const mtnMatAt = (x, y) => mtnIn(x, y) ? MTN.mat[mtnI(x, y)] : 0;
 function mtnGrad(x, y) { const e = .3; return [(mtnH(x + e, y) - mtnH(x - e, y)) / (2 * e), (mtnH(x, y + e) - mtnH(x, y - e)) / (2 * e)]; }
-function mtnLift(e) { if (S.zone !== 'pocket') return 0; const o = e.hero ? S.hero : e.al || e.dg || (e.merch ? MERCH : e.gt ? PL.tree : e.drgn || e.m3 ? null : e); if (!o || o.x === undefined) return 0; if (e.hero && S.hw) return 0; if (e.hero && S.hf) return FTH * KZ * TS; const hh = liftAt(o.x, o.y); return Math.abs(hh) > .02 ? hh * KZ * TS : 0; }
+function mtnLift(e) { if (S.zone !== 'pocket') return 0; if (e.m3) return m3Lf(e.m3) * TS;   /* дом и стена детинца — на насыпи */ const o = e.hero ? S.hero : e.al || e.dg || (e.merch ? MERCH : e.gt ? PL.tree : e.drgn || e.m3 ? null : e); if (!o || o.x === undefined) return 0; if (e.hero && S.hw) return 0; if (e.hero && S.hf) return FTH * KZ * TS; const hh = liftAt(o.x, o.y); return Math.abs(hh) > .02 ? hh * KZ * TS : 0; }
 const mtnHs = o => o === S.hero && S.hf ? FTH : S.zone === 'pocket' && !(o === S.hero && S.hw) ? liftAt(o.x, o.y) : 0;
 function mtnMini() {   // на мини-карту и в подложку земли — вид горы сверху
   const im = new Image(); im.onload = () => { const s = GR / MTN.res; gctx.save(); gctx.globalAlpha = 1; gctx.drawImage(im, (MTN.x0 + OFF) * GR, (MTN.y0 + OFF) * GR, im.width * s, im.height * s); gctx.restore(); CPUV++; if (typeof GC !== 'undefined') { GC.ok = false; GC.lin = false; } }; im.src = 'mtn/top.png';
@@ -7897,6 +7898,90 @@ function terOcc(e) {
   const kH = H / 2 + shY - VC.y * TS, h0 = terRaw(o.x, o.y), Y0 = o.y * TS + kH - h0 * TS; let m = 1e9;
   for (let d = .5; d <= 7; d += .5) { const y = o.y + d, base = y * TS + kH; if (base - 6.5 * TS > Y0) break; for (let q = -1; q <= 1; q++) { const Ys = base - terRaw(o.x + q * .35, y) * TS; if (Ys < m) m = Ys; } }
   return m < Y0 - TS * .12 ? m : null;
+}
+// ---- насыпь (10.90). С Детинца дом и внутренний двор стоят на холме: 1 / 1,3 / 1,6 клетки (Детинец / Хоромы / Кремль); стена детинца — по краю,
+// к южным воротам — пологий въезд с дощатой лестницей-мостом. Цитадель — на холме под весь замок (1,6 клетки), ров — у подножия.
+// Холм — правка карты высот вокруг дома: люди, звери и всё, что лежит на земле, встают выше сами, в гору идут медленнее (terSlopeK);
+// дом, стена детинца и части замка поднимаются вместе с ним (m3Lf). Меняется только при смене уровня дома — тогда же земля собирается заново.
+const MND = { key: '', w: null, H0: null, i0: 0, j0: 0, n: 0, img: null, gx0: 0, gy0: 0, gn: 0, sd: null, n2: 0 };
+const MNDW = 24;   // клеток от дома во все стороны — в этом окне холм и правится
+function mndWant() { const L = Math.max(S.heart || 1, S.hj ? S.hj.L : 0); return L >= 11 ? { h: 1.6, cit: 1 } : L >= 8 ? { h: [1, 1.3, 1.6][L - 8], cit: 0 } : null; }
+const mndCs = t => t <= 0 ? 1 : t >= 1 ? 0 : .5 + .5 * Math.cos(Math.PI * t);
+const MND_RT = R2 + .45, MND_RF = R2 + 2.15, MND_RY = 13.2;   // верх холма (стена детинца стоит целиком на ровном), подошва; въезд с юга — до 13,2
+function mndF(x, y, w) {   // высота холма в точке, клеток
+  if (!w) return 0;
+  if (w.cit) { let f = mndCs((MND.sd(x, y) - .25) / .85);   // Цитадель: ровно под всем замком (по его контуру), крутой откос уходит под воду рва
+    const ax = Math.abs(x); if (ax < 2 && y > CIT.H) f = Math.max(f, clamp((CMS - y) / (CMS - CIT.H - 1.55), 0, 1) * (ax <= 1.5 ? 1 : mndCs((ax - 1.5) / .5)));   // по мосту — в гору к воротам, как его настил
+    return w.h * f; }
+  let f = mndCs((Math.hypot(x, y) - MND_RT) / (MND_RF - MND_RT));
+  if (y > 0) { const ax = Math.abs(x); if (ax < 1.75) f = Math.max(f, clamp(1 - (y - MND_RT) / (MND_RY - MND_RT), 0, 1) * (ax <= 1.25 ? 1 : mndCs((ax - 1.25) / .5))); }   // въезд к воротам: полого, по дороге между участками
+  return w.h * f;
+}
+const mndLf = () => MND.w && TER.on ? MND.w.h : 0;   // на сколько поднят верх холма в этом кадре (плоская земля — ни на сколько)
+const m3Lf = it => it && it.lift ? mndLf() : 0;
+function mndSync() {   // раз в кадр: уровень дома сменился (или загрузка, откат) — холм под новый уровень
+  if (!TER.ok || !TER.GX) return; const w = mndWant(), k = w ? w.h + (w.cit ? 'c' : 'd') : '-'; if (k === MND.key) return;
+  MND.key = k; MND.w = w; mndApply(w);
+}
+function mndApply(w) {
+  const t0 = performance.now(), N = TER.N, R = TER.RES, m = MNDW * R, n = 2 * m, i0 = Math.round(-TER.X0 * R) - m, j0 = Math.round(-TER.Y0 * R) - m, H = TER.H;
+  if (!MND.H0) { MND.H0 = new Float32Array(n * n); for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) MND.H0[b * n + a] = H[(j0 + b) * N + i0 + a]; MND.i0 = i0; MND.j0 = j0; MND.n = n; }
+  if (w && w.cit) MND.sd = citFootSD();
+  const old = new Float32Array(n * n); for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) old[b * n + a] = H[(j0 + b) * N + i0 + a];
+  for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const x = TER.X0 + (i0 + a + .5) / R, y = TER.Y0 + (j0 + b + .5) / R; H[(j0 + b) * N + i0 + a] = MND.H0[b * n + a] + mndF(x, y, w); }
+  // наклон, вогнутость — как в terFields, только в окне (с запасом на соседей)
+  const at = (i, j) => H[clamp(j, 0, N - 1) * N + clamp(i, 0, N - 1)];
+  for (let j = j0 - 4; j < j0 + n + 4; j++) for (let i = i0 - 4; i < i0 + n + 4; i++) { const q = j * N + i, h = H[q];
+    TER.GX[q] = Math.round((at(i + 1, j) - at(i - 1, j)) * 1000); TER.GY[q] = Math.round((at(i, j + 1) - at(i, j - 1)) * 1000);
+    TER.LP[q] = Math.round(((at(i - 3, j) + at(i + 3, j) + at(i, j - 3) + at(i, j + 3)) * .25 - h) * 1000); }
+  const BN = N / 16; for (let bj = Math.floor((j0 - 4) / 16); bj <= Math.floor((j0 + n + 4) / 16); bj++) for (let bi = Math.floor((i0 - 4) / 16); bi <= Math.floor((i0 + n + 4) / 16); bi++) { let v = 0;   // запас по высоте для экрана
+    for (let j = bj * 16; j < bj * 16 + 16; j++) for (let i = bi * 16; i < bi * 16 + 16; i++) v = Math.max(v, Math.abs(H[j * N + i])); TER.BM[bj * BN + bi] = v; }
+  TER.SHT.clear(); TER.win = null; mndShade(old); M3S.shv++;
+  if (typeof GC !== 'undefined') { GC.ok = false; GC.lin = false; }   // земля собирается заново: светотень и тропы под новым склоном
+  MND.ms = performance.now() - t0; jrEv(`насыпь: ${w ? (w.cit ? 'Цитадель' : 'детинец') + ' ' + w.h + ' кл.' : 'нет'} (${MND.ms.toFixed(0)} мс)`);
+}
+function mndShade(old) {   // светотень подложки (как terShadeBase) — в окне холма: прежняя снимается, новая кладётся
+  const N = TER.N, R = TER.RES, n = MND.n, k = 1 / GR, g0 = (OFF - MNDW + 1) * GR, gn = (2 * MNDW - 2) * GR;
+  let img; try { img = gctx.getImageData(g0, g0, gn, gn); } catch (e) { return; } const d = img.data;
+  const raw = (A, x, y) => { const fx = (x - TER.X0) * R - .5, fy = (y - TER.Y0) * R - .5, i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, a = i - MND.i0, b = j - MND.j0;
+    const g = (ii, jj) => A && ii - MND.i0 >= 0 && jj - MND.j0 >= 0 && ii - MND.i0 < n && jj - MND.j0 < n ? A[(jj - MND.j0) * n + ii - MND.i0] : TER.H[jj * N + ii];
+    return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; };
+  const sh = (A, x, y) => { const gx = raw(A, x + .5, y) - raw(A, x - .5, y), gy = raw(A, x, y + .5) - raw(A, x, y - .5); return gx === 0 && gy === 0 ? 1 : clamp(1 + (-gx * .45 - gy * .6) * .45 - Math.hypot(gx, gy) * .05, .7, 1.2); };
+  for (let pj = 0; pj < gn; pj++) { const y = (g0 + pj) * k - OFF + k / 2; for (let pi = 0; pi < gn; pi++) { const x = (g0 + pi) * k - OFF + k / 2, s = sh(null, x, y) / sh(old, x, y); if (Math.abs(s - 1) < .002) continue;
+    const q = (pj * gn + pi) * 4; d[q] = Math.min(255, d[q] * s); d[q + 1] = Math.min(255, d[q + 1] * s); d[q + 2] = Math.min(255, d[q + 2] * s); } }
+  gctx.putImageData(img, g0, g0); CPUV++;
+}
+function mndStairs() {   // лестница-мост к воротам детинца: доски поперёк въезда, бревенчатые перила; лежит на склоне (TLIFT поднимает каждую точку)
+  const w = MND.w; if (!w || w.cit || !ring2() || !TER.on) return; const k = TS; if (!inView(0, R2 + 2, 200)) return;
+  const y0 = R2 + .2, y1 = MND_RY - .2, P = (x, y) => [sx(x), sy(y)];
+  cx.save();
+  cx.fillStyle = 'rgba(40,30,20,.35)'; { const a = P(-1.2, y0), b = P(1.2, y0), c = P(1.25, y1 + .1), d = P(-1.25, y1 + .1); cx.beginPath(); cx.moveTo(...a); cx.lineTo(...b); cx.lineTo(c[0], c[1] + k * .08); cx.lineTo(d[0], d[1] + k * .08); cx.closePath(); cx.fill(); }   // тень под настилом
+  for (let y = y0, q = 0; y < y1; y += .3, q++) { const h = hash(q, 77), a = P(-1.05, y), b = P(1.05, y), c = P(1.05, y + .24), d = P(-1.05, y + .24);
+    cx.fillStyle = h < .33 ? '#8a6a44' : h < .66 ? '#7c5e3c' : '#94744c'; cx.beginPath(); cx.moveTo(...a); cx.lineTo(...b); cx.lineTo(...c); cx.lineTo(...d); cx.closePath(); cx.fill();
+    cx.strokeStyle = 'rgba(40,28,16,.55)'; cx.lineWidth = Math.max(1, k * .02); cx.beginPath(); cx.moveTo(...d); cx.lineTo(...c); cx.stroke();
+    if (q % 3 === 0) { cx.fillStyle = 'rgba(30,22,14,.6)'; for (const sx0 of [-.85, .85]) { const e = P(sx0, y + .12); cx.fillRect(e[0] - k * .02, e[1] - k * .02, k * .04, k * .04); } } }   // гвозди
+  for (const s of [-1, 1]) {   // перила: столбики и бревно поверху
+    const pts = []; for (let y = y0 + .1; y <= y1; y += .9) { const b = P(s * 1.16, y); pts.push([b[0], b[1] - k * .5]); cx.fillStyle = '#5e4428'; cx.fillRect(b[0] - k * .05, b[1] - k * .5, k * .1, k * .5); }
+    cx.strokeStyle = '#6e5232'; cx.lineWidth = k * .09; cx.lineCap = 'round'; cx.beginPath(); pts.forEach((p, i) => i ? cx.lineTo(...p) : cx.moveTo(...p)); cx.stroke();
+    cx.strokeStyle = 'rgba(255,230,190,.18)'; cx.lineWidth = k * .03; cx.beginPath(); pts.forEach((p, i) => i ? cx.lineTo(p[0], p[1] - k * .03) : cx.moveTo(p[0], p[1] - k * .03)); cx.stroke(); }
+  cx.restore();
+}
+function mndBakeAll(g, tx0, ty0, tx1, ty1, E) { if (!MND.w) return; const a0 = Math.max(tx0, -20), a1 = Math.min(tx1, 20), b0 = Math.max(ty0, -20), b1 = Math.min(ty1, 20);
+  for (let ty = b0; ty <= b1; ty++) for (let tx = a0; tx <= a1; tx++) mndBake(g, tx, ty, E); }
+function mndBake(g, tx, ty, E) {   // на откосе холма: дёрн и камни (у Цитадели — каменная облицовка откоса над рвом)
+  const w = MND.w; if (!w) return; const x = tx + .5, y = ty + .5; let f;
+  if (w.cit) { const d = MND.sd(x, y); if (d < -.1 || d > 1.3) return; f = 1 - Math.abs(d - .55) / .75;
+    for (let r = 0; r < 4; r++) { const yy = ty + r * .25 + .02; g.fillStyle = `rgba(${(118 + hash(tx * 3 + r, ty) * 30) | 0},${(112 + hash(tx, ty * 3 + r) * 24) | 0},104,${(.55 * f + .25).toFixed(2)})`;
+      for (let c = 0; c < 3; c++) { const xx = tx + ((c + (r & 1) * .5) % 3) / 3; g.fillRect(xx + .01, yy, .31, .22); } }   // кладка рядами вразбежку
+    return; }
+  const r = Math.hypot(x, y); if (r < MND_RT - .3 || r > MND_RF + .6) return; f = clamp(1 - Math.abs(r - (MND_RT + MND_RF) / 2) / ((MND_RF - MND_RT) / 2 + .35), 0, 1);
+  if (y > MND_RT - .3 && Math.abs(x) < 1.75) return;   // на въезде — настил
+  const cpu = !!(g.__cpu || (g.canvas && g.canvas.cpu)), D = (col, a, rr) => { if (a <= .01) return; g.globalAlpha = a; g.drawImage(wearDot(col, cpu), x - rr, y - rr, rr * 2, rr * 2); };
+  D('70,90,44', .6 * f, .85);   // дёрн на откосе вала
+  D('186,176,132', .32 * clamp(1 - Math.abs(r - MND_RT - .15) / .45, 0, 1), .7);   // бровка под стеной — светлее
+  D('48,38,24', .38 * clamp(1 - Math.abs(r - MND_RF - .1) / .5, 0, 1), .8);   // подошва — тёмная канавка
+  g.globalAlpha = 1;
+  for (let q = 0; q < 2; q++) { const h = hash(tx * 7 + q, ty * 5 - q); if (h > .5 * f) continue; g.fillStyle = h < .2 ? 'rgba(120,116,104,.8)' : 'rgba(150,144,128,.7)'; E(tx + hash(tx + q * 3, ty * 3), ty + hash(tx * 3, ty + q * 5), .06 + h * .08, .05 + h * .05, h * 5); g.fill(); }
 }
 // ---- Объекты из Blender: кроны деревьев, валуны и межевые камни, находки на земле (атласы obj/*.webp, разметка obj/obj.json) ----
 const OBJ = { ok: false, D: 128, spr: null, img: {}, vis: true, n: {}, req: {}, atl: null, bad: '' };
@@ -11434,7 +11519,7 @@ function shwBuild(items, spr) {
   const E = Math.max(RF + 8.5, 17.5), px = QMODE === 'max' ? 36 : SHW.px, n = Math.ceil(E * 2 * px);
   if (!SHW.cv) { SHW.cv = document.createElement('canvas'); SHW.g = SHW.cv.getContext('2d'); }
   if (SHW.cv.width !== n) SHW.cv.width = SHW.cv.height = n; SHW.E = E; SHW.ver++; const g = SHW.g; g.clearRect(0, 0, n, n);
-  for (const it of items) { const cn = consOf(it); if (cn && !cn.kind) continue; const s = spr(it), q = s && s.sh; if (!q || !q.cv) continue; const k = px / q.S; g.drawImage(q.cv, (it.x + E) * px - q.ox * k, (it.y + E) * px - q.oy * k, q.w * k, q.h * k); }
+  for (const it of items) { const cn = consOf(it); if (cn && !cn.kind) continue; const s = spr(it), q = s && s.sh; if (!q || !q.cv) continue; const k = px / q.S; g.drawImage(q.cv, (it.x + E) * px - q.ox * k, (it.y - m3Lf(it) + E) * px - q.oy * k, q.w * k, q.h * k); }
   if (!SHW.tmp) { SHW.tmp = document.createElement('canvas'); SHW.tg = SHW.tmp.getContext('2d'); }   // мягкий край: слой ужимается втрое и растягивается обратно
   const m = Math.ceil(n / 3); if (SHW.tmp.width !== m) SHW.tmp.width = SHW.tmp.height = m;
   const t = SHW.tg; t.clearRect(0, 0, m, m); t.imageSmoothingEnabled = true; t.drawImage(SHW.cv, 0, 0, n, n, 0, 0, m, m);
@@ -12368,15 +12453,18 @@ function beast3(g, x, z, ry) {   // каменный зверь герба (ме
   p.position.set(x, 0, z); p.rotation.y = ry; g.add(p);
 }
 function citEntry(g, o) {   // от ворот: подъёмный пролёт у ворот, каменный мост на быке, барбакан на внешнем берегу, звери у входа
-  const M = citMats(), z0 = CIT.H + 1.55, zs = 16.5, zb = CMS, zb2 = zb + 2.2;
+  const M = citMats(), z0 = CIT.H + 1.55, zs = 16.5, zb = CMS, zb2 = zb + 2.2, hl = o.hill || 0, an = Math.atan2(hl, zb - z0), g0 = g;
+  // замок на холме (насыпь, 10.90): мост поднимается от барбакана к воротам — каменная часть и подъёмный пролёт на одном уклоне
+  const piv = new V3.Group(), sb = new V3.Group(); piv.position.set(0, 0, zb); sb.position.set(0, 0, -zb); piv.add(sb); piv.rotation.x = an; g0.add(piv); g = sb;
   // каменный мост: настил, парапеты, бык с волнорезом, тёмные арки
   g.add(bx(3.2, .3, zb - zs + .2, M.gran, 0, .45, (zs + zb) / 2)); g.add(bx(3.2, .04, zb - zs + .2, M.pave, 0, .75, (zs + zb) / 2));
   for (const sx of [-1, 1]) { g.add(bx(.24, .55, zb - zs + .2, M.gran, sx * 1.6, .75, (zs + zb) / 2)); g.add(bx(.3, .1, zb - zs + .3, M.band, sx * 1.6, 1.3, (zs + zb) / 2)); for (const zz of [(zs + zb) / 2 - .62, (zs + zb) / 2 + .62]) g.add(plane(.95, .42, MT.black, sx * 1.62, .24, zz, sx * Math.PI / 2)); }
   g.add(bx(3.3, .5, .55, M.gran, 0, -.05, (zs + zb) / 2)); for (const sx of [-1, 1]) { const cw = bx(.4, .5, .4, M.gran, sx * 1.75, -.05, (zs + zb) / 2); cw.rotation.y = Math.PI / 4; g.add(cw); }
+  g = g0; if (hl) for (const sx of [-1, 1]) g.add(bx(.5, hl + .5, .5, M.gran, sx * 1.75, -.05, (zs + zb) / 2));   // бык выше: мост на подъёме
   // подъёмный пролёт: петли у ворот, цепи к надвратной башне
-  const L = zs - z0 + .1, br = new V3.Group(); br.add(bx(2.9, .2, L, M.planksI, 0, 0, L / 2)); for (const sx of [-1, 1]) br.add(bx(.12, .3, L, MT.woodD, sx * 1.4, .1, L / 2));
-  br.position.set(0, .55, z0); if (o.bridgeUp) br.rotation.x = -1.4; g.add(br);
-  for (const sx of [-1, 1]) { const ex = o.bridgeUp ? [sx * 1.35, .55 + L * .98, z0 + .25] : [sx * 1.35, .8, z0 + L - .1], s0 = [sx * 1.3, 4.6, z0 - .1], dx = ex[0] - s0[0], dy = ex[1] - s0[1], dz = ex[2] - s0[2], LL = Math.hypot(dx, dy, dz);
+  const L = (zs - z0) / Math.cos(an) + .1, br = new V3.Group(); br.add(bx(2.9, .2, L, M.planksI, 0, 0, L / 2)); for (const sx of [-1, 1]) br.add(bx(.12, .3, L, MT.woodD, sx * 1.4, .1, L / 2));
+  br.position.set(0, .55 + hl, z0); br.rotation.x = o.bridgeUp ? -1.4 : an; g.add(br);
+  for (const sx of [-1, 1]) { const ex = o.bridgeUp ? [sx * 1.35, .55 + hl + L * .98, z0 + .25] : [sx * 1.35, .8 + hl - (L - .1) * Math.sin(an), z0 + (L - .1) * Math.cos(an)], s0 = [sx * 1.3, 4.6 + hl, z0 - .1], dx = ex[0] - s0[0], dy = ex[1] - s0[1], dz = ex[2] - s0[2], LL = Math.hypot(dx, dy, dz);
     const ch = cyl(.035, .035, LL, 5, MT.iron, (s0[0] + ex[0]) / 2, (s0[1] + ex[1]) / 2, (s0[2] + ex[2]) / 2); ch.lookAt(new V3.Vector3(ex[0], ex[1], ex[2])); ch.rotateX(Math.PI / 2); g.add(ch); }
   // барбакан: проездная арка между двумя башенками
   const bz = zb + 1.1; g.add(bx(3.4, 4.0, 2.2, M.gran, 0, 0, bz)); g.add(bx(3.5, .22, 2.3, M.band, 0, 2.0, bz)); citMach(g, -1.7, zb2, 1.7, zb2, 0, 1, 4.15); citCren(g, -1.7, zb, 1.7, zb, 4.0, M.gran, .5);
@@ -12451,9 +12539,9 @@ function citParts(o) {   // цитадель по частям — для сце
 function citadel3(o) { const P = citParts(o), g = new V3.Group(); for (const k in P) { g.add(P[k]); for (const n of ['fire', 'smoke']) if (P[k].userData[n]) (g.userData[n] = g.userData[n] || []).push(...P[k].userData[n]); } g.userData.h = 30; return g; }
 // в игре: части по ключу (зима — снег, лето — плющ, поднят ли мост); строятся один раз на ключ, спрайт каждой части снимается отдельно
 const CITP = { k: '', P: null };
-function citKey() { const k = SEA.on ? SEA.k : -1; return (k === 2 && SEA.w > .5 ? 's' : k === 0 ? 'i' : '-') + (citBridgeUp() ? 'u' : 'd') + (S.gfire ? 'f' : '0'); }   // зима — снег (когда зима в силе), лето — плющ
+function citKey() { const k = SEA.on ? SEA.k : -1; return (k === 2 && SEA.w > .5 ? 's' : k === 0 ? 'i' : '-') + (citBridgeUp() ? 'u' : 'd') + (S.gfire ? 'f' : '0') + (mndLf() ? 'h' + mndLf() : ''); }   // h — замок на холме: мост на подъёме   // зима — снег (когда зима в силе), лето — плющ
 function citBridgeUp() { return !!(S.bridgeUp); }
-function citPart(k) { const key = citKey(); if (CITP.k !== key || !CITP.P || !CITP.P[k]) { CITP.P = citParts({ snow: key[0] === 's', ivy: key[0] === 'i', bridgeUp: key[1] === 'u', lit: key[2] === 'f' }); CITP.k = key; } const g = CITP.P[k]; CITP.P[k] = null; return g; }
+function citPart(k) { const key = citKey(); if (CITP.k !== key || !CITP.P || !CITP.P[k]) { CITP.P = citParts({ snow: key[0] === 's', ivy: key[0] === 'i', bridgeUp: key[1] === 'u', lit: key[2] === 'f', hill: key[3] === 'h' ? +key.slice(4) : 0 }); CITP.k = key; } const g = CITP.P[k]; CITP.P[k] = null; return g; }
 // ---- сцена: что стоит на земле и в каком порядке это рисовать ----
 const M3S = { sig: null, items: [], ready: false, off: false, al: {}, last: {}, lights: [], ents: [], inside: false, night: 0, dt: 0, shv: 0, lw: 0, mdl: new Map() };
 const BM3 = { camp: camp3, izba: izba3, garden: garden3, bench: bench3, kennel: kennel3, forge: forge3, barn: barn3, fire: fire3, spikes: spikes3, pit: pit3, beacon: beacon3, tar: tar3, ward: ward3,
@@ -12504,18 +12592,18 @@ function m3Ring(it, R, N, F, Wl, T, fmax, pre, op) {   // пролёты одн�
 function m3Build() {
   const it = [], L = clamp(S.heart || 1, 1, HMAX), dm = roofOk() ? 0 : 1, R = RF;
   if (L >= 11) { const ck = citKey(); for (const [k, sy, fl, hs] of [['M', -99, 1, 0], ['Y', -98, 1, 1], ['N', -CITG.C, 0, 1], ['W', CITG.C, 0, 1], ['E', CITG.C, 0, 1], ['S', CITG.H + 2.6, 0, 1], ['B', CITG.MS + 4.6, 0, 0]])   // цитадель по частям: ров и двор — плоско, под всеми; крылья — по своей кромке
-      it.push({ id: 'cit' + k, k: 'C|' + k + '|' + ck, x: 0, y: 0, sy, mk: () => citPart(k), house: hs || undefined, flat: fl || undefined, citp: k }); }
-  else it.push({ id: 'house', k: 'H|' + L + '|' + dm, x: 0, y: 0, sy: HUT - .02, mk: () => houseFull(L, dm), house: 1 });   // дом растёт с уровнем
+      it.push({ id: 'cit' + k, k: 'C|' + k + '|' + ck, x: 0, y: 0, sy, mk: () => citPart(k), house: hs || undefined, flat: fl || undefined, citp: k, lift: k === 'M' || k === 'B' ? 0 : 1 }); }   // замок — на холме, ров и барбакан — внизу
+  else it.push({ id: 'house', k: 'H|' + L + '|' + dm, x: 0, y: 0, sy: HUT - .02, mk: () => houseFull(L, dm), house: 1, lift: 1 });   // дом растёт с уровнем
   if (S.hj) { const NL = S.hj.L;   /* новый дом строится вокруг старого; Цитадель — по частям, каждая в своё окно стройки (ров и барбакан — по готовности: они за старой стеной) */
-    if (NL >= 11) { const ck = citKey(); for (const [k, sy, fl, ph] of [['Y', -98, 1, [.02, .12]], ['S', CITG.H + 2.6, 0, [.08, .35]], ['W', CITG.C, 0, [.25, .55]], ['E', CITG.C, 0, [.25, .55]], ['N', -CITG.C, 0, [.45, .97]]]) it.push({ id: 'cnew' + k, k: 'C|' + k + '|' + ck, x: 0, y: 0, sy, mk: () => citPart(k), flat: fl || undefined, citp: k, cons: 'hnew', ph, hnew: 1 }); }
-    else it.push({ id: 'hnew', k: 'H|' + NL + '|0', x: 0, y: 0, sy: HUTS[NL - 1] - .02, mk: () => houseFull(NL, 0), house: 1, hnew: 1, cons: 'hnew' }); }
-  if (S.bell && L < 11) it.push({ id: 'bell', k: 'belfry|' + L, x: 0, y: 0, sy: HUT, mk: () => { const bg = belfry3(L), kk = houseCoreK(L); bg.position.y = belfryY(L) * (kk - 1) * .55; bg.position.z = houseCoreZ(L); return bg; }, bell: 1, bh: belfryY(L) * (1 + (houseCoreK(L) - 1) * .55) });   // звонница на крыше главного дома
+    if (NL >= 11) { const ck = citKey(); for (const [k, sy, fl, ph] of [['Y', -98, 1, [.02, .12]], ['S', CITG.H + 2.6, 0, [.08, .35]], ['W', CITG.C, 0, [.25, .55]], ['E', CITG.C, 0, [.25, .55]], ['N', -CITG.C, 0, [.45, .97]]]) it.push({ id: 'cnew' + k, k: 'C|' + k + '|' + ck, x: 0, y: 0, sy, mk: () => citPart(k), flat: fl || undefined, citp: k, cons: 'hnew', ph, hnew: 1, lift: 1 }); }
+    else it.push({ id: 'hnew', k: 'H|' + NL + '|0', x: 0, y: 0, sy: HUTS[NL - 1] - .02, mk: () => houseFull(NL, 0), house: 1, hnew: 1, cons: 'hnew', lift: 1 }); }
+  if (S.bell && L < 11) it.push({ id: 'bell', k: 'belfry|' + L, x: 0, y: 0, sy: HUT, mk: () => { const bg = belfry3(L), kk = houseCoreK(L); bg.position.y = belfryY(L) * (kk - 1) * .55; bg.position.z = houseCoreZ(L); return bg; }, bell: 1, bh: belfryY(L) * (1 + (houseCoreK(L) - 1) * .55), lift: 1 });   // звонница на крыше главного дома
   it.push({ id: 'gtree', k: 'gtree', x: PL.tree.x, y: PL.tree.y, sy: PL.tree.y + 2.2, mk: () => gtree3() }, { id: 'gtreeC', k: 'gtreeC', x: PL.tree.x, y: PL.tree.y, sy: PL.tree.y + 2.3, mk: () => gtreeC3() });   // Древо-исполин: ствол и крона отдельно — крона просвечивает, когда герой под ней
   { const st = S.winch ? 2 : S.bucket ? 1 : 0; it.push({ id: 'well', k: 'well|' + st, x: WELL.x, y: WELL.y, sy: WELL.y + .55, mk: () => well3(st) }); }
   for (const k in S.bld) { const b = S.bld[k], q = plotPos(k), rt = realT(b), B0 = BLD[rt], f = BM3[rt]; if (!q || !f || !B0 || bldHidden(k)) continue; const lv = Math.min(b.lvl, LV3[rt] ? 3 : 2), st = bldSt(b), low = rt === 'pit' || rt === 'tar', ru = b.ruin ? 1 : 0;   // стройка снимается как будущая постройка
     it.push({ id: 'B' + k, k: 'B|' + rt + '|' + lv + '|' + st + (ru ? '|x' : ''), x: q.x, y: q.y, sy: B0.soft ? q.y - B0.d / 2 : low ? q.y - .5 : q.y + (B0.d ? B0.d / 2 - .06 : .22), mk: () => ru ? char3(f(lv, st)) : f(lv, st), b, flat: !!B0.soft || !B0.w }); }
   m3Ring(it, RF, NS, S.fence, S.wall, S.tower, FENCE_MAX, '', gateOpen());
-  if (ring2()) m3Ring(it, R2, N2, S.fence2, S.wall2, null, F2MAX, 'i', gateOpen2());
+  if (ring2()) { const n0 = it.length; m3Ring(it, R2, N2, S.fence2, S.wall2, null, F2MAX, 'i', gateOpen2()); for (let q = n0; q < it.length; q++) it[q].lift = 1; }   // стена детинца — по краю насыпи
   M3S.items = it;
   { const live = new Set(it.map(q => q.k)); for (const [k, q] of M3S.mdl) if (!live.has(k)) { q.obj.traverse(z => { if (z.geometry) z.geometry.dispose(); }); M3S.mdl.delete(k); } }   // модели для пересъёмки теней: лишние убрать
 }
@@ -12605,6 +12693,7 @@ function m3Scene(dt) {   // раз в кадр: обновить список, �
 }
 function m3Shadows() {   // тени построек и стен
   if (M3S.away) return;   /* далеко от дома: слоя теней посёлка нет, тени отдельных построек вдали не нужны */
+  { const ml = mndLf(); if (ml !== M3S.mlf) { M3S.mlf = ml; M3S.shv++; } }   /* насыпь появилась (или земля стала плоской) — тени дома и стены переснять на новой высоте */
   if (!FB.big && (SHW.sig !== M3S.sig || SHW.made !== M3.made || (SHW.shv !== M3S.shv && (!M3S.shpend || M3.frame - SHW.at > 900)))) { SHW.sig = M3S.sig; SHW.made = M3.made; SHW.shv = M3S.shv; SHW.at = M3.frame; shwBuild(M3S.items, m3Spr); FB.big = 1; }   // слой теней — не в одном кадре с другим тяжёлым   // пересъём под солнце — одной пачкой, когда готовы все видимые
   shwDraw(.42 * SUN.k);
   if (FIRES.length) { for (const it of M3S.items) { if (it.wedge || it.shOnly || it.gate || it.flat || !inView(it.x, it.y, 160)) continue; const s = m3Spr(it); if (!s || !s.cv) continue;   // ночью у огня: тень от пламени, по форме коробки
@@ -12612,10 +12701,10 @@ function m3Shadows() {   // тени построек и стен
     fireShadowsFlush(); }
   { const oa = hjOldA() > 0; if (oa !== M3S.hjo) { M3S.hjo = oa; M3S.shv++; } }   /* старый дом ушёл — его тень из слоя убрать */
   for (const it of M3S.items) { const c = consOf(it); if (!c || c.kind) continue; const s = m3Spr(it), q = s && s.sh; if (!q || !q.cv) continue;   // строится: тень растёт вместе со стенами
-    const p = consP(it, c); if (it.ph && p <= 0) continue; const f = .3 + .7 * p, k0 = TS / q.S, X0 = sx(it.x) - q.ox * k0, Y0 = sy(it.y) - q.oy * k0, w0 = q.w * k0, h0 = q.h * k0; cx.globalAlpha = .42 * SUN.k * (.4 + .6 * p); cx.drawImage(q.cv, X0 + w0 * (1 - f) / 2, Y0 + h0 * (1 - f) / 2, w0 * f, h0 * f); cx.globalAlpha = 1; }   // растёт на своём месте, от середины самой тени (у пролётов стены точка привязки — центр двора, раньше тень «летела» оттуда)
+    const p = consP(it, c); if (it.ph && p <= 0) continue; const f = .3 + .7 * p, k0 = TS / q.S, X0 = sx(it.x) - q.ox * k0, Y0 = sy(it.y) + ((TLIFT ? tlift(it.x, it.y) : 0) - m3Lf(it)) * TS - q.oy * k0, w0 = q.w * k0, h0 = q.h * k0; cx.globalAlpha = .42 * SUN.k * (.4 + .6 * p); cx.drawImage(q.cv, X0 + w0 * (1 - f) / 2, Y0 + h0 * (1 - f) / 2, w0 * f, h0 * f); cx.globalAlpha = 1; }   // растёт на своём месте, от середины самой тени (у пролётов стены точка привязки — центр двора, раньше тень «летела» оттуда)
 }
 function m3Visible(list) {   // добавить в общий список по глубине всё, что в кадре
-  for (const it of M3S.items) { if (it.shOnly) continue; const s = m3Spr(it); if (!s || !s.cv) continue; const k = TS / s.S, X0 = sx(it.x) - s.ox * k, Y0 = sy(it.y) - s.oy * k; if (X0 > W || Y0 > H || X0 + s.w * k < 0 || Y0 + s.h * k < 0) continue; list.push({ m3: it, sp: s, y: it.sy, X0, Y0, k }); }
+  for (const it of M3S.items) { if (it.shOnly) continue; const s = m3Spr(it); if (!s || !s.cv) continue; const k = TS / s.S, X0 = sx(it.x) - s.ox * k, Y0 = sy(it.y) - s.oy * k, Yc = Y0 - m3Lf(it) * TS; if (X0 > W || Yc > H || X0 + s.w * k < 0 || Yc + s.h * k < 0) continue; list.push({ m3: it, sp: s, y: it.sy, X0, Y0, k }); }
 }
 function m3DrawItem(e) {
   const it = e.m3, s = e.sp, k = e.k, X0 = e.X0 + (it.bell && bellSwing > 0 ? Math.sin(simTime * 16) * Math.min(1, bellSwing) * TS * .045 : 0), Y0 = e.Y0, w = s.w * k, h = s.h * k; let ta = 1;
@@ -12726,7 +12815,7 @@ function render(dt) {
   } else {
     if (M3.ok && !M3.fail && !M3S.off) m3Scene(dt);
     const d3 = use3D();   // постройки и стены — объёмные спрайты; пока не готовы или выключены — плоский вид
-    terBegin(); drawGround(); { const tl = TLIFT; TLIFT = 0; drawMountain(); TLIFT = tl; } drawMeja(); drawSoot(); drawStains(dt); drawPrints(dt); drawSites(); treeShadows(); drawPlaceDecor(d3); drawPlots(); drawTwrSpots(); drawSpk(); drawNodes(); if (d3) m3Shadows(); else { fireShadows2D(); drawBuildings(); consOverlay2D(); } drawCamp(); drawBell(true); treeTrunks(); drawFence(d3); drawTraps(d3);
+    terBegin(); drawGround(); { const tl = TLIFT; TLIFT = 0; drawMountain(); TLIFT = tl; } drawMeja(); drawSoot(); drawStains(dt); drawPrints(dt); drawSites(); mndStairs(); treeShadows(); drawPlaceDecor(d3); drawPlots(); drawTwrSpots(); drawSpk(); drawNodes(); if (d3) m3Shadows(); else { fireShadows2D(); drawBuildings(); consOverlay2D(); } drawCamp(); drawBell(true); treeTrunks(); drawFence(d3); drawTraps(d3);
     const inside = inHut(h.x, h.y) && hutOpen() && !S.hf;
     if (!d3 || inside) drawHutBase(inside);
     drawTraces(); drawTele(); drawCorpses(dt); drawCrit(0, dt); terEnd();
