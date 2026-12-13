@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.86</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.87</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -1436,6 +1436,7 @@ function bsSites() {   /* стройки, где нужны руки: участ
   const L = [];
   for (const k in S.bld) { const b = S.bld[k]; if (!b.job) continue; const q = plotPos(k), B0 = BLD[realT(b)] || {}; if (!q) continue; const w = B0.w || 1.4, d = B0.d || 1.2;
     L.push({ k, x: q.x, y: q.y, cap: 4, sl: [{ x: q.x - w / 2 - .5, y: q.y + .15 }, { x: q.x + w / 2 + .5, y: q.y + .15 }, { x: q.x - w * .28, y: q.y + d / 2 + .5 }, { x: q.x + w * .28, y: q.y + d / 2 + .5 }] }); }
+  if (S.hj) { const L2 = S.hj.L, c = L2 === 11 ? 14 : HUTS[L2 - 1] + .7; L.push({ k: 'house', x: 0, y: 0, cap: 4, sl: [{ x: -c, y: .6 }, { x: c, y: .6 }, { x: -c * .45, y: c + .1 }, { x: c * .45, y: c + .1 }] }); }
   if (S.wj) for (const key in S.wj) { const j = S.wj[key]; if (j.t < 0) continue; const tw = key[0] === 't', i = tw ? +key.slice(1) : +key, a = slotAng(i), c = Math.cos(a), sn = Math.sin(a), r = RF - 1.15;
     L.push({ k: 'w' + key, x: c * RF, y: sn * RF, cap: 2, sl: [{ x: c * r - sn * .55, y: sn * r + c * .55 }, { x: c * r + sn * .55, y: sn * r - c * .55 }] }); }
   return L;
@@ -1564,7 +1565,7 @@ function solids() {   // стены построек и пристроек до�
   const key = solV + '|' + yardV;
   if (_solK === key && _sol) return _sol;
   const o = [];
-  for (const k in S.bld) { const b = S.bld[k], B0 = BLD[b.type], q = plotPos(k); if (!q || !B0 || !B0.w || B0.soft) continue; o.push({ x0: q.x - B0.w / 2 + .12, x1: q.x + B0.w / 2 - .12, y0: q.y - B0.d / 2 + .12, y1: q.y + B0.d / 2 - .12, k }); }
+  for (const k in S.bld) { const b = S.bld[k], B0 = BLD[b.type], q = plotPos(k); if (!q || !B0 || !B0.w || B0.soft || bldHidden(k)) continue; o.push({ x0: q.x - B0.w / 2 + .12, x1: q.x + B0.w / 2 - .12, y0: q.y - B0.d / 2 + .12, y1: q.y + B0.d / 2 - .12, k }); }
   for (const [x0, x1, y0, y1] of houseAnn(S.heart)) o.push({ x0, x1, y0, y1, k: 'house' });   // сени, крыло, башни
   if (isCit()) { const H = CITG.H;   // тело цитадели вне квадрата стен: угловые и надвратные башни, Огненная башня; барбакан, звери у входа
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const x = sx * CITG.T, y = sy * CITG.T, r = 3.2, e = H + .15;   // только наружная часть башни: внутри квадрата — круглая палата зала
@@ -1667,12 +1668,32 @@ function houseOpens(L) {   // что открывает уровень дома 
   if (L === 5) o.push('бревенчатая стена'); if (L === 6) o.push('каменная стена', 'ров перед стеной'); if (L === 8) o.push('внутреннее кольцо — детинец'); if (L === 11) o.push('замок с двором и 14 залами', 'Огненная башня и Великий огонь на всю межу', 'ров с мостом и барбаканом', 'стена межи шире');
   return o;
 }
+// ---- дом строится по этапам: живёшь в старом, новый растёт вокруг; сроки — вдвое короче плана (Хата–Пятистенок 1–1,5 игрового часа, Усадьба–Терем 2–3, Детинец–Кремль 4–6, Цитадель — сутки) ----
+function houseTime(L) { if (window.__instantBuild) return 0; const h = L <= 4 ? 1 + (L - 2) * .25 : L <= 7 ? 2 + (L - 5) * .5 : L <= 10 ? 4 + (L - 8) : 24; return Math.round(h * DAY / 24 * (hasJob('master') ? .6 : 1) * 10) / 10; }
+const hjP = () => S.hj ? clamp(1 - S.hj.left / S.hj.T, 0, 1) : 0;
+const hjOldA = () => { if (!S.hj) return 1; const p = hjP(); return S.hj.L === 11 ? clamp((.5 - p) / .05, 0, 1) : clamp((.85 - p) / .12, 0, 1); };   /* старый дом: уходит, когда у нового встаёт крыша; Кремль — когда начинается главный корпус Цитадели */
+function bldHidden(k) {   /* стройка Цитадели: постройки двора, что стоят под стенами замка, на время стройки сняты (работают, их не видно, не мешают); в конце встанут на новые места */
+  if (!S.hj || S.hj.L !== 11 || String(k)[0] !== 'i') return false; const q = plotPos(k); return !!q && Math.max(Math.abs(q.x), Math.abs(q.y)) < 14.6;
+}
+function hjStep(g) {   // стройка дома идёт со строителями; кончилась — дом нового уровня
+  const j = S.hj; if (!j) return;
+  if (!CONS.hnew) { CONS.hnew = { t0: simTime - (j.T - j.left), T: j.T, kind: 0, tap: 0, w: 2.2, h: 2.2, hold: 1, st: 1 }; M3S.shv++; } else { CONS.hnew.t0 = simTime - (j.T - j.left); CONS.hnew.T = j.T; }
+  j.r = bsRate(BS.n.house); j.left -= g * j.r; if (j.left > 0) return;
+  delete S.hj; houseUpDone(j.L, 1); solV++; yardV++;
+}
 function houseUp() {
-  const L = S.heart + 1; if (L > HMAX || !houseNeed(L).every(r => r[1])) return false;
-  housePay(L); const n0 = NS; S.heart = L; consStart('house', 4, 1); syncYard(); reseatField(); if (L === 2 && !P.book && P.deaths < 1) think('stash2', 'Пока перекладывал пол, одна половица у матраса так и не легла на место. Под ней пусто звенит.', true); if (NS !== n0) delete S.sootW;   // пролётов стало больше — старые отметки копоти уже не про те пролёты
+  const L = S.heart + 1; if (L > HMAX || S.hj || !houseNeed(L).every(r => r[1])) return false;
+  housePay(L); const T = houseTime(L);
+  if (T > 0) { S.hj = { L, left: T, T };
+    if (L === 11) { const n2 = (S.fence2 || []).filter(v => v > 0).length; S.fence2 = Array(N2).fill(0); S.inv.stone += n2 * 4; toast(`[Стройка Цитадели: стена детинца разобрана — камень пошёл в замок, ${n2 * 4} вернулось в запас] [Постройки двора под стенами замка сняты на время стройки — работают, встанут на новые места]`); }
+    toast(`[Стройка дома: ${HOUSE[L - 1].n} — около ${Math.round(T)} с с одним строителем; живёшь в старом, пока не встанет новый]`); solV++; yardV++; return true; }
+  houseUpDone(L); return true;
+}
+function houseUpDone(L, staged) {
+  const n0 = NS; S.heart = L; if (staged) CONSF.house = simTime; else consStart('house', 4, 1); syncYard(); reseatField();   /* после поэтапной стройки лесов уже нет — минуту флаг на крыше */ if (L === 2 && !P.book && P.deaths < 1) think('stash2', 'Пока перекладывал пол, одна половица у матраса так и не легла на место. Под ней пусто звенит.', true); if (NS !== n0) delete S.sootW;   // пролётов стало больше — старые отметки копоти уже не про те пролёты
   S.roof = roofMax(); if (S.fence[GATESLOT] > 0) S.fence[GATESLOT] = FENCE_MAX(GATESLOT); unstickAll();
   if (L === 8 && Object.keys(S.bld).some(k => k[0] === 'i')) toast('[Детинец: постройки со двора перенесены в посад — внутри стены только дом]');
-  if (L === 11) { const n2 = (S.fence2 || []).filter(v => v > 0).length; S.fence2 = Array(N2).fill(0); S.inv.stone += n2 * 4; toast(`[Цитадель: стена детинца разобрана — камень пошёл в замок, ${n2 * 4} вернулось в запас]`); for (const a of S.allies) delete a.home; }
+  if (L === 11) { const n2 = (S.fence2 || []).filter(v => v > 0).length; S.fence2 = Array(N2).fill(0); S.inv.stone += n2 * 4; if (n2) toast(`[Цитадель: стена детинца разобрана — камень пошёл в замок, ${n2 * 4} вернулось в запас]`); for (const a of S.allies) delete a.home; }
   workXp(10 + L * 2, 'heart' + L); toast(`[Дом: ${HOUSE[L - 1].n}] [Сердце: ${roofMax()}]`);
   setTimeout(() => toast(`[Стена: ${steps(RF)} шагов${NS !== n0 ? `, пролётов ${NS} — новые пустуют` : ''}] [Мест во дворе: ${inCap()}]`), 1200);
   burst(0, 0, '#d8c48a', 40, 3.5, .1, 1.2); shake = .5;
@@ -1680,7 +1701,7 @@ function houseUp() {
   return true;
 }
 function canBuild(type, k) {
-  const B0 = BLD[type]; if (!B0 || (S.heart || 1) < B0.hl) return false;
+  const B0 = BLD[type]; if (!B0 || (S.heart || 1) < B0.hl) return false; if (k !== undefined && k !== null && S.hj && S.hj.L === 11 && String(k)[0] === 'i') return false;   /* стройка Цитадели: двор занят стройкой */
   if (B0.one && (countB(type) || siteN(type))) return false;
   if (k !== undefined && k !== null) { k = String(k); if (S.bld[k]) return false; if ((k[0] === 'f') !== (B0.zone === 'field')) return false; if (B0.big && !bigPlot(k)) return false; const q = plots().find(p => p.k === k); if (!q || !q.open) return false; }
   return true;
@@ -4107,7 +4128,7 @@ function villageStep(g) {
   if (S.alarm > 0) { S.alarm -= g; if (S.alarm <= 0) endAlarm(); }
   else if (S.bell && !S.rang && S.t >= NIGHT && hasJob('watch') && mons.some(m => hostile(m) && SP[m.kind].ai !== 'gus' && Math.hypot(m.x, m.y) < mejaR() + 3)) ringBell(true);
   if (fedT > 0) { fedT -= g; S.hero.hp = Math.min(maxHp(), S.hero.hp + .3 * g); }
-  carryStep(); trapStep(g); fireStep(g); bfireStep(g); bjobStep(g); wjStep(g); spkStep(g); stewStep(g); wpT -= g; if (wpT <= 0) { wpT = 1; wavePlanCheck(); }
+  carryStep(); trapStep(g); fireStep(g); bfireStep(g); bjobStep(g); hjStep(g); wjStep(g); spkStep(g); stewStep(g); wpT -= g; if (wpT <= 0) { wpT = 1; wavePlanCheck(); }
   for (const k in S.bld) {
     const b = S.bld[k], q = plotPos(k); if (!q) continue;
     if (b.type === 'spikes') {
@@ -8077,16 +8098,17 @@ const CONS = {};   // что сейчас строится: ключ участ�
 function consStart(key, T, kind) { CONS[key] = { t0: simTime, T, kind: kind || 0, tap: 0, w: 1.1, h: 1.4 }; M3S.shv++; }
 function consOf(it) { return CONS[it.cons ? it.cons : it.house ? 'house' : it.b ? it.id.slice(1) : ''] || null; }
 function consStep(dt) {   // раз в кадр: пыль у подножия и стук наверху; закончили — облако пыли, леса убраны
-  for (const key in CONS) { const c = CONS[key], q = key === 'house' ? { x: 0, y: .9 } : key[0] === 'w' ? wjPos(key) : plotPos(key); let p = (simTime - c.t0) / c.T;
-    if (c.hold) { const b = S.bld[key]; p = b && b.job ? clamp(p, 0, .995) : 1; }   // настоящая стройка: леса стоят, пока дело не кончено
+  for (const key in CONS) { const c = CONS[key], q = key === 'house' || key === 'hnew' ? { x: 0, y: .9 } : key[0] === 'w' ? wjPos(key) : plotPos(key); let p = (simTime - c.t0) / c.T;
+    if (c.hold) { const live = key === 'hnew' ? !!S.hj : !!(S.bld[key] && S.bld[key].job); p = live ? clamp(p, 0, .995) : 1; }   // настоящая стройка: леса стоят, пока дело не кончено
     if (!q || p >= 1 || p < 0) { if (q && p >= 1 && inView(q.x, q.y, 60)) { auThing('done', q.x, q.y); burst(q.x, q.y + .2, 'rgb(190,172,130)', 14, 2, .1, .7); for (let i = 0; i < 6; i++) parts.push({ x: q.x + rnd(-c.w, c.w), y: q.y + rnd(0, .5), vx: rnd(-.5, .5), vy: -rnd(.2, .6), life: 1.1, max: 1.1, col: 'rgb(182,166,128)', size: .13, g: 0, smoke: 1, soft: .42 }); } delete CONS[key]; M3S.shv++; continue; }
     if (dt <= 0 || !inView(q.x, q.y, 60)) continue;
     if (Math.random() < dt * 15) parts.push({ x: q.x + rnd(-c.w, c.w), y: q.y + rnd(.1, .6), vx: rnd(-.25, .25), vy: -rnd(.1, .4), life: .9, max: .9, col: 'rgb(176,160,122)', size: .09, g: 0, smoke: 1, soft: .4 });
     c.tap -= dt; if (c.tap <= 0) { c.tap = .3 + Math.random() * .22; auThing('knock', q.x, q.y); const hx = q.x + rnd(-c.w * .7, c.w * .7), hy = q.y - c.h * (c.kind ? rnd(.2, .9) : p); for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + rnd(-1.2, 1.2), v = rnd(1, 2.4), life = rnd(.25, .4); parts.push({ x: hx, y: hy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, col: i % 2 ? '#b89868' : '#8a6a40', size: rnd(.03, .05), g: 0, chip: 1, rot: Math.random() * 6, spin: rnd(-12, 12), drag: 3 }); } }
   }
 }
+const consP = (it, c) => { const p = clamp((simTime - c.t0) / c.T, 0, 1); return it.ph ? clamp((p - it.ph[0]) / (it.ph[1] - it.ph[0]), 0, 1) : p; };   /* часть стройки (крыло Цитадели) идёт в своё окно общей стройки */
 function consStaged(it, s, c, X0, Y0, w, h, al) {   /* поэтапная стройка: каркас из брёвен, потом стены снизу вверх — крыша встаёт последней; каркаса ещё нет — прежние леса */
-  const f = m3FrameSpr(s); if (!f) return false; const p = clamp((simTime - c.t0) / c.T, 0, 1);
+  const f = it.citp ? null : m3FrameSpr(s); if (!f) return false; const p = consP(it, c);
   const k = w / s.w, ox = X0 + s.ox * k, oy = Y0 + s.oy * k, kf = k * s.S / f.S, fw = f.w * kf, fh = f.h * kf, FX = ox - f.ox * kf, FY = oy - f.oy * kf;
   const pf = clamp((p - .12) / .26, 0, 1), pw = clamp((p - .38) / .58, 0, 1), fa = p > .94 ? Math.max(0, (1 - p) / .06) : 1; c.w = Math.max(.6, w / TS * .42); c.h = Math.max(.8, h / TS * .75);
   if (pf > 0 && fa > 0) { const hp = Math.max(2, Math.round(f.h * (.12 + .88 * pf))); cx.globalAlpha = al * fa * Math.min(1, pf * 4); cx.drawImage(f.cv, 0, f.h - hp, f.w, hp, FX, FY + fh - hp * kf, fw, hp * kf); }
@@ -8094,10 +8116,11 @@ function consStaged(it, s, c, X0, Y0, w, h, al) {   /* поэтапная стр
   cx.globalAlpha = 1; return true;
 }
 function consDraw(it, s, X0, Y0, w, h, al) {   // постройка, пока она строится: стены поднимаются, вокруг леса
-  const c = consOf(it); if (!c) return; if (c.st && s && !it.flat && c.kind === 0 && consStaged(it, s, c, X0, Y0, w, h, al)) return; const p = clamp((simTime - c.t0) / c.T, 0, 1), k = TS, grow = c.kind === 2 ? 1 - .92 * p : c.kind ? 1 : .12 + .88 * p; c.w = Math.max(.6, w / k * .42); c.h = Math.max(.8, h / k * .75);   // kind 2 — разбор: стена убывает сверху вниз
+  const c = consOf(it); if (!c) return; if (c.st && s && !it.flat && c.kind === 0 && consStaged(it, s, c, X0, Y0, w, h, al)) return; const p = consP(it, c); if (it.ph && p <= 0) return; const k = TS, grow = c.kind === 2 ? 1 - .92 * p : c.kind ? 1 : .12 + .88 * p; c.w = Math.max(.6, w / k * .42); c.h = Math.max(.8, h / k * .75);   // kind 2 — разбор: стена убывает сверху вниз
+  if (it.citp && it.flat && s) { cx.globalAlpha = al * p; cx.drawImage(s.cv, X0, Y0, w, h); cx.globalAlpha = 1; return; }   /* двор Цитадели проступает */
   if (s) { if ((c.kind === 0 || c.kind === 2) && !it.flat) { const hp = Math.max(2, Math.round(s.h * grow)), kk = h / s.h; if (al < 1) cx.globalAlpha = al; cx.drawImage(s.cv, 0, s.h - hp, s.w, hp, X0, Y0 + h - hp * kk, w, hp * kk); }
     else { cx.globalAlpha = al * (c.kind ? 1 : .25 + .75 * p); cx.drawImage(s.cv, X0, Y0, w, h); } cx.globalAlpha = 1; m3Relight(it, s, al * (c.kind || !it.flat ? 1 : .25 + .75 * p), (c.kind === 0 || c.kind === 2) && !it.flat ? grow : 1); }
-  if (it.flat) return;
+  if (it.flat || it.citp) return;   /* крылья Цитадели — без нарисованных лесов: на такой величине они сеткой ложатся на весь двор */
   const top = Y0 + h * (1 - Math.min(1, grow + .05)), base = Y0 + h * .96, xl = X0 + w * .05, xr = X0 + w * .95, n = Math.max(2, Math.round(w / k / .9)), lw = Math.max(1.5, k * .05), st = k * .55, fade = p > .88 ? (1 - p) / .12 : 1;
   cx.globalAlpha = al * fade; cx.lineCap = 'round';
   for (let ps = 0; ps < 2; ps++) { cx.strokeStyle = ps ? '#9a7a4a' : 'rgba(30,20,10,.7)'; cx.lineWidth = lw + (ps ? 0 : 2); cx.beginPath();
@@ -8126,7 +8149,7 @@ function drawSites() {   /* расчистка под стройкой — на 
   cx.globalAlpha = g0;
 }
 function bldFlag(it, s, X0, Y0, w, h) {   /* построено: минуту на коньке флаг */
-  const key = it.id.slice(1), t = CONSF[key]; if (t === undefined) return; const age = simTime - t; if (age > 60 || age < 0) { delete CONSF[key]; return; } if (!s.bx) return;
+  const key = it.b ? it.id.slice(1) : 'house', t = CONSF[key]; if (t === undefined) return; const age = simTime - t; if (age > 60 || age < 0) { delete CONSF[key]; return; } if (!s.bx) return;
   const k = w / s.w, K = k * s.S, b = s.bx, X = X0 + s.ox * k + (b[0] + b[1]) / 2 * K, Y = Y0 + s.oy * k + (b[2] + b[3]) / 2 * K - KZ * b[4] * K, ph = K * KZ * .75, fw = K * .42, fh = K * .24, up = Math.min(1, age * 2);
   cx.strokeStyle = '#3a2a1a'; cx.lineWidth = Math.max(1.2, K * .03); cx.beginPath(); cx.moveTo(X, Y + K * .05); cx.lineTo(X, Y - ph * up); cx.stroke();
   const fy = Y - ph * up, wv = simTime * 6; cx.fillStyle = typeof armsCol === 'function' ? armsCol(0) : '#a8282a'; cx.beginPath(); cx.moveTo(X, fy);
@@ -8803,7 +8826,7 @@ function goals() {
   if (merchHere() && !S.metMerchant) G.push({ t: 'У межи кто-то ждёт', at: MERCH });
   if (h.pts > 0) G.push({ t: `Распределить очки в «Окне»: ${h.pts}` });
   { const rq = stageReq(S.stage + 1); if (rq.length) { const nx = rq.find(r => !r[1]); G.push({ t: `Ступень ${S.stage + 1} «${STAGES[S.stage].n}»: ${rq.filter(r => r[1]).length}/${rq.length}${nx ? ' · ' + nx[0] : ''}` }); } }
-  if (S.heart < HMAX && S.stage >= Math.min(S.heart + 1, 10) && (S.heart < 10 || S.stage >= 10)) G.push({ t: `Улучшить дом: «${HOUSE[S.heart].n}» — кнопка «Стройка»` });
+  if (!S.hj && S.heart < HMAX && S.stage >= Math.min(S.heart + 1, 10) && (S.heart < 10 || S.stage >= 10)) G.push({ t: `Улучшить дом: «${HOUSE[S.heart].n}» — кнопка «Стройка»` });
   if (built < NS) G.push({ t: `Огородить двор: ${built}/${NS}` });
   if (!roofOk()) G.push({ t: `Починить крышу: ${S.roof}/${Math.ceil(roofMax() * .76)}` });
   if (!S.bucket) G.push({ t: 'Починить ведро у колодца', at: WELL });
@@ -9096,7 +9119,9 @@ function openBuildMenu(tab, k) {
   if (tab === 'house') {
     const used = Object.keys(S.bld).filter(x => x[0] === 'i').length;
     body = `<div class="it"><div class="t"><span>${H.n} · ур. ${L}</span><span>сердце ${Math.ceil(S.roof)}/${roofMax()}</span></div><div class="d">${capF(H.look)}. Стена: ${steps(RF)} шагов, ${NS} пролётов. Двор: занято ${used} из ${inCap()} мест.</div></div>`;
-    if (L < HMAX) { const N = HOUSE[L], nd = houseNeed(L + 1), y = YARD[L], op = houseOpens(L + 1);
+    if (S.hj) { const j = S.hj, N = HOUSE[j.L - 1], p = hjP(), nb = BS.n.house || 0, r = j.r || bsRate(nb), ph = j.L === 11 ? (p < .08 ? 'расчистка' : p < .45 ? 'стены замка' : p < .97 ? 'главный корпус' : 'крыша') : (p < .12 ? 'расчистка' : p < .38 ? 'каркас' : p < .8 ? 'стены' : 'крыша');
+      body += `<div class="it"><div class="t"><span>Строится: ${N.n} · ур. ${j.L}</span><span>${Math.round(p * 100)} %</span></div><div class="d">Этап: ${ph}. Строителей на месте: ${nb} из 4 · скорость ×${r.toFixed(1)}. Осталось около ${Math.max(1, Math.ceil(j.left / r))} с${S.t >= EVENING - 20 ? ' (ночью люди спят — стройка идёт вполовину)' : ''}. Пока стройка идёт, живёшь в старом доме.</div></div>`; }
+    else if (L < HMAX) { const N = HOUSE[L], nd = houseNeed(L + 1), y = YARD[L], op = houseOpens(L + 1);
       body += `<div class="it"><div class="t"><span>Дальше: ${N.n} · ур. ${L + 1}</span><span>сердце ${N.hp}</span></div><div class="d">${capF(N.look)}. Стена отойдёт на ${steps(y.r)} шагов${y.n !== NS ? `, пролётов станет ${y.n}` : ''}. Мест во дворе: ${Math.min(INP.length, 3 * (L + 1))}.${op.length ? ' Откроется: ' + op.join(', ') + '.' : ''}</div>${reqHtml(nd)}<button class="btn" id="hUp" ${nd.every(r => r[1]) ? '' : 'disabled'}>Улучшить дом</button></div>`;
       if (S.stage < Math.min(L + 1, 10)) { const sr = stageReq(S.stage + 1); /* ступеней 10: Цитадели нужна десятая */ if (sr.length) body += `<div class="it"><div class="t"><span>Как получить ступень ${S.stage + 1} «${STAGES[S.stage].n}»</span><span>${sr.filter(r => r[1]).length}/${sr.length}</span></div><div class="d">Ступень засчитывается сама, как только выполнено всё из списка. Без неё дом не улучшить.</div>${reqHtml(sr)}</div>`; } }
     else body += `<div class="it"><div class="d">${HOUSE[L - 1].n}. Выше дома нет.</div></div>`;
@@ -12337,10 +12362,13 @@ function m3Build() {
   if (L >= 11) { const ck = citKey(); for (const [k, sy, fl, hs] of [['M', -99, 1, 0], ['Y', -98, 1, 1], ['N', -CITG.C, 0, 1], ['W', CITG.C, 0, 1], ['E', CITG.C, 0, 1], ['S', CITG.H + 2.6, 0, 1], ['B', CITG.MS + 4.6, 0, 0]])   // цитадель по частям: ров и двор — плоско, под всеми; крылья — по своей кромке
       it.push({ id: 'cit' + k, k: 'C|' + k + '|' + ck, x: 0, y: 0, sy, mk: () => citPart(k), house: hs || undefined, flat: fl || undefined, citp: k }); }
   else it.push({ id: 'house', k: 'H|' + L + '|' + dm, x: 0, y: 0, sy: HUT - .02, mk: () => houseFull(L, dm), house: 1 });   // дом растёт с уровнем
+  if (S.hj) { const NL = S.hj.L;   /* новый дом строится вокруг старого; Цитадель — по частям, каждая в своё окно стройки (ров и барбакан — по готовности: они за старой стеной) */
+    if (NL >= 11) { const ck = citKey(); for (const [k, sy, fl, ph] of [['Y', -98, 1, [.02, .12]], ['S', CITG.H + 2.6, 0, [.08, .35]], ['W', CITG.C, 0, [.25, .55]], ['E', CITG.C, 0, [.25, .55]], ['N', -CITG.C, 0, [.45, .97]]]) it.push({ id: 'cnew' + k, k: 'C|' + k + '|' + ck, x: 0, y: 0, sy, mk: () => citPart(k), flat: fl || undefined, citp: k, cons: 'hnew', ph, hnew: 1 }); }
+    else it.push({ id: 'hnew', k: 'H|' + NL + '|0', x: 0, y: 0, sy: HUTS[NL - 1] - .02, mk: () => houseFull(NL, 0), house: 1, hnew: 1, cons: 'hnew' }); }
   if (S.bell && L < 11) it.push({ id: 'bell', k: 'belfry|' + L, x: 0, y: 0, sy: HUT, mk: () => { const bg = belfry3(L), kk = houseCoreK(L); bg.position.y = belfryY(L) * (kk - 1) * .55; bg.position.z = houseCoreZ(L); return bg; }, bell: 1, bh: belfryY(L) * (1 + (houseCoreK(L) - 1) * .55) });   // звонница на крыше главного дома
   it.push({ id: 'gtree', k: 'gtree', x: PL.tree.x, y: PL.tree.y, sy: PL.tree.y + 2.2, mk: () => gtree3() }, { id: 'gtreeC', k: 'gtreeC', x: PL.tree.x, y: PL.tree.y, sy: PL.tree.y + 2.3, mk: () => gtreeC3() });   // Древо-исполин: ствол и крона отдельно — крона просвечивает, когда герой под ней
   { const st = S.winch ? 2 : S.bucket ? 1 : 0; it.push({ id: 'well', k: 'well|' + st, x: WELL.x, y: WELL.y, sy: WELL.y + .55, mk: () => well3(st) }); }
-  for (const k in S.bld) { const b = S.bld[k], q = plotPos(k), rt = realT(b), B0 = BLD[rt], f = BM3[rt]; if (!q || !f || !B0) continue; const lv = Math.min(b.lvl, LV3[rt] ? 3 : 2), st = bldSt(b), low = rt === 'pit' || rt === 'tar', ru = b.ruin ? 1 : 0;   // стройка снимается как будущая постройка
+  for (const k in S.bld) { const b = S.bld[k], q = plotPos(k), rt = realT(b), B0 = BLD[rt], f = BM3[rt]; if (!q || !f || !B0 || bldHidden(k)) continue; const lv = Math.min(b.lvl, LV3[rt] ? 3 : 2), st = bldSt(b), low = rt === 'pit' || rt === 'tar', ru = b.ruin ? 1 : 0;   // стройка снимается как будущая постройка
     it.push({ id: 'B' + k, k: 'B|' + rt + '|' + lv + '|' + st + (ru ? '|x' : ''), x: q.x, y: q.y, sy: B0.soft ? q.y - B0.d / 2 : low ? q.y - .5 : q.y + (B0.d ? B0.d / 2 - .06 : .22), mk: () => ru ? char3(f(lv, st)) : f(lv, st), b, flat: !!B0.soft || !B0.w }); }
   m3Ring(it, RF, NS, S.fence, S.wall, S.tower, FENCE_MAX, '', gateOpen());
   if (ring2()) m3Ring(it, R2, N2, S.fence2, S.wall2, null, F2MAX, 'i', gateOpen2());
@@ -12419,7 +12447,9 @@ function m3Scene(dt) {   // раз в кадр: обновить список, �
   const sig = m3Sig(); if (sig !== M3S.sig) { M3S.sig = sig; m3Build(); M3.sweep = M3.frame + 240; }
   const now = performance.now(), R = mejaR(), NEAR = R + 50, FAR = R + 60, hx = cam.x, hy = cam.y, NT = M3S.nt || (M3S.nt = new Map());   /* снимки дальнего отпускаются (m3Away), на подходе снимаются заранее */
   const dh = Math.hypot(hx, hy);   /* посёлок — одним куском: по расстоянию до середины дома; что вне межи (Древо) — по своему */
-  for (const it of M3S.items) { const d = Math.hypot(it.x, it.y) <= R + 6 ? dh : Math.hypot(it.x - hx, it.y - hy), gk = it.job ? it.jk : it.k; if (d < FAR) NT.set(gk, now);
+  const hp = hjP();
+  for (const it of M3S.items) { if (it.ph && hp < it.ph[0] - .03) continue;   /* часть Цитадели снимается, когда до неё дошла стройка */
+    const d = Math.hypot(it.x, it.y) <= R + 6 ? dh : Math.hypot(it.x - hx, it.y - hy), gk = it.job ? it.jk : it.k; if (d < FAR) NT.set(gk, now);
     const has = M3.cache.has(gk); if (d >= NEAR && !has) continue;   /* далеко и не снято — не снимать; между NEAR и FAR — снятое держать */ if (d >= FAR) continue;
     if (it.job) { m3Need(it.jk, it.job); const s = M3.cache.get(it.k); if (s) s.t = M3.frame; } else { const mk = it.mk; m3Need(it.k, () => m3Shoot(mk())); } }
   m3Away(now, hx, hy, R);
@@ -12436,8 +12466,9 @@ function m3Shadows() {   // тени построек и стен
   if (FIRES.length) { for (const it of M3S.items) { if (it.wedge || it.shOnly || it.gate || it.flat || !inView(it.x, it.y, 160)) continue; const s = m3Spr(it); if (!s || !s.cv) continue;   // ночью у огня: тень от пламени, по форме коробки
       const m = .08, c = consOf(it), gp = c && !c.kind ? clamp((simTime - c.t0) / c.T, 0, 1) : 1; fireBoxShadow(it.x - s.ox / s.S + m, it.y - s.oy / s.S + KZ * s.hgt + m, it.x + (s.w - s.ox) / s.S - m, it.y + (s.h - s.oy) / s.S - m, s.hgt * gp * (it.house ? .8 : 1)); }
     fireShadowsFlush(); }
+  { const oa = hjOldA() > 0; if (oa !== M3S.hjo) { M3S.hjo = oa; M3S.shv++; } }   /* старый дом ушёл — его тень из слоя убрать */
   for (const it of M3S.items) { const c = consOf(it); if (!c || c.kind) continue; const s = m3Spr(it), q = s && s.sh; if (!q || !q.cv) continue;   // строится: тень растёт вместе со стенами
-    const p = clamp((simTime - c.t0) / c.T, 0, 1), f = .3 + .7 * p, k0 = TS / q.S, X0 = sx(it.x) - q.ox * k0, Y0 = sy(it.y) - q.oy * k0, w0 = q.w * k0, h0 = q.h * k0; cx.globalAlpha = .42 * SUN.k * (.4 + .6 * p); cx.drawImage(q.cv, X0 + w0 * (1 - f) / 2, Y0 + h0 * (1 - f) / 2, w0 * f, h0 * f); cx.globalAlpha = 1; }   // растёт на своём месте, от середины самой тени (у пролётов стены точка привязки — центр двора, раньше тень «летела» оттуда)
+    const p = consP(it, c); if (it.ph && p <= 0) continue; const f = .3 + .7 * p, k0 = TS / q.S, X0 = sx(it.x) - q.ox * k0, Y0 = sy(it.y) - q.oy * k0, w0 = q.w * k0, h0 = q.h * k0; cx.globalAlpha = .42 * SUN.k * (.4 + .6 * p); cx.drawImage(q.cv, X0 + w0 * (1 - f) / 2, Y0 + h0 * (1 - f) / 2, w0 * f, h0 * f); cx.globalAlpha = 1; }   // растёт на своём месте, от середины самой тени (у пролётов стены точка привязки — центр двора, раньше тень «летела» оттуда)
 }
 function m3Visible(list) {   // добавить в общий список по глубине всё, что в кадре
   for (const it of M3S.items) { if (it.shOnly) continue; const s = m3Spr(it); if (!s || !s.cv) continue; const k = TS / s.S, X0 = sx(it.x) - s.ox * k, Y0 = sy(it.y) - s.oy * k; if (X0 > W || Y0 > H || X0 + s.w * k < 0 || Y0 + s.h * k < 0) continue; list.push({ m3: it, sp: s, y: it.sy, X0, Y0, k }); }
@@ -12447,13 +12478,14 @@ function m3DrawItem(e) {
   if ((it.house || it.bell) && M3S.inside) ta = .13;
   else if (!it.flat) { const m = TS * .12; for (const q of M3S.ents) if (q[2] < it.sy && q[0] > X0 + m && q[0] < X0 + w - m && q[1] > Y0 + m && q[1] < Y0 + h - (it.wedge ? TS * .3 : TS * .7)) { ta = Math.min(ta, q[3] ? .34 : .55); if (q[3]) break; } }
   let al = M3S.al[it.id]; al = al === undefined ? ta : al + (ta - al) * Math.min(1, M3S.dt * 9 + .02); if (Math.abs(al - ta) < .01) al = ta; M3S.al[it.id] = al;
+  if (S.hj && !it.hnew && (it.house || it.bell)) { const f = hjOldA(); if (f <= 0) return; al *= f; }   /* старый дом уходит, когда у нового встаёт крыша; Кремль — когда начинается главный корпус Цитадели */
   if (consOf(it)) consDraw(it, s, X0, Y0, w, h, al); else { if (al < 1) cx.globalAlpha = al; cx.drawImage(wearCv(it, s, sootCv(it, s)), X0, Y0, w, h); m3Relight(it, s, al, 1); }   // строится — в лесах; после пожара — в копоти
-  if (it.b && CONSF[it.id.slice(1)] !== undefined) bldFlag(it, s, X0, Y0, w, h);
+  if ((it.b && CONSF[it.id.slice(1)] !== undefined) || (it.house && !it.hnew && CONSF.house !== undefined)) bldFlag(it, s, X0, Y0, w, h);
   const lit = it.b && it.b.type[0] === '~' ? 0 : it.b && (it.b.type === 'fire' || it.b.type === 'beacon') ? (it.b.lit && S.t >= EVENING ? 1 : 0) : clamp(M3S.night / .5, 0, 1);   // на стройке окна не горят
   if (s.gl && lit > .03) { const q = s.gl, kk = TS / q.S; cx.globalAlpha = al * lit; cx.drawImage(q.cv, sx(it.x) - q.ox * kk, sy(it.y) - q.oy * kk, q.w * kk, q.h * kk); if (lit > .25 && s.lp) for (const p of s.lp) M3S.lights.push([it.x + p[0], it.y + p[1], p[2] > 1 ? 2.4 : p[2] === 1 ? 1.6 : .85]); }
   cx.globalAlpha = 1;
   const u = s.ud || {}, g = M3S.dt;
-  if (it.house) {
+  if (it.house && !it.hnew) {
     if (!hutOpen()) { const dX = sx(0), dY = sy(HUT) - TS * .6, kk = TS; cx.strokeStyle = `rgba(130,205,255,${.6 + .3 * Math.sin(simTime * 3)})`; cx.lineWidth = 1.8; cx.beginPath(); cx.moveTo(dX - kk * .34, dY); cx.lineTo(dX - kk * .13, dY - kk * .12); cx.lineTo(dX, dY + kk * .05); cx.lineTo(dX + kk * .17, dY - kk * .1); cx.lineTo(dX + kk * .34, dY); cx.stroke(); }
     if (S.t < EVENING + 30 && hutOpen() && S.heart <= 2) { const bx2 = sx(.75), by = sy(HUT + .12) + Math.sin(simTime * 2) * 1.2; cx.fillStyle = '#5a4a30'; ell(bx2, by + 2, TS * .18, TS * .08); cx.fill(); cx.fillStyle = '#7d7f82'; ell(bx2, by, TS * .12, TS * .07); cx.fill(); cx.beginPath(); cx.moveTo(bx2 + TS * .1, by); cx.lineTo(bx2 + TS * .22, by - TS * .05); cx.lineTo(bx2 + TS * .17, by); cx.lineTo(bx2 + TS * .22, by + TS * .05); cx.fill(); }
     if (S.lit && u.smoke && Math.random() < g * 7) { const p = u.smoke[0]; parts.push({ x: p[0], y: p[1], vx: rnd(.1, .3), vy: -rnd(.3, .6), life: 2.5, max: 2.5, col: 'rgba(160,160,165,.45)', size: .2, g: 0, smoke: 1 }); }
