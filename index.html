@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.96</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.97</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -935,6 +935,25 @@ const citLvl = () => { try { return (S.heart || 1) >= 11; } catch (e) { return f
 // ---- Цитадель (дом ур. 11, CITADEL_PLAN.md): квадрат 26×26 с двором 10×10, ров вплотную к стенам (квадрат со скруглёнными углами), мост и барбакан на юге ----
 const CITG = { H: 13, C: 5, T: 12.5, MS: 18.9, MR: 6.4, GW: 1.3, FT: { x0: -3, x1: 3, y0: -16, y1: -10 }, LST: { x0: -2.6, x1: 2.6, y0: -15.8, y1: -13 } };
 const isCit = () => (S.heart || 1) >= 11;
+// 10.97: у Цитадели западный кусок кольца стены идёт не по кругу, а прямо вдоль восточного берега реки (хорда x = −WCX); там же — речные ворота (WGS).
+// nr — «радиус по стене»: вне западного сектора это обычное расстояние до середины; на хорде он равен RF. wk(a) — во сколько раз стена ближе круга по лучу a.
+const WCX = 29.6, nr = (x, y) => { const r = Math.hypot(x, y); return x < 0 && isCit() ? Math.max(r, -x * RF / WCX) : r; }, wk = a => { const c = Math.cos(a); return c < 0 && isCit() ? Math.min(1, WCX / (-c * RF)) : 1; };
+const WGS = () => isCit() ? Math.floor(NS / 4) : -1, wSec = i => wk(slotAng(i)) < .999;   // речные ворота — пролёт на западе (чуть южнее середины, над бродом); пролёты на хорде
+// речные ворота: воротная башня в стене (x −29,6…−33,4), подъёмный мост, каменный мост на трёх быках, предмостье на западном берегу. Проезд — полоса |y − RVD.y| < 1,3:
+// там земля «сухая» (bioAt), герой и твари идут по настилу на высоте RVY_H (liftAt), по бокам — перила и стены башен (solids)
+const RVY_H = 1.05, RVD = { k: '', on: 0, y: 0, b: 0 };
+function rvSync() { const k = (S.heart || 1) + '|' + NS + '|' + (S.zone || ''); if (RVD.k === k) return RVD; RVD.k = k; RVD.on = 0; if (isCit()) { RVD.y = -WCX * Math.tan(slotAng(WGS())); const i = Math.floor(-27) + OFF, j = Math.floor(RVD.y) + OFF; RVD.b = BIO[j * NB + i] || B.PUST; RVD.on = 1; } return RVD; }
+function rvLift(x, y) {   // высота настила: в башне — пандус от земли, мост и предмостье — ровно, за предмостьем — ступени вниз
+  if (!RVD.on || x > -30.6 || x < -47.2 || Math.abs(y - RVD.y) > 1.3) return 0;
+  return x > -32.4 ? RVY_H * (-30.6 - x) / 1.8 : x > -45.0 ? RVY_H : RVY_H * (x + 47.2) / 2.2; }
+function rvSolids(o) {   // стены воротной башни и предмостья, перила моста, водяная башня, канал ко рву (кроме мостика)
+  const y = RVD.y, P = (x0, x1, y0, y1) => o.push({ x0, x1, y0, y1, k: 'rv' });
+  for (const s of [-1, 1]) { const a = y + s * 1.05, b = y + s * 2.3; P(-33.45, -30.5, Math.min(a, b), Math.max(a, b));   // воротная башня
+    const c = y + s * 1.08, d = y + s * 1.45; P(-42.2, -33.45, Math.min(c, d), Math.max(c, d));   // перила подъёмного и каменного моста
+    const e = y + s * .95, f = y + s * 3.0; P(-45.3, -42.2, Math.min(e, f), Math.max(e, f)); }   // предмостье с башенками
+  P(-34.1, -30.5, y - 6.8, y - 2.4);   // водяная башня над устьем канала
+  const cy = y - 5.3; P(-28.45, -26.45, cy - 1.15, cy + 1.15); P(-24.55, -18.8, cy - 1.15, cy + 1.15);   // канал: перейти — по горбатому мостику
+}
 function citFootD(x, y) {   // расстояние до тела цитадели (стены, угловые и надвратные башни, ворота, Огненная башня); внутри — отрицательное
   const box = (x0, y0, x1, y1) => { const dx = Math.max(x0 - x, 0, x - x1), dy = Math.max(y0 - y, 0, y - y1); return dx || dy ? Math.hypot(dx, dy) : -Math.min(x - x0, x1 - x, y - y0, y1 - y); }, G = CITG, F = G.FT;
   let m = box(-G.H - .15, -G.H - .15, G.H + .15, G.H + .15); for (const sx of [-1, 1]) for (const sy of [-1, 1]) m = Math.min(m, Math.hypot(x - sx * G.T, y - sy * G.T) - 3.32);
@@ -1049,7 +1068,7 @@ function genBiome(x, y) {
   return b;
 }
 const BIO = new Uint8Array(NB * NB);
-const bioAt = (x, y) => { const i = Math.floor(x) + OFF, j = Math.floor(y) + OFF; if (i < 0 || j < 0 || i >= NB || j >= NB) return 0; return BIO[j * NB + i]; };
+const bioAt = (x, y) => { if (x < -30.4 && x > -47.2 && RVD.on && Math.abs(y - RVD.y) < 1.3) return RVD.b;   /* настил речного моста */ const i = Math.floor(x) + OFF, j = Math.floor(y) + OFF; if (i < 0 || j < 0 || i >= NB || j >= NB) return 0; return BIO[j * NB + i]; };
 const GR = 4; const gcv = document.createElement('canvas'); gcv.width = NB * GR; gcv.height = NB * GR; const gctx = gcv.getContext('2d');
 const MK = document.createElement('canvas'); MK.width = NB * GR; MK.height = NB * GR;   // где суша: зерно земли не ложится на воду
 const fogCv = document.createElement('canvas'); fogCv.width = 100; fogCv.height = 100; const fctx = fogCv.getContext('2d');
@@ -1442,7 +1461,7 @@ function bsSites() {   /* стройки, где нужны руки: участ
   for (const k in S.bld) { const b = S.bld[k]; if (!b.job) continue; const q = plotPos(k), B0 = BLD[realT(b)] || {}; if (!q) continue; const w = B0.w || 1.4, d = B0.d || 1.2;
     L.push({ k, x: q.x, y: q.y, cap: 4, sl: [{ x: q.x - w / 2 - .5, y: q.y + .15 }, { x: q.x + w / 2 + .5, y: q.y + .15 }, { x: q.x - w * .28, y: q.y + d / 2 + .5 }, { x: q.x + w * .28, y: q.y + d / 2 + .5 }] }); }
   if (S.hj) { const L2 = S.hj.L, c = L2 === 11 ? 14 : HUTS[L2 - 1] + .7; L.push({ k: 'house', x: 0, y: 0, cap: 4, sl: [{ x: -c, y: .6 }, { x: c, y: .6 }, { x: -c * .45, y: c + .1 }, { x: c * .45, y: c + .1 }] }); }
-  if (S.wj) for (const key in S.wj) { const j = S.wj[key]; if (j.t < 0) continue; const tw = key[0] === 't', i = tw ? +key.slice(1) : +key, a = slotAng(i), c = Math.cos(a), sn = Math.sin(a), r = RF - 1.15;
+  if (S.wj) for (const key in S.wj) { const j = S.wj[key]; if (j.t < 0) continue; const tw = key[0] === 't', i = tw ? +key.slice(1) : +key, a = slotAng(i), c = Math.cos(a) * wk(a), sn = Math.sin(a) * wk(a), r = RF - 1.15;
     L.push({ k: 'w' + key, x: c * RF, y: sn * RF, cap: 2, sl: [{ x: c * r - sn * .55, y: sn * r + c * .55 }, { x: c * r + sn * .55, y: sn * r - c * .55 }] }); }
   return L;
 }
@@ -1460,7 +1479,7 @@ function bldUpDone(b) { const rt = realT(b), B0 = BLD[rt]; b.lvl++; delete b.soo
 // ================= стройка стен и башен: по времени, в лесах =================
 const WJT = [0, 6.3, 8.8, 11.3, 15, 12.5, 16.3, 18.8];   // работа пролёта при одном строителе, с (0,25–0,75 игрового часа): изгородь, частокол, брёвна, камень (из них 40 % — разбор брёвен), зубцы, крепость, крепостная стена
 const wjBusy = i => !!(S.wj && (S.wj[i] || S.wj['t' + i]));
-const wjPos = key => { const i = +String(key).replace(/^\D+/, ''), a = slotAng(i); return { x: Math.cos(a) * RF, y: Math.sin(a) * RF }; };
+const wjPos = key => { const i = +String(key).replace(/^\D+/, ''), a = slotAng(i); return { x: Math.cos(a) * RF * wk(a), y: Math.sin(a) * RF * wk(a) }; };
 function wallDone(i, to) { S.wall[i] = to; S.fence[i] = FENCE_MAX(i); yardV++; }
 function wallJob(i, to, delay) {   // поставить или перестроить пролёт; delay — отсрочка для «волны» по кругу
   const f = S.fence[i] > 0 ? (S.wall[i] || 1) : 0, T = window.__instantBuild ? 0 : WJT[to] * (hasJob('master') ? .6 : 1);
@@ -1577,6 +1596,7 @@ function solids() {   // стены построек и пристроек до�
       o.push({ x0: sx > 0 ? e : x - r, x1: sx > 0 ? x + r : -e, y0: y - r * .45, y1: y + r * .45, k: 'house' }, { x0: x - r * .45, x1: x + r * .45, y0: sy > 0 ? e : y - r, y1: sy > 0 ? y + r : -e, k: 'house' }); }
     for (const sx of [-1, 1]) o.push({ x0: sx > 0 ? 1.55 : -5.5, x1: sx > 0 ? 5.5 : -1.55, y0: H, y1: H + 2.6, k: 'house' });
     o.push({ x0: CITG.FT.x0 - .2, x1: CITG.FT.x1 + .2, y0: CITG.FT.y0 - .2, y1: CITG.LST.y0 - .2, k: 'house' });
+    rvSync(); rvSolids(o);
     const b0 = CITG.MS, b1 = b0 + 2.2; for (const sx of [-1, 1]) { o.push({ x0: sx > 0 ? 1.12 : -3.35, x1: sx > 0 ? 3.35 : -1.12, y0: b0, y1: b1 + .1, k: 'barb' }); o.push({ x0: sx * 2.4 - .5, x1: sx * 2.4 + .5, y0: b1 + .7, y1: b1 + 1.9, k: 'barb' }); } }
   o.push({ x0: PL.tree.x - 1.9, x1: PL.tree.x + 1.9, y0: PL.tree.y - 1.6, y1: PL.tree.y + 1.7, k: 'gtree' });   // ствол Древа-исполина
   _sol = o; _solK = key; return o;
@@ -1585,7 +1605,7 @@ function nodeBlocked() {   // кучи ресурсов, оказавшиеся 
   const key = solV + '|' + yardV + '|' + (ring2() ? 1 : 0);
   if (_nbK === key && _nb) return _nb;
   const s = new Set(), so = solids();
-  for (const n of NODES) { const r = Math.hypot(n.x, n.y); if (r > RF + 3) { if (Math.hypot(n.x - PL.tree.x, n.y - PL.tree.y) < 6.5) s.add(n.id); continue; } if ((Math.abs(r - RF) < .75 && r > 4) || (ring2() && Math.abs(r - R2) < .75)) { s.add(n.id); continue; } for (const w of so) if (n.x > w.x0 - .3 && n.x < w.x1 + .3 && n.y > w.y0 - .3 && n.y < w.y1 + .3) { s.add(n.id); break; } }
+  for (const n of NODES) { const r = nr(n.x, n.y); if (r > RF + 3) { if (Math.hypot(n.x - PL.tree.x, n.y - PL.tree.y) < 6.5) s.add(n.id); continue; } if ((Math.abs(r - RF) < .75 && r > 4) || (ring2() && Math.abs(r - R2) < .75)) { s.add(n.id); continue; } for (const w of so) if (n.x > w.x0 - .3 && n.x < w.x1 + .3 && n.y > w.y0 - .3 && n.y < w.y1 + .3) { s.add(n.id); break; } }
   _nb = s; _nbK = key; return s;
 }
 function ringResize(n) {   // пролётов стало больше: старые встают на ближние места, новые пустуют
@@ -1738,7 +1758,7 @@ function navBuild() {
     const i0 = Math.max(0, Math.ceil((w.x0 - PAD) / c + half - .5)), i1 = Math.min(n - 1, Math.floor((w.x1 + PAD) / c + half - .5)), j0 = Math.max(0, Math.ceil((w.y0 - PAD) / c + half - .5)), j1 = Math.min(n - 1, Math.floor((w.y1 + PAD) / c + half - .5));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) base[j * n + i] = 1; }
   const band = (Rr, sl, add) => { const lo = Math.max(0, Math.floor((-Rr - 1) / c + half)), hi = Math.min(n - 1, Math.ceil((Rr + 1) / c + half));
-    for (let j = lo; j <= hi; j++) for (let i = lo; i <= hi; i++) { const x = (i - half + .5) * c, y = (j - half + .5) * c, r = Math.hypot(x, y); if (Math.abs(r - Rr) > .72) continue; const q = sl(x, y); if ((add ? q === GATESLOT : isGateO(q)) && gateLane(q, x, y, Rr, GATEW - .34)) continue; ring[j * n + i] = add + q + 1; } };
+    for (let j = lo; j <= hi; j++) for (let i = lo; i <= hi; i++) { const x = (i - half + .5) * c, y = (j - half + .5) * c, r = Rr === RF ? nr(x, y) : Math.hypot(x, y); if (Math.abs(r - Rr) > .72) continue; const q = sl(x, y); if ((add ? q === GATESLOT : isGateO(q)) && gateLane(q, x, y, Rr, GATEW - .34)) continue; ring[j * n + i] = add + q + 1; } };
   band(RF, slotOf, 0); if (ring2()) band(R2, slot2, 100);
   NAV.n = n; NAV.half = half; NAV.base = base; NAV.ring = ring; NAV.key = key; NAV.builds++;
 }
@@ -1799,7 +1819,7 @@ function navTo(e, tx, ty, o) {   // куда шагнуть, чтобы дойт
   st.i = i; return i >= p.length - 1 ? (Math.hypot(e.x - gx, e.y - gy) < .3 ? [tx, ty] : [gx, gy]) : [cx(p[i]), cy(p[i])];
 }
 function navFoeT(a, E) {   // тварь за целой стеной — встать у стены напротив неё, а не бежать к ней через ворота
-  const ra = Math.hypot(a.x, a.y), re = Math.hypot(E.x, E.y) || 1, rs = [[RF, slotOf, S.fence]]; if (ring2()) rs.push([R2, slot2, S.fence2]); rs.sort((p, q) => Math.abs(p[0] - ra) - Math.abs(q[0] - ra));
+  const ra = nr(a.x, a.y), re = nr(E.x, E.y) || 1, rs = [[RF, slotOf, S.fence]]; if (ring2()) rs.push([R2, slot2, S.fence2]); rs.sort((p, q) => Math.abs(p[0] - ra) - Math.abs(q[0] - ra));
   for (const [R, sl, F] of rs) if (ra < R && re > R) { const px = E.x * R / re, py = E.y * R / re, i = sl(px, py); if (F[i] > 0 && !((F === S.fence ? isGateO(i) : i === GATESLOT) && gateLane(i, px, py, R, GATEW - .35))) { if (F === S.fence && wideSpan(i)) { const gy = northGate() && E.y < 0 ? -(RF - 1.8) : RF - 1.8; return { x: 0, y: gy }; }   /* за широкой стеной врага не достать — ждать у ближних ворот */ const k = (R - .65) / re; return { x: E.x * k, y: E.y * k }; } }
   return E;
 }
@@ -2432,19 +2452,19 @@ function unstuckHero() {   /* 10.93: «Застрял? Перенести к д�
 }
 function freeSpot(p) { for (const w of solids()) if (p.x > w.x0 - .45 && p.x < w.x1 + .45 && p.y > w.y0 - .45 && p.y < w.y1 + .45) return { x: p.x, y: w.y1 + .65 }; return p; }
 const northGate = () => { const i = NS >> 1; return i !== GATESLOT && S.fence[i] > 0 && (S.wall[i] || 1) >= 3 && !S.tower[i] && !(S.wj && S.wj[i]); };   // северные ворота: бревенчатый (и выше) пролёт напротив южных, без вышки
-const isGateO = i => i === GATESLOT || (i === (NS >> 1) && northGate());   // ворота внешней стены
-const gateLane = (i, x, y, R, w) => Math.abs(Math.atan2(x, i === GATESLOT ? y : -y)) * R < w;   // точка в проезде ворот
+const isGateO = i => i === GATESLOT || i === WGS() || (i === (NS >> 1) && northGate());   // ворота внешней стены
+const gateLane = (i, x, y, R, w) => { const A = slotAng(i); let d = Math.atan2(y, x) - A; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d) * R * (R === RF ? wk(A) : 1) < w; };   // точка в проезде ворот
 const wideSpan = i => S.fence[i] > 0 && (S.wall[i] || 1) >= 6 && !isGateO(i);   // широкая каменная стена (ворота — не в счёт)
 const bigW = (m, sp) => !!(sp.apex || sp.leader || m.boss || m.wv === 'ram' || (sp.rad || .3) >= .7 || m.kind === 'golem' || m.kind === 'ogre' || m.kind === 'giant');   // кому широкая стена по зубам
 function wideCut(ax, ay, bx, by) {   // между двумя точками — целый пролёт широкой стены: через него не бьют
-  if (S.zone !== 'pocket' || !S.wall) return false; const ra = Math.hypot(ax, ay), rb = Math.hypot(bx, by); if ((ra - RF) * (rb - RF) >= 0) return false; const u = (RF - ra) / (rb - ra || 1), px = ax + (bx - ax) * u, py = ay + (by - ay) * u; return wideSpan(slotOf(px, py)); }
+  if (S.zone !== 'pocket' || !S.wall) return false; const ra = nr(ax, ay), rb = nr(bx, by); if ((ra - RF) * (rb - RF) >= 0) return false; const u = (RF - ra) / (rb - ra || 1), px = ax + (bx - ax) * u, py = ay + (by - ay) * u; return wideSpan(slotOf(px, py)); }
 function wallGo(m) {   // широкую стену не взять — тварь идёт к ближним воротам, пролому или пролёту послабее
   let best = -1, bd = 1e9; const a0 = Math.atan2(m.y, m.x);
   for (let i = 0; i < NS; i++) { if (wideSpan(i)) continue; let d = Math.abs(slotAng(i) - a0) % TAU; if (d > Math.PI) d = TAU - d; if (!(S.fence[i] > 0)) d -= .3; if (d < bd) { bd = d; best = i; } }
-  if (best < 0) return; const A = slotAng(best); m.wgo = { i: best, ox: Math.cos(A) * (RF + 1.7), oy: Math.sin(A) * (RF + 1.7), ix: Math.cos(A) * (RF - 1.4), iy: Math.sin(A) * (RF - 1.4), near: 0, t: 45 }; }
+  if (best < 0) return; const A = slotAng(best); m.wgo = { i: best, ox: Math.cos(A) * (RF + 1.7) * wk(A), oy: Math.sin(A) * (RF + 1.7) * wk(A), ix: Math.cos(A) * (RF - 1.4) * wk(A), iy: Math.sin(A) * (RF - 1.4) * wk(A), near: 0, t: 45 }; }
 const HW_H = 2.25, hwOk = i => S.fence[i] > 0 && (S.wall[i] || 1) >= 6;   // по широкой стене (и над её воротами) можно ходить
-function hwUp() { const h = S.hero, a = Math.atan2(h.y, h.x); if (S.zone !== 'pocket' || !hwOk(slotOf(h.x, h.y))) return; h.x = Math.cos(a) * RF; h.y = Math.sin(a) * RF; S.hw = 1; HV.x = HV.y = 0; AG.on && agOff(''); toast('[Ты на стене. Спуститься — кнопкой действия]'); burst(h.x, h.y, '#b8b0a0', 8, 1.4, .07, .4); }
-function hwDown(fall) { const h = S.hero, a = Math.atan2(h.y, h.x); S.hw = 0; h.x = Math.cos(a) * (RF - 1.5); h.y = Math.sin(a) * (RF - 1.5); HV.x = HV.y = 0; if (fall) { toast('[Стена под ногами рухнула]'); hurt(8, null); shake = Math.max(shake, .5); } }
+function hwUp() { const h = S.hero, a = Math.atan2(h.y, h.x); if (S.zone !== 'pocket' || !hwOk(slotOf(h.x, h.y))) return; h.x = Math.cos(a) * RF * wk(a); h.y = Math.sin(a) * RF * wk(a); S.hw = 1; HV.x = HV.y = 0; AG.on && agOff(''); toast('[Ты на стене. Спуститься — кнопкой действия]'); burst(h.x, h.y, '#b8b0a0', 8, 1.4, .07, .4); }
+function hwDown(fall) { const h = S.hero, a = Math.atan2(h.y, h.x); S.hw = 0; h.x = Math.cos(a) * (RF - 1.5) * wk(a); h.y = Math.sin(a) * (RF - 1.5) * wk(a); HV.x = HV.y = 0; if (fall) { toast('[Стена под ногами рухнула]'); hurt(8, null); shake = Math.max(shake, .5); } }
 function hfMove(g) {   // площадка Огненной башни: между зубцами и чашей
   const h = S.hero; h.x = clamp(h.x + HV.x * g, FTC.x - 2.35, FTC.x + 2.35); h.y = clamp(h.y + HV.y * g, FTC.y - 2.35, FTC.y + 2.35);
   const dx = h.x - FTC.x, dy = h.y - FTC.y, d = Math.hypot(dx, dy) || 1; if (d < 1.95) { h.x = FTC.x + dx / d * 1.95; h.y = FTC.y + dy / d * 1.95; } }
@@ -2457,14 +2477,14 @@ function gfireDusk() {   // вечер: Великий огонь берёт 3 �
   if (!isCit() || !S.gfire || S.gfireN === S.day) return; if ((S.inv.wood || 0) >= 3) { S.inv.wood -= 3; S.gfireN = S.day; } else if (S.gfireW !== S.day) { S.gfireW = S.day; think('gfirew' + S.day, 'Великому огню нечем гореть. В запасе нет трёх поленьев.', true); } }
 function hwMove(g) {   // по верху стены: только вдоль неё
   const h = S.hero, a = Math.atan2(h.y, h.x); if (!hwOk(slotOf(h.x, h.y))) { hwDown(1); return; }
-  const v = -HV.x * Math.sin(a) + HV.y * Math.cos(a); let na = a + v * g / RF; if (!hwOk(slotOf(Math.cos(na) * RF, Math.sin(na) * RF))) na = a; h.x = Math.cos(na) * RF; h.y = Math.sin(na) * RF; }
+  const v = -HV.x * Math.sin(a) + HV.y * Math.cos(a); let na = a + v * g / RF; if (!hwOk(slotOf(Math.cos(na) * RF * wk(na), Math.sin(na) * RF * wk(na)))) na = a; h.x = Math.cos(na) * RF * wk(na); h.y = Math.sin(na) * RF * wk(na); }
 const GATEW = 1.25;   // полуширина проезда ворот, в клетках
 const slotAng = i => Math.PI / 2 + i * TAU / NS;
 function slotOf(x, y) { let a = Math.atan2(y, x) - Math.PI / 2; a = ((a % TAU) + TAU) % TAU; return Math.round(a / (TAU / NS)) % NS; }
 const FENCE_MAX = i => { const b = [24, 24, 48, 120, 240, 360, 600, 900][(S.wall && S.wall[i]) || 1] * ecoK().brace * (S.tower && S.tower[i] ? 1.25 : 1) * treasK() * (decreeOn('wall') ? 1.25 : 1);   // пролёт с башней на четверть прочнее
-  return Math.round(i === GATESLOT || (i === (NS >> 1) && (S.wall[i] || 1) >= 3 && !S.tower[i]) ? (b * [1, 1, 1.5, 2][gateTier()] + 12) * (S.bp && S.bp.hinge ? 1.33 : 1) : b); };
+  return Math.round(i === GATESLOT || i === WGS() || (i === (NS >> 1) && (S.wall[i] || 1) >= 3 && !S.tower[i]) ? (b * [1, 1, 1.5, 2][gateTier()] + 12) * (S.bp && S.bp.hinge ? 1.33 : 1) : b); };
 function fenceBlock(ox, oy, e, hero) {
-  const r0 = Math.hypot(ox, oy), r1 = Math.hypot(e.x, e.y);
+  const r0 = nr(ox, oy), r1 = nr(e.x, e.y);
   if ((r0 - RF) * (r1 - RF) <= 0 || Math.abs(r1 - RF) < .86) {
     const i = slotOf(e.x, e.y), hw = (S.wall[i] || 1) >= 6 && !isGateO(i) ? .85 : (S.wall[i] || 1) >= 4 ? .42 : (S.wall[i] || 1) >= 2 ? .33 : .26;
     if (S.fence[i] > 0 && ((r0 - RF) * (r1 - RF) <= 0 || Math.abs(r1 - RF) < hw - .01) && !(hero && isGateO(i) && gateLane(i, e.x, e.y, RF, GATEW))) { const side = r0 < RF ? RF - hw : RF + hw, rr = r1 || 1; e.x = e.x / rr * side; e.y = e.y / rr * side; return i; }
@@ -2483,18 +2503,18 @@ function fenceBlock2(ox, oy, e, hero) {
 }
 const MOAT0 = 1, MOAT1 = 1.8, MOATC = { wood: 3, stone: 2 };   // ров: полоса перед внешней стеной, с дома ур. 6
 const MOATW = [0, .8, 2.4], MOATC2 = { wood: 6, stone: 6 }, BRG_HP = 80;   // ширина рва по уровням: обычный и широкий (втрое шире); мост у ворот
-const moatLv = i => (S.moat && S.moat[i]) || 0;
+const moatLv = i => (S.moat && !wSec(i) && S.moat[i]) || 0;   // 10.97: у Цитадели на западе вместо рва — река
 const moatWide = () => !!S.moat && S.moat.some(v => v === 2);
 const fdOff = () => moatWide() ? 2 : 0;   // широкий ров отодвигает кольца укреплений
 function brgGet(i) { if (!isGateO(i) || !moatLv(i)) return null; const B = S.brg || (S.brg = {}), k = i === GATESLOT ? 's' : 'n'; if (!B[k]) B[k] = { t: 1, hp: BRG_HP }; return B[k]; }   // мост у ворот: деревянный ставится сам, вместе со рвом
 const brgOk = i => { const b = brgGet(i); return !!b && (b.t === 2 || b.hp > 0); };
 function moatAt(x, y) {   // уровень рва в точке (0 — суша или целый мост)
-  if (S.zone !== 'pocket' || !S.moat) return 0; const rm = Math.hypot(x, y) - RF; if (rm <= MOAT0 || rm >= MOAT0 + MOATW[2]) return 0;
+  if (S.zone !== 'pocket' || !S.moat) return 0; const rm = nr(x, y) - RF; if (rm <= MOAT0 || rm >= MOAT0 + MOATW[2]) return 0;
   const i = slotOf(x, y), L = moatLv(i); if (!L || rm >= MOAT0 + MOATW[L]) return 0; if (isGateO(i) && gateLane(i, x, y, RF + 1, 1.1) && brgOk(i)) return 0; return L; }
 const moatSlow = e => { const L = moatAt(e.x, e.y); return L === 2 ? .25 : L ? .5 : 1; };   // свои во рву не вязнут, но идут медленно
 const fiery = sp => !!sp.fire || /Тлеющ/.test((sp.troph || [''])[0]);
 function brgCross(m, sp, rad) {   // крупные ломают деревянный мост, огненные жгут
-  if (m.brgT > 0 || !S.moat) return; const rm = Math.hypot(m.x, m.y) - RF; if (rm <= MOAT0 || rm >= MOAT0 + MOATW[2]) return; const i = slotOf(m.x, m.y), L = moatLv(i); if (!L || rm >= MOAT0 + MOATW[L] || !isGateO(i) || !gateLane(i, m.x, m.y, RF + 1, 1.1)) return;
+  if (m.brgT > 0 || !S.moat) return; const rm = nr(m.x, m.y) - RF; if (rm <= MOAT0 || rm >= MOAT0 + MOATW[2]) return; const i = slotOf(m.x, m.y), L = moatLv(i); if (!L || rm >= MOAT0 + MOATW[L] || !isGateO(i) || !gateLane(i, m.x, m.y, RF + 1, 1.1)) return;
   const b = brgGet(i); if (!b || b.t !== 1 || b.hp <= 0) return; const big = sp.apex || sp.leader || rad >= .5 || m.boss, fr = fiery(sp); if (!big && !fr) return;
   m.brgT = 5; b.hp = Math.max(0, b.hp - (fr ? 40 : 20)); burst(m.x, m.y, fr ? '#ff9a3a' : '#8a6a40', 10, 1.8, .08, .5); if (b.hp <= 0) { toast(`[${i === GATESLOT ? 'Южный' : 'Северный'} мост ${fr ? 'сгорел' : 'сломан'} — теперь там вброд]`); shake = Math.max(shake, .4); } }
 const isWater = (x, y) => S.zone === 'pocket' && bioAt(x, y) === B.WATER;
@@ -2605,7 +2625,7 @@ function makeGiant() {
 function spawnGusAround(mut) {
   const h = S.hero, nn = S.nights + 1;
   for (let k = 0; k < 10; k++) {
-    const nb = nightBearing(), a = nb + (Math.random() - .5) * (1 + k * .5), d = 17 + Math.random() * 8; let x = h.x + Math.cos(a) * d, y = h.y + Math.sin(a) * d; { const rr = Math.hypot(x, y); if (rr < RF + 5) { const k2 = (RF + 6 + Math.random() * 6) / (rr || 1); x *= k2; y *= k2; } }   // не внутри стен
+    const nb = nightBearing(), a = nb + (Math.random() - .5) * (1 + k * .5), d = 17 + Math.random() * 8; let x = h.x + Math.cos(a) * d, y = h.y + Math.sin(a) * d; { const rr = nr(x, y); if (rr < RF + 5) { const k2 = (RF + 6 + Math.random() * 6) / (rr || 1); x *= k2; y *= k2; } }   // не внутри стен
     if (blocked(x, y, .3) || isWater(x, y)) continue;
     if (S.lit && Math.hypot(x - HEARTH.x, y - HEARTH.y) < fireR() + 1) continue;
     const gm = makeMon(nn >= 4 && Math.random() < .35 ? 'adult' : 'gus', x, y, 0, mut); gm.ev = { id: 'g' + Math.floor(S.t / 30), a: nb, txt: 'гусеницы' }; if (!gusDelay(gm)) mons.push(gm); return;
@@ -2936,11 +2956,11 @@ function monStep(m, g) {
     }
   }
   if (m.viaB && m.via && m.torch && m.st !== 'wind') { m.raid = 1; toward(m.via.x, m.via.y, sp.spd || 3); }   // поджигатель за стеной идёт жечь, а не драться
-  if (m.wgo) { const w = m.wgo; w.t -= g; if (w.t <= 0 || Math.hypot(m.x, m.y) < RF - .7 || wideSpan(w.i) || S.zone !== 'pocket') m.wgo = null; else if (m.st !== 'wind') { if (!w.near && Math.hypot(m.x - w.ox, m.y - w.oy) < 1.3) w.near = 1; toward(w.near ? w.ix : w.ox, w.near ? w.iy : w.oy, sp.spd || 3); } }   // обход широкой стены: к воротам или пролому
+  if (m.wgo) { const w = m.wgo; w.t -= g; if (w.t <= 0 || nr(m.x, m.y) < RF - .7 || wideSpan(w.i) || S.zone !== 'pocket') m.wgo = null; else if (m.st !== 'wind') { if (!w.near && Math.hypot(m.x - w.ox, m.y - w.oy) < 1.3) w.near = 1; toward(w.near ? w.ix : w.ox, w.near ? w.iy : w.oy, sp.spd || 3); } }   // обход широкой стены: к воротам или пролому
   if (S.zone === 'pocket' && inMeja(m.x, m.y)) { const k = S.stage >= 4 ? .48 : .6; vx *= k; vy *= k; } // Право порога, Твердь
   if (S.zone === 'pocket' && isWater(m.x, m.y) && sp.ai !== 'water' && sp.ai !== 'ambush' && !m.air) { vx *= .55; vy *= .55; }
   if (m.slowK < 1) { vx *= m.slowK; vy *= m.slowK; }
-  if (m.vcap) { if (Math.hypot(m.x, m.y) < RF + 6 || m.hit > 0) m.vcap = 0; else { const v = Math.hypot(vx, vy); if (v > m.vcap) { vx *= m.vcap / v; vy *= m.vcap / v; } } }   // вал идёт толпой
+  if (m.vcap) { if (nr(m.x, m.y) < RF + 6 || m.hit > 0) m.vcap = 0; else { const v = nr(vx, vy); if (v > m.vcap) { vx *= m.vcap / v; vy *= m.vcap / v; } } }   // вал идёт толпой
   if (S.zone === 'pocket' && !m.air && (vx || vy)) [vx, vy] = steer(m, vx, vy, Math.min(rad, .45), { hut: !m.raid && !inHut(T.x, T.y) });
   const ox = m.x, oy = m.y, wvx = vx, wvy = vy;
   { const kx = 1 - Math.exp(-g * 16), px = m.vx || 0, py = m.vy || 0; vx = px + (wvx - px) * kx; vy = py + (wvy - py) * kx; if (!wvx && !wvy && vx * vx + vy * vy < .04) vx = vy = 0; m.vx = vx; m.vy = vy; }   // разгон и остановка
@@ -2973,12 +2993,12 @@ function lerpAng(a, b, t) { let d = ((b - a + Math.PI) % TAU + TAU) % TAU - Math
 
 // ================= автозащита: герой сам держит ограду изнутри =================
 const AD = { on: false, tgt: null, pt: 0, ret: false, lx: 0, ly: 0, st: 0, lane: 0, laneT: 0, hits: 0, said: 0 };
-const adAvail = () => S.zone === 'pocket' && S.nights >= 3 && Math.hypot(S.hero.x, S.hero.y) < RF - .15;
+const adAvail = () => S.zone === 'pocket' && S.nights >= 3 && nr(S.hero.x, S.hero.y) < RF - .15;
 function adToggle() { if (AD.on) { adOff(); return; } if (!adAvail()) return; agOff(); AD.on = true; AD.tgt = null; AD.ret = false; AD.pt = 0; AD.said = 0; toast('[Автозащита: герой держит ограду сам]'); }
 function adOff(silent) { if (!AD.on) return; AD.on = false; AD.tgt = null; if (!silent) toast('[Автозащита выключена]'); }
 const adFoe = m => { const sp = SP[m.kind]; return !m.dead && sp.ai !== 'flee' && sp.ai !== 'drift' && !(m.kind === 'tino' && m.st === 'hide') && (hostile(m) || sp.ai === 'gus' || m.lh || m.ev); };
 function adStep(g) {   // возвращает, куда герою идти: [x, y] длиной до 1
-  const h = S.hero, I = S.inv; let hr = Math.hypot(h.x, h.y); const IN = RF - .45;
+  const h = S.hero, I = S.inv; let hr = nr(h.x, h.y); const IN = RF - .45;
   if (S.zone !== 'pocket' || hr > RF + .6) { adOff(); return [0, 0]; }
   if (hr > IN) { h.x *= IN / hr; h.y *= IN / hr; hr = IN; }   // за ограду — ни шагу
   const mh = maxHp();
@@ -2986,7 +3006,7 @@ function adStep(g) {   // возвращает, куда герою идти: [x
   else if (AD.ret && h.hp > mh * .6) AD.ret = false;
   const wp = curW(), sk = hsk(), ranged = wp.ranged && sk.s > 0, ha = Math.atan2(h.y, h.x);
   AD.pt -= g; if (AD.pt <= 0 || (AD.tgt && AD.tgt.dead)) { AD.pt = .3; let best = null, bs = 1e9;
-    for (const m of mons) { if (!adFoe(m) || (m.air && !ranged)) continue; const mr = Math.hypot(m.x, m.y); if (mr > RF + 11) continue; const d = Math.hypot(m.x - h.x, m.y - h.y);
+    for (const m of mons) { if (!adFoe(m) || (m.air && !ranged)) continue; const mr = nr(m.x, m.y); if (mr > RF + 11) continue; const d = Math.hypot(m.x - h.x, m.y - h.y);
       let da = Math.atan2(m.y, m.x) - ha; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da))); const sc = mr < RF - .2 ? -100 + d : (mr - RF) + da * RF * .4; if (sc < bs) { bs = sc; best = m; } }
     AD.tgt = best; }
   const t = AD.ret ? null : AD.tgt; let gx = 0, gy = 2.75, stopR = .45;   // без дела и при отходе — у двери хибары, у огня
@@ -3281,7 +3301,7 @@ function findAction() {
     if (Math.hypot(h.x - FTC.x, h.y - FTC.y) < 2.6) { if (!S.gfire) { const c = { wood: 10, grass: 5 }; return { label: canPay(c) ? 'Зажечь Великий огонь: 10 дерева + 5 травы' : 'Великий огонь: нужно 10 дерева и 5 травы', ok: canPay(c), dur: 2.5, fn: gfireLight }; }
       return { label: gfireOn() ? 'Великий огонь горит' : S.t >= EVENING ? 'Великий огонь: нет дров' : 'Великий огонь загорится вечером', ok: false }; }
     return { label: 'Спуститься', ok: true, dur: .3, fn: hfDown }; }
-  const rr = Math.hypot(h.x, h.y), dWall = Math.abs(rr - RF);
+  const rr = nr(h.x, h.y), dWall = Math.abs(rr - RF);
   // ближняя постройка или свободное место (расстояние — до края участка)
   let bp = null, bd = 1.15;
   for (const q of plots()) {
@@ -3301,7 +3321,7 @@ function findAction() {
     if (wjBusy(i)) return { label: 'Идёт стройка', ok: false };
     if (!S.fence[i]) {
       const cw = g ? 2 : 1;
-      if (I.wood >= cw) return { label: g ? 'Ставить калитку' : 'Ставить изгородь', ok: true, dur: 1.1, fn: () => { I.wood -= cw; wallJob(i, 1); workXp(1, 'fence', .5); burst(Math.cos(slotAng(i)) * RF, Math.sin(slotAng(i)) * RF, '#8a6a40', 10, 1.5, .08, .5); } };
+      if (I.wood >= cw) return { label: g ? 'Ставить калитку' : 'Ставить изгородь', ok: true, dur: 1.1, fn: () => { I.wood -= cw; wallJob(i, 1); workXp(1, 'fence', .5); burst(Math.cos(slotAng(i)) * RF * wk(slotAng(i)), Math.sin(slotAng(i)) * RF * wk(slotAng(i)), '#8a6a40', 10, 1.5, .08, .5); } };
       return { label: `${g ? 'Калитка' : 'Изгородь'}: ${cw} дер.`, ok: false };
     }
     if (S.fence[i] < FENCE_MAX(i) && I.wood >= 1) return { label: 'Чинить ограду', ok: true, dur: .8, fn: () => { I.wood--; S.fence[i] = FENCE_MAX(i); } };
@@ -3521,7 +3541,7 @@ function allyHurt(a, d, air) {
 }
 function allyXp(a, x) { if ((a.job === 'archer' || a.job === 'guard') && countW('barracks')) x = Math.round(x * 1.5); a.xp += x; while (a.xp >= 100 * a.lvl) { a.xp -= 100 * a.lvl; a.lvl++; const r = a.hp / a.maxhp; allyStats(a); a.hp = Math.max(a.hp, a.maxhp * r); toast(`[${a.name}: уровень ${a.lvl}]`); } }
 function viaRing(a, t, R, slot, F) {   // цель по ту сторону стены: в дыру и в проезд ворот идём прямо, иначе — через ворота
-  const ri = Math.hypot(a.x, a.y) < R, ti = Math.hypot(t.x, t.y) < R;
+  const ri = nr(a.x, a.y) < R, ti = nr(t.x, t.y) < R;
   if (ri === ti) return t;
   { const dx = t.x - a.x, dy = t.y - a.y, A = dx * dx + dy * dy, Bq = 2 * (a.x * dx + a.y * dy), Cq = a.x * a.x + a.y * a.y - R * R, Dq = Bq * Bq - 4 * A * Cq;
     if (A > 1e-6 && Dq >= 0) { const q = Math.sqrt(Dq); let u = (-Bq - q) / (2 * A); if (u < 0 || u > 1) u = (-Bq + q) / (2 * A);
@@ -3545,7 +3565,7 @@ function forageDanger(a) {   // тварь ближе десяти шагов, �
 }
 function forageGo(a, t, spd, g) {   // шаг к цели: через ворота, в обход построек
   // через стену — только воротами на юге: сперва к воротам со своей стороны, потом на ту сторону (viaGate для дальних целей топчется у ворот)
-  const ra = Math.hypot(a.x, a.y), rt = Math.hypot(t.x, t.y), lo = Math.min(ra, rt), hi = Math.max(ra, rt), cr = [RF].concat(ring2() ? [R2] : []).filter(R => R > lo && R < hi && (R !== RF || S.fence.some(v => v > 0))); let tg = t;
+  const ra = nr(a.x, a.y), rt = nr(t.x, t.y), lo = Math.min(ra, rt), hi = Math.max(ra, rt), cr = [RF].concat(ring2() ? [R2] : []).filter(R => R > lo && R < hi && (R !== RF || S.fence.some(v => v > 0))); let tg = t;
   if (cr.length) { const mn = Math.min(...cr), mx = Math.max(...cr), out = ra < rt, p1 = { x: 0, y: out ? mn - 1 : mx + 1 }, p2 = { x: 0, y: out ? mx + 1 : mn - 1 }; if (!a.fgw) a.fgw = 1; if (a.fgw === 1 && Math.hypot(a.x - p1.x, a.y - p1.y) < .45) a.fgw = 2; tg = a.fgw === 1 ? p1 : p2; } else a.fgw = 0;
   if (tg === t && ra > RF && rt > RF && S.fence.some(v => v > 0)) {   // оба снаружи, а прямая режет двор — обходит ограду по кругу
     const Ro = Math.max(RF, ring2() ? R2 : 0) + 1.3, ex = t.x - a.x, ey = t.y - a.y, L2 = ex * ex + ey * ey || 1, u = clamp(-(a.x * ex + a.y * ey) / L2, 0, 1), cd = Math.hypot(a.x + ex * u, a.y + ey * u);
@@ -3568,7 +3588,7 @@ function forageStep(a, g) {
   if (night || forageDanger(a)) a.fgq = 8; else if (a.fgq > 0) a.fgq -= g;   // тихо восемь секунд — можно выходить
   if (a.fgq > 0) {
     if (!a.hid) { a.hideT = (a.hideT || 0) + g; const dd = forageGo(a, { x: 0, y: HUT + .7 }, a.spd * 1.6, g);
-      if (dd < .7 || (a.hideT > 25 && Math.hypot(a.x, a.y) < RF)) { a.hid = 1; a.hideT = 0; const n = S.allies.indexOf(a); a.x = -.9 + (n % 4) * .55; a.y = .5 + ((n / 4) | 0) * .4; a.moving = false; if (!night) floatTxt(0, HUT + .4, a.name + ': в доме', '#bfe6ff'); } }
+      if (dd < .7 || (a.hideT > 25 && nr(a.x, a.y) < RF)) { a.hid = 1; a.hideT = 0; const n = S.allies.indexOf(a); a.x = -.9 + (n % 4) * .55; a.y = .5 + ((n / 4) | 0) * .4; a.moving = false; if (!night) floatTxt(0, HUT + .4, a.name + ': в доме', '#bfe6ff'); } }
     else { a.moving = false; a.hp = Math.min(a.maxhp, a.hp + .15 * g); }
     return true; }
   if (a.hid) { a.hid = 0; a.hideT = 0; a.x = rnd(-.6, .6); a.y = HUT + 1; }
@@ -3607,8 +3627,8 @@ function allyStep(a, g) {
   let anchor = guard ? (a.post || (a.post = { x: rnd(-1.5, 1.5), y: 2.6 + rnd(0, 1) })) : { x: h.x + Math.cos(a.off || 0) * 1.8, y: h.y + Math.sin(a.off || 0) * 1.8 };
   if (patrolDay) {
     const pr = Math.max(RF + 1.8, mejaR() - 1.3); if (a.pa === undefined) a.pa = Math.atan2(a.y, a.x);
-    anchor = { x: Math.cos(a.pa) * pr, y: Math.sin(a.pa) * pr };
-    if (Math.hypot(anchor.x - a.x, anchor.y - a.y) < 1.3) { const st = 1.3 / pr; a.pa += st; a.lap = (a.lap || 0) + st; if (a.lap >= TAU) { a.lap -= TAU; patrolFind(a); } anchor = { x: Math.cos(a.pa) * pr, y: Math.sin(a.pa) * pr }; }
+    anchor = { x: Math.cos(a.pa) * pr * wk(a.pa), y: Math.sin(a.pa) * pr * wk(a.pa) };
+    if (Math.hypot(anchor.x - a.x, anchor.y - a.y) < 1.3) { const st = 1.3 / pr; a.pa += st; a.lap = (a.lap || 0) + st; if (a.lap >= TAU) { a.lap -= TAU; patrolFind(a); } anchor = { x: Math.cos(a.pa) * pr * wk(a.pa), y: Math.sin(a.pa) * pr * wk(a.pa) }; }
   }
   if (a.mode === 'follow' && Math.hypot(a.x - h.x, a.y - h.y) > 26 && !blocked(anchor.x, anchor.y, .3)) { a.x = anchor.x; a.y = anchor.y; }
   let E = null, ed = 1e9; const lim = guard ? Math.max(RF + 3, S.stage >= 4 ? mejaR() + 4 : Math.min(mejaR(), 18) + 4) : patrolDay ? 7 : 9;   // стража держит весь двор, каким бы широким он ни стал
@@ -3696,7 +3716,7 @@ function sim(g) {
   slowT -= g; potCd -= g;
   if (poisonT > 0) { poisonT -= g; h.hp -= g * 1.2; }
   // время
-  const pt = S.t; S.t += g; wearStep(g);
+  const pt = S.t; S.t += g; wearStep(g); rvSync();
   if (S.lit && (S.heart || 1) >= 3 && S.logAuto !== 0 && S.fuel < 50 && S.inv.wood >= 1) { S.inv.wood--; S.fuel = Math.min(240, S.fuel + 60); if (!S.logTold) { S.logTold = 1; toast('[Поленница: очаг сам взял полено из запаса]'); } }   // чулан
   if (S.lit) { S.fuel -= g * (S.stage >= 7 ? .5 : 1); if (S.fuel <= 0) { S.fuel = 0; S.lit = false; } }
   drgStep(g); artStep(g);
@@ -3746,7 +3766,7 @@ function sim(g) {
     else { const gg = g + Math.min(.1, m._aiT || 0); m._aiT = 0; monStep(m, gg); } }
   if (S.zone === 'pocket') villageStep(g);
   if (S.zone === 'pocket') { for (const a of S.allies) { const ox = a.x, oy = a.y; allyStep(a, g); wallWalk(a, g); if (a.job === 'guard' && a.mode !== 'follow' && a.mode !== 'tower' && a.mode !== 'plot' && !(a.mode === 'patrol' && S.t < EVENING) && !a.kept && S.fence[GATESLOT] > 0) {   // дневной дозор обходит межу снаружи — его не держим (иначе дозорные упирались в ворота и стояли там весь день)
- const r0 = Math.hypot(ox, oy), r1 = Math.hypot(a.x, a.y); if (r0 < RF && r1 > RF - .6 && S.fence.every(v => v > 0)) { const k = Math.min(1, (Math.max(r0, RF - .6)) / (r1 || 1)); a.x *= k; a.y *= k; } }   /* страж не выходит за замкнутую стену */ if (S.moat && a.mode !== 'tower') { const f = moatSlow(a); if (f < 1) { a.x = ox + (a.x - ox) * f; a.y = oy + (a.y - oy) * f; } } } if (S.allies.some(a => a.hp <= 0)) { for (const a of S.allies) if (a.hp <= 0 && agStrip(a)) toast(`[Вещи ${a.name} вернулись в сумку]`); S.allies = S.allies.filter(a => a.hp > 0); } for (const d of S.dogs) dogStep(d, g); if (S.dogs.some(d => d.hp <= 0)) S.dogs = S.dogs.filter(d => d.hp > 0); }
+ const r0 = nr(ox, oy), r1 = nr(a.x, a.y); if (r0 < RF && r1 > RF - .6 && S.fence.every(v => v > 0)) { const k = Math.min(1, (Math.max(r0, RF - .6)) / (r1 || 1)); a.x *= k; a.y *= k; } }   /* страж не выходит за замкнутую стену */ if (S.moat && a.mode !== 'tower') { const f = moatSlow(a); if (f < 1) { a.x = ox + (a.x - ox) * f; a.y = oy + (a.y - oy) * f; } } } if (S.allies.some(a => a.hp <= 0)) { for (const a of S.allies) if (a.hp <= 0 && agStrip(a)) toast(`[Вещи ${a.name} вернулись в сумку]`); S.allies = S.allies.filter(a => a.hp > 0); } for (const d of S.dogs) dogStep(d, g); if (S.dogs.some(d => d.hp <= 0)) S.dogs = S.dogs.filter(d => d.hp > 0); }
   if (S.zone === 'dungeon' && D && D.kind === 'world') worldStep(g); dunStep(g);
   for (let i = 0; i < mons.length; i++) for (let j = i + 1; j < mons.length; j++) {
     const a = mons[i], b = mons[j], ddx = b.x - a.x, ddy = b.y - a.y; if (ddx > 2.3 || ddx < -2.3 || ddy > 2.3 || ddy < -2.3 || a.air || b.air || a.persist || b.persist) continue;   // далеко — не толкаются (быстрый отсев)
@@ -3806,7 +3826,7 @@ function ringBell(auto) {
     for (const k in S.bld) { const b = S.bld[k]; if (b.type === 'beacon' && b.br === 1 && b.lvl >= 3 && S.t >= EVENING) b.lit = true; }
     const ft = twrFree();
     if (ft >= 0 && !a.kept && sklCan(a, 's')) { a.mode = 'tower'; a.tw = ft; }
-    else { a.mode = 'guard'; const aa = ang + (k - (list.length - 1) / 2) * .32; a.post = { x: Math.cos(aa) * (RF - 1), y: Math.sin(aa) * (RF - 1) }; k++; }
+    else { a.mode = 'guard'; const aa = ang + (k - (list.length - 1) / 2) * .32; a.post = { x: Math.cos(aa) * (RF - 1) * wk(aa), y: Math.sin(aa) * (RF - 1) * wk(aa) }; k++; }
   }
 }
 function endAlarm() { S.alarm = 0; bellSwing = .6; for (const a of S.allies) if (a.pm) { a.mode = a.pm; if (a.ppost) a.post = a.ppost; delete a.pm; delete a.ppost; } toast('[Отбой]'); }
@@ -4670,7 +4690,7 @@ function openDecree() {   // тронный зал: указ до утра
 function councilPost(n) {   // ночь после совета: стражи — на стены со стороны угрозы, по обе стороны от её направления
   const pl = S.plan; if (S.cnc !== S.day || !pl || pl.day !== S.day || !pl.dirs || !pl.dirs.length) return null;
   const d = pl.dirs[n % pl.dirs.length], row = Math.floor(n / pl.dirs.length), aa = d.a + (row % 2 ? 1 : -1) * Math.ceil(row / 2) * .14;
-  return { x: Math.cos(aa) * (RF - 1.2), y: Math.sin(aa) * (RF - 1.2) };
+  return { x: Math.cos(aa) * (RF - 1.2) * wk(aa), y: Math.sin(aa) * (RF - 1.2) * wk(aa) };
 }
 function roomDawn(slept) {   // утро: сон в спальне, конец указа
   for (let i = 0; i < NS; i++) if (S.fence[i] > FENCE_MAX(i)) S.fence[i] = FENCE_MAX(i);   // «Ни шагу назад» кончился
@@ -4854,12 +4874,12 @@ let spkT = 0;
 const spkOk = i => !isGateO(i) && S.fence[i] > 0 && (S.wall[i] || 1) >= 2;
 function spkStep(g) {   // раз в секунду: каждый, кто стоит вплотную к пролёту с кольями снаружи, теряет здоровье
   spkT += g; if (spkT < 1) return; spkT = 0; if (S.zone !== 'pocket' || !S.spk) return;
-  for (const m of mons) { if (m.dead || m.air || m.hp <= 0) continue; const r = Math.hypot(m.x, m.y) - RF; if (r < SPK0 || r > SPK1 + (SP[m.kind].rad || .3)) continue; const i = slotOf(m.x, m.y); if (!S.spk[i] || !(S.fence[i] > 0)) continue;
+  for (const m of mons) { if (m.dead || m.air || m.hp <= 0) continue; const r = nr(m.x, m.y) - RF; if (r < SPK0 || r > SPK1 + (SP[m.kind].rad || .3)) continue; const i = slotOf(m.x, m.y); if (!S.spk[i] || !(S.fence[i] > 0)) continue;
     const d = (S.wall[i] || 1) >= 4 ? 6 : 4; m.hp -= d; m.hit = .12; floatTxt(m.x, m.y - .5, '-' + d, '#d8c48a', {}); bloodAt(m.x, m.y, 0, 0, 2); if (m.hp <= 0) kill(m, { noxp: 1 }); }
 }
 function drawSpk() {   // заострённые брёвна торчат из стены наружу
   if (S.zone !== 'pocket' || !S.spk) return; const k = TS;
-  for (let i = 0; i < NS; i++) { if (!S.spk[i] || !(S.fence[i] > 0)) continue; const A = slotAng(i), a0 = A - Math.PI / NS, a1 = A + Math.PI / NS; if (!inView(Math.cos(A) * RF, Math.sin(A) * RF, k * 4)) continue;
+  for (let i = 0; i < NS; i++) { if (!S.spk[i] || !(S.fence[i] > 0)) continue; const A = slotAng(i), a0 = A - Math.PI / NS, a1 = A + Math.PI / NS; if (!inView(Math.cos(A) * RF * wk(A), Math.sin(A) * RF * wk(A), k * 4)) continue;
     const n = Math.max(4, Math.round(RF * (a1 - a0) / .42)), st = (S.wall[i] || 1) >= 4;
     for (let q = 0; q < n; q++) { const a = a0 + (q + .5) / n * (a1 - a0) + Math.sin(i * 7.3 + q * 2.1) * .012, ca = Math.cos(a), sa = Math.sin(a), len = .62 + (Math.sin(i * 3.1 + q * 5.7) * .5 + .5) * .22, r0 = RF + .12, r1 = RF + .12 + len, tx = -sa, ty = ca, w = .075;
       const X0 = sx(ca * r0), Y0 = sy(sa * r0), X1 = sx(ca * r1), Y1 = sy(sa * r1), wx = tx * w * k, wy = ty * w * k;
@@ -4870,7 +4890,7 @@ function drawSpk() {   // заострённые брёвна торчат из 
 }
 function drawTwrSpots() {   // площадки под башни: помост у стены изнутри, виден, пока башни нет
   if (S.zone !== 'pocket') return; const k = TS, h = S.hero;
-  for (let i = 0; i < NS; i++) { if (!twrSlot(i) || S.tower[i] || !(S.fence[i] > 0)) continue; const a = slotAng(i), wx = Math.cos(a) * (RF - .8), wy = Math.sin(a) * (RF - .8); if (!inView(wx, wy, 40)) continue;
+  for (let i = 0; i < NS; i++) { if (!twrSlot(i) || S.tower[i] || !(S.fence[i] > 0)) continue; const a = slotAng(i), wx = Math.cos(a) * (RF - .8) * wk(a), wy = Math.sin(a) * (RF - .8) * wk(a); if (!inView(wx, wy, 40)) continue;
     const ok = (S.wall[i] || 1) >= 2, near = Math.hypot(h.x - wx, h.y - wy) < 3, X = sx(wx), Y = sy(wy), s = k * .36, pu = near && ok ? .5 + .5 * Math.sin(simTime * 4) : 0;
     cx.save(); cx.translate(X, Y); cx.rotate(a + Math.PI / 2);
     cx.fillStyle = 'rgba(0,0,0,.22)'; cx.fillRect(-s + 2, -s + 3, s * 2, s * 2);
@@ -4897,8 +4917,8 @@ function drawFiresTop() {   // то, что горит поверх всего: 
   for (const key in S.bld) { const b = S.bld[key]; if (!(b.fire > 0) && !(b.type === 'tar' && b.burn > 0)) continue; const q = plotPos(key), B0 = BLD[realT(b)]; if (!q || !inView(q.x, q.y, 80)) continue;
     if (b.fire > 0) { const w = (B0 && B0.w) || 1.6, n = Math.max(2, Math.round(w / .7)), amp = Math.min(1, b.fire / 4); for (let i = 0; i < n; i++) { const u = (i + .5) / n - .5; drawFlame(sx(q.x + u * w * .8), sy(q.y - .35 - (i % 2) * .3), k * (.7 + .25 * Math.sin(i * 2.3 + 1)) * amp, i * 3.1 + q.x, { glow: i === (n >> 1) ? 1.2 : 0 }); } }
     else for (let i = 0; i < 4; i++) drawFlame(sx(q.x + (i - 1.5) * .45), sy(q.y + .1), k * .5, i * 2.7 + q.y, { glow: i === 1 ? 1 : 0 }); }
-  if (S.fire) for (let i = 0; i < NS; i++) { if (!(S.fire[i] > 0)) continue; const A = slotAng(i), hw = Math.PI / NS * .7; if (!inView(Math.cos(A) * RF, Math.sin(A) * RF, 80)) continue; const top = WJT ? ((S.wall[i] || 1) >= 2 ? 1.5 : .6) : 1;
-    for (let q = -1; q <= 1; q++) { const a = A + q * hw * .8; drawFlame(sx(Math.cos(a) * RF), sy(Math.sin(a) * RF) - k * KZ * top, k * (.75 + .15 * Math.sin(q * 3 + i)), i * 5 + q, { glow: q === 0 ? 1.2 : 0 }); } }
+  if (S.fire) for (let i = 0; i < NS; i++) { if (!(S.fire[i] > 0)) continue; const A = slotAng(i), hw = Math.PI / NS * .7; if (!inView(Math.cos(A) * RF * wk(A), Math.sin(A) * RF * wk(A), 80)) continue; const top = WJT ? ((S.wall[i] || 1) >= 2 ? 1.5 : .6) : 1;
+    for (let q = -1; q <= 1; q++) { const a = A + q * hw * .8; drawFlame(sx(Math.cos(a) * RF * wk(a)), sy(Math.sin(a) * RF * wk(a)) - k * KZ * top, k * (.75 + .15 * Math.sin(q * 3 + i)), i * 5 + q, { glow: q === 0 ? 1.2 : 0 }); } }
 }
 function drawBell(d3) {   // d3 = true — верёвка у угла дома (в обоих видах, на земле); false — колокол на крыше в плоском виде
   if (!S.bell) return; const k = TS, sw = Math.sin(simTime * 14) * Math.max(0, bellSwing) * .12;
@@ -4927,7 +4947,7 @@ function drawMoat() {   // ров: откосы, вода с глубиной, �
   if (!S.moat) return; const k = TS, X0 = sx(0), Y0 = sy(0), t = simTime, da = Math.PI / NS;
   const arc = (r, a0, a1, w, c) => { cx.strokeStyle = c; cx.lineWidth = Math.max(1, w * k); cx.beginPath(); cx.arc(X0, Y0, r * k, a0, a1); cx.stroke(); };
   cx.save(); cx.lineCap = 'butt';
-  for (let i = 0; i < NS; i++) { const L = S.moat[i]; if (!L) continue; const A = slotAng(i), W = MOATW[L], r0 = RF + MOAT0, rc = r0 + W / 2, a0 = A - da - .002, a1 = A + da + .002; if (!inView(Math.cos(A) * rc, Math.sin(A) * rc, k * 7)) continue;
+  for (let i = 0; i < NS; i++) { const L = moatLv(i); if (!L) continue; const A = slotAng(i), W = MOATW[L], r0 = RF + MOAT0, rc = r0 + W / 2, a0 = A - da - .002, a1 = A + da + .002; if (!inView(Math.cos(A) * rc, Math.sin(A) * rc, k * 7)) continue;
     arc(rc, a0, a1, W + .34, '#3a2f20'); arc(rc, a0, a1, W + .16, '#2a2218');   // вынутая земля и тёмный срез берега
     arc(r0 + .1, a0, a1, .16, '#5b4a34'); arc(r0 + W - .1, a0, a1, .16, '#4c3e2c');   // откосы: ближний к стене светлее
     arc(rc, a0, a1, W - .3, '#24444f'); arc(rc, a0, a1, (W - .3) * .62, '#1b3742'); if (L === 2) arc(rc, a0, a1, (W - .3) * .3, '#142c36');   // вода: к середине глубже
@@ -4966,12 +4986,12 @@ function drawFence(d3) {
     cx.strokeStyle = q > .5 ? '#8a8884' : '#6a6864'; cx.lineWidth = k * .5; cx.beginPath(); cx.arc(sx(0), sy(0), R2 * k, a0, a1); cx.stroke(); cx.strokeStyle = '#a8a6a0'; cx.lineWidth = k * .16; cx.beginPath(); cx.arc(sx(0), sy(0), (R2 + .17) * k, a0, a1); cx.stroke();
     if (i === GATESLOT) { cx.fillStyle = '#7b6040'; cx.fillRect(sx(-1) , sy(R2 - .2), k * 2, k * .4); } }
   for (let i = 0; i < NS; i++) {
-    if (!S.fence[i]) { const a = slotAng(i); cx.fillStyle = 'rgba(220,210,170,.2)'; circ(sx(Math.cos(a) * RF), sy(Math.sin(a) * RF), k * .1); cx.fill(); continue; }
+    if (!S.fence[i]) { const a = slotAng(i); cx.fillStyle = 'rgba(220,210,170,.2)'; circ(sx(Math.cos(a) * RF * wk(a)), sy(Math.sin(a) * RF * wk(a)), k * .1); cx.fill(); continue; }
     if (d3) continue;
     const a0 = slotAng(i) - Math.PI / NS * .96, a1 = slotAng(i) + Math.PI / NS * .96, q = S.fence[i] / FENCE_MAX(i), posts = Math.max(5, Math.round(RF * TAU / NS / .36));
     cx.strokeStyle = '#4a3422'; cx.lineWidth = k * .08; cx.beginPath(); cx.arc(sx(0), sy(0), RF * k, a0, a1); cx.stroke();
     for (let p = 0; p <= posts; p++) {
-      const a = a0 + (a1 - a0) * p / posts, X = sx(Math.cos(a) * RF), Y = sy(Math.sin(a) * RF);
+      const a = a0 + (a1 - a0) * p / posts, X = sx(Math.cos(a) * RF * wk(a)), Y = sy(Math.sin(a) * RF * wk(a));
       if (isGateO(i) && p > 0 && p < posts) { cx.fillStyle = '#7b6040'; cx.fillRect(X - k * .12, Y - k * .12, k * .24, k * .24); cx.fillStyle = '#8f7250'; cx.fillRect(X - k * .08, Y - k * .08, k * .16, k * .08); continue; }
       if (q < .5 && hash(i, p) < .3) continue;
       const L = S.wall[i] || 1;
@@ -4982,7 +5002,7 @@ function drawFence(d3) {
     }
     if ((S.wall[i] || 1) >= 3) { cx.strokeStyle = (S.wall[i] >= 4) ? 'rgba(160,158,150,.9)' : 'rgba(110,80,46,.9)'; cx.lineWidth = k * .14; cx.beginPath(); cx.arc(sx(0), sy(0), RF * k, a0 + .02, a1 - .02); cx.stroke(); }
     if (S.tower[i]) {
-      const a = slotAng(i), X = sx(Math.cos(a) * RF), Y = sy(Math.sin(a) * RF);
+      const a = slotAng(i), X = sx(Math.cos(a) * RF * wk(a)), Y = sy(Math.sin(a) * RF * wk(a));
       cx.fillStyle = 'rgba(0,0,0,.3)'; cx.fillRect(X - k * .55 + 5, Y - k * .55 + 6, k * 1.1, k * 1.1);
       cx.fillStyle = '#4a3420'; for (const [ox, oy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cx.fillRect(X + ox * k * .45 - k * .08, Y + oy * k * .45 - k * .08, k * .16, k * .16);
       cx.fillStyle = '#7a5a36'; cx.fillRect(X - k * .45, Y - k * .45, k * .9, k * .9);
@@ -6326,7 +6346,7 @@ function crSpawn() {
   if (CR.length >= CRMAX) return; const vw = W / TS / 2, vh = H / TS / 2;
   for (let tr = 0; tr < 5; tr++) {
     const a = Math.random() * TAU, d = rnd(.5, 1.3), x = cam.x + Math.cos(a) * vw * d * 1.2, y = cam.y + Math.sin(a) * vh * d;
-    if (Math.hypot(x, y) < RF + 3) continue;   // во дворе живности нет: там люди и собаки
+    if (nr(x, y) < RF + 3) continue;   // во дворе живности нет: там люди и собаки
     const b = bioAt(x, y); const pick = []; let tw = 0;
     for (const k in CRK) { const q = CRK[k]; if (!q.bio.includes(b) || !crFits(q)) continue; let n = 0; for (const c of CR) if (c.k === k) n++; if (n >= (q.cap || q.grp[1] + 2)) continue; pick.push(k); tw += q.w; }
     if (!pick.length) continue;
@@ -7587,7 +7607,7 @@ function terRaw(x, y) {   // высота рельефа мира (у горы �
 const terH = (x, y) => S.zone !== 'pocket' ? 0 : mtnIn(x, y) ? mtnH(x, y) : terRaw(x, y);   // высота для физики
 const terVis = () => TER.ok && TER.vis && QMODE !== 'fast' && S.zone === 'pocket';
 function liftAt(x, y) {   // на сколько клеток поднять то, что стоит здесь (в проходе земли — только гора: рельеф даёт TLIFT)
-  if (S.zone !== 'pocket') return 0; if (mtnIn(x, y)) return mtnH(x, y);
+  if (S.zone !== 'pocket') return 0; if (mtnIn(x, y)) return mtnH(x, y); if (RVD.on && x < -30.6) { const d = rvLift(x, y); if (d) return d; }   /* 10.97: настил речного моста */
   return TER.gp || !TER.on ? 0 : terRaw(x, y);
 }
 const tlift = (x, y) => TER.gp ? terRaw(x, y) : liftAt(x, y);   // подъём точки для рисования поверх земли
@@ -8238,7 +8258,7 @@ function debris(x, y, stone, n) {
 function ruinWatch() {
   if (S.zone !== 'pocket' || !S.fence || !S.bld) return; const F = S.fence;
   if (!RW.f || RW.f.length !== F.length) { RW.f = F.slice(); for (const k in S.bld) RW.r[k] = !!S.bld[k].ruin; return; }
-  for (let i = 0; i < F.length; i++) { const p = RW.f[i], v = F[i]; if (v < p - .5) { const a = slotAng(i), x = Math.cos(a) * RF, y = Math.sin(a) * RF; if (inView(x, y, 40)) { const st = (S.wall && S.wall[i] || 1) >= 4; debris(x, y, st, v <= 0 ? 18 : 3); if (v <= 0) shake = Math.max(shake, .35); } } RW.f[i] = v; }
+  for (let i = 0; i < F.length; i++) { const p = RW.f[i], v = F[i]; if (v < p - .5) { const a = slotAng(i), x = Math.cos(a) * RF * wk(a), y = Math.sin(a) * RF * wk(a); if (inView(x, y, 40)) { const st = (S.wall && S.wall[i] || 1) >= 4; debris(x, y, st, v <= 0 ? 18 : 3); if (v <= 0) shake = Math.max(shake, .35); } } RW.f[i] = v; }
   for (const k in S.bld) { const b = S.bld[k], now = !!b.ruin; if (now && RW.r[k] === false) { const q = plotPos(k); if (q && inView(q.x, q.y, 50)) { debris(q.x, q.y, false, 26); shake = Math.max(shake, .5); auThing('wall', q.x, q.y); } } RW.r[k] = now; }
 }
 // убранство хибары из Blender: лежанка, очаг, сундук (центр предмета — на полу в точке x, y)
@@ -8530,7 +8550,7 @@ function sunUpdate() {   // раз в кадр: куда и как далеко 
     if (S.lit) FIRES.push({ x: HEARTH.x, y: HEARTH.y, r: fireR() * 1.2, fl: fl(0) });
     let n = 1; for (const kk in S.bld) { const b = S.bld[kk]; if (!((b.type === 'fire' || b.type === 'beacon') && b.lit) && !(b.fire > 0) && !(b.type === 'tar' && b.burn > 0)) continue; const q = plotPos(kk); if (q) FIRES.push({ x: q.x, y: q.y, r: b.type === 'beacon' ? (b.lvl >= 2 ? 9 : 7) : b.type === 'fire' && !(b.fire > 0) ? (b.lvl >= 2 ? 6.5 : 4.6) : 4, fl: fl(n++) }); }
     for (const b of burns) FIRES.push({ x: b.x, y: b.y, r: b.r + 2.2, fl: fl(n++) });
-    if (S.fire) for (let i = 0; i < NS; i++) if (S.fire[i] > 0) FIRES.push({ x: Math.cos(slotAng(i)) * RF, y: Math.sin(slotAng(i)) * RF, r: 4.5, fl: fl(n++) });
+    if (S.fire) for (let i = 0; i < NS; i++) if (S.fire[i] > 0) FIRES.push({ x: Math.cos(slotAng(i)) * RF * wk(slotAng(i)), y: Math.sin(slotAng(i)) * RF * wk(slotAng(i)), r: 4.5, fl: fl(n++) });
     { let c = 0; for (const m of monLit()) if (m.torch && c++ < 12) FIRES.push({ x: m.x, y: m.y, r: 2.4, fl: fl(n++), self: m }); }   // тени от факелов — от 12 ближних
   }
 }
@@ -8682,7 +8702,7 @@ function drawLight(dt) {
     if (pocket) {
       if (S.lit) lgt(HEARTH.x, HEARTH.y, fireR() * 1.25 * fk(0), 'f', 1);
       if (gfireOn()) lgt(FTC.x, FTC.y, mejaR() * 1.12 * (.97 + .03 * fk(5)), 'f', .9);   // Великий огонь: вся межа в свету
-      if (S.zone === 'pocket' && S.t >= EVENING && S.wall) for (let i = 0; i < NS; i++) if (S.fence[i] > 0 && (S.wall[i] || 1) >= 7) { const a = Math.PI / 2 + i * TAU / NS; lgt(Math.cos(a) * (RF + 1.6), Math.sin(a) * (RF + 1.6), 4, 'f', .55); }   // фонари крепостной стены
+      if (S.zone === 'pocket' && S.t >= EVENING && S.wall) for (let i = 0; i < NS; i++) if (S.fence[i] > 0 && (S.wall[i] || 1) >= 7) { const a = Math.PI / 2 + i * TAU / NS; lgt(Math.cos(a) * (RF + 1.6) * wk(a), Math.sin(a) * (RF + 1.6) * wk(a), 4, 'f', .55); }   // фонари крепостной стены
       if (S.heart >= 2 && night > .15) { let i = 1; for (const r of hplan().rooms) { const rr = Math.max(1.1, Math.min(2.2, Math.min(r.x1 - r.x0, r.y1 - r.y0) * .95)); lgt((r.x0 + r.x1) / 2, r.y0 + Math.min(.9, (r.y1 - r.y0) / 2), rr * fk(i++), 'f', .5); } }   // светильники в комнатах дома
       if (S.nlog && S.riftT && S.plan) for (const d of S.plan.dirs) { const q = riftPos(d.a); lgt(q.x, q.y - 1.2, CINE.on ? 12 : 8, 'c', .9); }   // разлом светит холодным
       if (CINE.on) { const q = cineAt(); lgt(q.x, q.y, 9, 'c', .85); }   // показ камерой: то, на что смотрим, должно быть видно
@@ -8698,7 +8718,7 @@ function drawLight(dt) {
       for (const l of M3S.lights) lgt(l[0], l[1], l[2] * 1.1, 'w', .55);
       for (const b of burns) lgt(b.x, b.y, b.r + 1.6, 'f', .8);
       for (const m of monLit()) if (m.torch || m.boss) lgt(m.x, m.y - .3, m.boss ? 2.6 : 2, m.boss && !m.torch ? 'r' : 'f', m.boss ? .5 : .75);
-      if (S.fire) for (let i = 0; i < NS; i++) if (S.fire[i] > 0) lgt(Math.cos(slotAng(i)) * RF, Math.sin(slotAng(i)) * RF - .8, 4 * fk(i + 7), 'f', .85);
+      if (S.fire) for (let i = 0; i < NS; i++) if (S.fire[i] > 0) lgt(Math.cos(slotAng(i)) * RF * wk(slotAng(i)), Math.sin(slotAng(i)) * RF * wk(slotAng(i)) - .8, 4 * fk(i + 7), 'f', .85);
       if (S.stage >= 9) for (const m of monLit()) if (inMeja(m.x, m.y)) lgt(m.x, m.y, 1.1, 'n', .7);
       if (S.gate) lgt(GATE.x, GATE.y - 1, 4, 'c', .9);
       lgt(PL.moss.x, PL.moss.y, 4, 'g', .6); lgt(CIRCLE.x, CIRCLE.y, 2.8, 'm', .34 + (S.ess.w + S.ess.o > 0 ? .3 : 0));
@@ -8778,7 +8798,7 @@ function drawLightOld() {   // прежний свет: тёмный слой с
     for (const b of burns) hole(b.x, b.y, TS * (b.r + 1.6), .8);
     for (const k in S.bld) if (S.bld[k].fire > 0) { const q = plotPos(k); if (q) hole(q.x, q.y - .5, TS * 3.6, .85); }
     for (const m of monLit()) if (m.torch || m.boss) hole(m.x, m.y - .3, TS * (m.boss ? 2.6 : 2), m.boss ? .45 : .75);
-    if (S.fire) for (let i = 0; i < NS; i++) if (S.fire[i] > 0) hole(Math.cos(slotAng(i)) * RF, Math.sin(slotAng(i)) * RF - .8, TS * 4, .85);
+    if (S.fire) for (let i = 0; i < NS; i++) if (S.fire[i] > 0) hole(Math.cos(slotAng(i)) * RF * wk(slotAng(i)), Math.sin(slotAng(i)) * RF * wk(slotAng(i)) - .8, TS * 4, .85);
     for (const k in S.bld) { const b = S.bld[k]; if (b.type === 'beacon' && b.lit) { const q = plotPos(k); if (q) hole(q.x, q.y, TS * (b.lvl >= 2 ? 9 : 7) * 1.05, .9); } else if (b.type === 'tar' && b.burn > 0) { const q = plotPos(k); if (q) hole(q.x, q.y, TS * 4, .85); } }
     if (S.stage >= 9) for (const m of mons) if (inMeja(m.x, m.y)) hole(m.x, m.y, TS * 1.1, .7);
     if (S.gate) hole(GATE.x, GATE.y - 1, TS * 4, .9);
@@ -9011,7 +9031,7 @@ function tutTarget(st) {
     if (!best) for (const n of NODES) { if (n.id >= 9000 || S.taken[n.id] || (n.type !== 'wood' && n.type !== 'grass')) continue; const d = Math.hypot(n.x - h.x, n.y - h.y); if (d < bd) { bd = d; best = n; } }
     return best; }
   if (st === 4 && S.inv.wood < 1) return tutTarget(2);
-  if (st === 3 || st === 4) { let best = null, bd = 1e9; for (let i = 0; i < NS; i++) { if (S.fence[i] > 0 || wjBusy(i) || (st === 3 && i === GATESLOT)) continue; const a = slotAng(i), x = Math.cos(a) * RF, y = Math.sin(a) * RF, d = Math.hypot(x - h.x, y - h.y); if (d < bd) { bd = d; best = { x, y }; } } return best; }
+  if (st === 3 || st === 4) { let best = null, bd = 1e9; for (let i = 0; i < NS; i++) { if (S.fence[i] > 0 || wjBusy(i) || (st === 3 && i === GATESLOT)) continue; const a = slotAng(i), x = Math.cos(a) * RF * wk(a), y = Math.sin(a) * RF * wk(a), d = Math.hypot(x - h.x, y - h.y); if (d < bd) { bd = d; best = { x, y }; } } return best; }
   if (st === 5) return inHut(h.x, h.y) ? HEARTH : { x: 0, y: 1.2 };
   if (st === 6) return Math.hypot(h.x - HEARTH.x, h.y - HEARTH.y) > fireR() ? { x: 0, y: 1.2 } : null;
   return null;
@@ -9294,10 +9314,10 @@ function drawPlan(c) {   // план крепости: стена по проч�
   g.fillStyle = '#e0c488'; g.fillRect(X(-1.5), Y(-1.5), 3 * k, 3 * k); if (S.heart >= 4) g.fillRect(X(1.5), Y(-1.1), 1.65 * k, 2.55 * k); g.strokeStyle = '#2a1c10'; g.strokeRect(X(-1.5), Y(-1.5), 3 * k, 3 * k);
   for (let i = 0; i < NS; i++) { const a = slotAng(i), a0 = a - Math.PI / NS * .9, a1 = a + Math.PI / NS * .9, f = S.fence[i], q = f > 0 ? f / FENCE_MAX(i) : 0;
     g.strokeStyle = !(f > 0) ? 'rgba(160,170,180,.3)' : q < .4 ? '#f0503a' : q < .8 ? '#f0b840' : '#78dc82'; g.lineWidth = f > 0 ? 3 + (S.wall[i] || 1) * 1.6 : 2; if (!(f > 0)) g.setLineDash([4, 5]);
-    g.beginPath(); g.arc(X(0), Y(0), RF * k, a0, a1); g.stroke(); g.setLineDash([]); }
-  for (let i = 0; i < NS; i++) if (S.moat[i]) { const a = slotAng(i), w2 = S.moat[i] === 2; g.strokeStyle = w2 ? '#3f86a8' : '#4f8aa0'; g.lineWidth = w2 ? 6 : 3; g.beginPath(); g.arc(X(0), Y(0), (RF + MOAT0 + MOATW[S.moat[i]] / 2) * k, a - Math.PI / NS * (w2 ? 1 : .9), a + Math.PI / NS * (w2 ? 1 : .9)); g.stroke(); }
+    g.beginPath(); if (wk(a) < .999) { g.moveTo(X(Math.cos(a0) * RF * wk(a0)), Y(Math.sin(a0) * RF * wk(a0))); g.lineTo(X(Math.cos(a1) * RF * wk(a1)), Y(Math.sin(a1) * RF * wk(a1))); } else g.arc(X(0), Y(0), RF * k, a0, a1); g.stroke(); g.setLineDash([]); }   // у Цитадели на западе — прямая вдоль реки
+  for (let i = 0; i < NS; i++) if (moatLv(i)) { const a = slotAng(i), w2 = S.moat[i] === 2; g.strokeStyle = w2 ? '#3f86a8' : '#4f8aa0'; g.lineWidth = w2 ? 6 : 3; g.beginPath(); g.arc(X(0), Y(0), (RF + MOAT0 + MOATW[S.moat[i]] / 2) * k, a - Math.PI / NS * (w2 ? 1 : .9), a + Math.PI / NS * (w2 ? 1 : .9)); g.stroke(); }
   if (ring2()) for (let i = 0; i < N2; i++) { const a = ang2(i), f = S.fence2[i], q = f > 0 ? f / F2MAX(i) : 0; g.strokeStyle = !(f > 0) ? 'rgba(160,170,180,.3)' : q < .4 ? '#f0503a' : q < .8 ? '#f0b840' : '#78dc82'; g.lineWidth = f > 0 ? 6 : 2; if (!(f > 0)) g.setLineDash([4, 5]); g.beginPath(); g.arc(X(0), Y(0), R2 * k, a - Math.PI / N2 * .9, a + Math.PI / N2 * .9); g.stroke(); g.setLineDash([]); }
-  for (let i = 0; i < NS; i++) { const a = slotAng(i), px = X(Math.cos(a) * RF), py = Y(Math.sin(a) * RF);
+  for (let i = 0; i < NS; i++) { const a = slotAng(i), px = X(Math.cos(a) * RF * wk(a)), py = Y(Math.sin(a) * RF * wk(a));
     if (isGateO(i) && S.fence[i] > 0) { g.fillStyle = '#efe4c0'; g.fillRect(px - 8, py - 4, 16, 8); g.strokeStyle = '#2a1c10'; g.strokeRect(px - 8, py - 4, 16, 8); }
     if (S.tower[i]) { const man = S.allies.some(al => al.mode === 'tower' && al.tw === i); g.fillStyle = man ? '#cfe6ff' : '#55687a'; g.fillRect(px - 6, py - 6, 12, 12); g.strokeStyle = '#0c141e'; g.lineWidth = 1.5; g.strokeRect(px - 6, py - 6, 12, 12); } }
   const mark = (p, c2, r) => { g.fillStyle = c2; g.beginPath(); g.arc(X(p.x), Y(p.y), r, 0, TAU); g.fill(); };
@@ -9392,7 +9412,7 @@ function openBuildMenu(tab, k) {
       if (s4.length && !mid.length) body += row('wW5', `Все пролёты → с зубцами и боевым ходом (${s4.length})`, 'Прочность 360. Стрелок может встать прямо на стену.', costOf({ stone: 10 * s4.length, wood: 4 * s4.length }), L >= 8, L < 8 ? 'с Детинца (дом ур. 8)' : '');
       if (s5.length && !s4.length && !mid.length) body += row('wW6', `Все пролёты → широкая каменная стена (${s5.length})`, 'Прочность 600. По верху можно ходить. Обычные твари ей не вредят и идут к воротам; ломают только крупные. Через неё не бьют в ближнем бою.', costOf({ stone: 20 * s5.length, wood: 6 * s5.length }), L >= 9, L < 9 ? 'с Хором (дом ур. 9)' : ''); }
     if (mid.length) body += row('wM', `Все пролёты → каменные (${mid.length})`, 'Прочность 240. Пролёты перекладывают по очереди; пока брёвна сняты, а камень не поднят — в стене дыра. Лучше днём.', cM, L >= 6, L < 6 ? 'с Острога (дом ур. 6)' : '');
-    const noMoat = idx.filter(i => S.fence[i] > 0 && !S.moat[i]), cMo = costOf({ wood: MOATC.wood * noMoat.length, stone: MOATC.stone * noMoat.length }), nar = idx.filter(i => S.moat[i] === 1), cMo2 = costOf({ wood: MOATC2.wood * nar.length, stone: MOATC2.stone * nar.length });
+    const noMoat = idx.filter(i => S.fence[i] > 0 && !S.moat[i] && !wSec(i)), cMo = costOf({ wood: MOATC.wood * noMoat.length, stone: MOATC.stone * noMoat.length }), nar = idx.filter(i => S.moat[i] === 1), cMo2 = costOf({ wood: MOATC2.wood * nar.length, stone: MOATC2.stone * nar.length });
     { const noSp = idx.filter(i => spkOk(i) && !S.spk[i] && !wjBusy(i)), cSp = costOf({ wood: SPKC.wood * noSp.length }); if (noSp.length) body += row('wSp', `Колья наружу на все пролёты (${noSp.length})`, 'Заострённые брёвна торчат из стены. Кто стоит вплотную снаружи, каждую секунду теряет 4 здоровья, у каменной стены — 6. Летунов не задевает. Нужен частокол или крепче.', cSp, true); }
     if (noMoat.length) body += row('wMo', `Выкопать ров у всех пролётов (${noMoat.length})`, 'Твари вязнут во рву на 2 секунды, крупные — вдвое дольше; свои идут по нему медленно. У ворот через ров сразу ставится деревянный мост.', cMo, L >= 6, L < 6 ? 'с Острога (дом ур. 6)' : '');
     if (nar.length) body += row('wMo2', `Расширить ров у всех пролётов (${nar.length})`, 'Широкий ров втрое шире: твари вязнут на 6 секунд, крупные — на 8. Кольца укреплений отодвигаются за ров.', cMo2, L >= 8, L < 8 ? 'с Детинца (дом ур. 8)' : '');
@@ -9424,7 +9444,7 @@ function openBuildMenu(tab, k) {
   on('wW5', () => { const ids = idx.filter(i => S.fence[i] > 0 && (S.wall[i] || 1) === 4 && !wjBusy(i)), c = costOf({ stone: 10 * ids.length, wood: 4 * ids.length }); if (L < 8 || !ids.length || !canPay(c)) return; pay(c); ids.forEach((i, n) => wallJob(i, 5, n * .15)); workXp(5, 'wall4', 1, ids.length); yardV++; closeModal(); });
   on('wW6', () => { const ids = idx.filter(i => S.fence[i] > 0 && (S.wall[i] || 1) === 5 && !wjBusy(i)), c = costOf({ stone: 20 * ids.length, wood: 6 * ids.length }); if (L < 9 || !ids.length || !canPay(c)) return; pay(c); ids.forEach((i, n) => wallJob(i, 6, n * .15)); workXp(6, 'wall6', 1, ids.length); yardV++; closeModal(); });
   on('wMo2', () => { const ids = idx.filter(i => S.moat[i] === 1), c = costOf({ wood: MOATC2.wood * ids.length, stone: MOATC2.stone * ids.length }); if (L < 8 || !canPay(c)) return; pay(c); for (const i of ids) S.moat[i] = 2; yardV++; solV++; workXp(3, 'moat2', 1, ids.length); toast(`[Ров расширен у пролётов — ${ids.length}]`); openBuildMenu('walls'); });
-  on('wMo', () => { const ids = idx.filter(i => S.fence[i] > 0 && !S.moat[i]), c = costOf({ wood: MOATC.wood * ids.length, stone: MOATC.stone * ids.length }); if (L < 6 || !canPay(c)) return; pay(c); for (const i of ids) { S.moat[i] = 1; brgGet(i); } yardV++; workXp(2, 'moat', 1, ids.length); toast(`[Ров: выкопано у пролётов — ${ids.length}]`); openBuildMenu('walls'); });
+  on('wMo', () => { const ids = idx.filter(i => S.fence[i] > 0 && !S.moat[i] && !wSec(i)), c = costOf({ wood: MOATC.wood * ids.length, stone: MOATC.stone * ids.length }); if (L < 6 || !canPay(c)) return; pay(c); for (const i of ids) { S.moat[i] = 1; brgGet(i); } yardV++; workXp(2, 'moat', 1, ids.length); toast(`[Ров: выкопано у пролётов — ${ids.length}]`); openBuildMenu('walls'); });
   on('w2E', () => { const ids = S.fence2.map((v, i) => i).filter(i => !(S.fence2[i] > 0)), c = ids.reduce((a, i) => { const q = C2(i); a.wood += q.wood; a.stone += q.stone; return a; }, { wood: 0, stone: 0 }); if (!ring2() || !canPay(c)) return; pay(c); for (const i of ids) S.fence2[i] = F2MAX(i); workXp(3, 'wall2r', 1, ids.length); toast(`[Детинец: достроено пролётов — ${ids.length}]`); openBuildMenu('walls'); });
   on('w2D', () => { const ids = S.fence2.map((v, i) => i).filter(i => S.fence2[i] > 0 && S.fence2[i] < F2MAX(i)); if (S.inv.stone < ids.length) return; S.inv.stone -= ids.length; for (const i of ids) S.fence2[i] = F2MAX(i); openBuildMenu('walls'); });
   on('wM', () => { if (!canPay(cM) || L < 6) return; pay(cM); mid.forEach((i, n) => wallJob(i, 4, n * 1.0)); workXp(4, 'wall3', 1, mid.length); yardV++; toast('[Стену перекладывают в камень по одному пролёту: пока брёвна сняты, пролёт открыт]'); closeModal(); });
@@ -10009,8 +10029,8 @@ function allyArt(a, g) {
   else if (a.role === 'healer') { const near4 = S.allies.filter(x => x.hp > 0 && !x.hid && Math.hypot(x.x - a.x, x.y - a.y) < 4), h = S.hero, hn = Math.hypot(h.x - a.x, h.y - a.y) < 4; if (!near4.some(x => x.hp < x.maxhp * .7) && !(hn && h.hp < maxHp() * .7)) return; say();
     for (const x of near4) { const v = Math.round(x.maxhp * .25 * K); x.hp = Math.min(x.maxhp, x.hp + v); floatTxt(x.x, x.y - .6, '+' + v, '#9fe0a0'); } if (hn) { const v = Math.round(maxHp() * .25 * K); h.hp = Math.min(maxHp(), h.hp + v); floatTxt(h.x, h.y - .6, '+' + v, '#9fe0a0'); }
     ARTFX.push({ t: 'ring', x: a.x, y: a.y, r: 4, col: '150,230,160', life: .8, max: .8 }); }
-  else if (a.role === 'builder') { if (S.zone !== 'pocket' || S.t < EVENING) return; let bi = -1, bd = 1e9; for (let i = 0; i < NS; i++) { if (!(S.fence[i] > 0) || S.fence[i] >= FENCE_MAX(i) * .95) continue; const q = slotAng(i), d = Math.hypot(Math.cos(q) * RF - a.x, Math.sin(q) * RF - a.y); if (d < bd) { bd = d; bi = i; } } if (bi < 0) return; say();
-    const v = Math.round(FENCE_MAX(bi) * .33 * K), q = slotAng(bi), wx = Math.cos(q) * RF, wy = Math.sin(q) * RF; S.fence[bi] = Math.min(FENCE_MAX(bi), S.fence[bi] + v); floatTxt(wx, wy - .8, '+' + v, '#e8d08a'); burst(wx, wy, '#b8935a', 12, 2, .06, .6); ARTFX.push({ t: 'ring', x: wx, y: wy, r: 1.6, col: '232,208,138', life: .6, max: .6 }); auThing('knock', wx, wy); }
+  else if (a.role === 'builder') { if (S.zone !== 'pocket' || S.t < EVENING) return; let bi = -1, bd = 1e9; for (let i = 0; i < NS; i++) { if (!(S.fence[i] > 0) || S.fence[i] >= FENCE_MAX(i) * .95) continue; const q = slotAng(i), d = Math.hypot(Math.cos(q) * RF * wk(q) - a.x, Math.sin(q) * RF * wk(q) - a.y); if (d < bd) { bd = d; bi = i; } } if (bi < 0) return; say();
+    const v = Math.round(FENCE_MAX(bi) * .33 * K), q = slotAng(bi), wx = Math.cos(q) * RF * wk(q), wy = Math.sin(q) * RF * wk(q); S.fence[bi] = Math.min(FENCE_MAX(bi), S.fence[bi] + v); floatTxt(wx, wy - .8, '+' + v, '#e8d08a'); burst(wx, wy, '#b8935a', 12, 2, .06, .6); ARTFX.push({ t: 'ring', x: wx, y: wy, r: 1.6, col: '232,208,138', life: .6, max: .6 }); auThing('knock', wx, wy); }
   else if (a.role === 'trader') { const E = artFoe(a, 7, 1); if (!E) return; say(); E.stun = Math.max(E.stun || 0, 5 * K); floatTxt(E.x, E.y - .9, 'замер', '#ffe2a8'); ARTFX.push({ t: 'ring', x: E.x, y: E.y, r: 1.1, col: '255,226,168', life: .7, max: .7 }); auThing('coins', E.x, E.y); }
 }
 function artStep(g) {   // волна бежит и бьёт; круги гаснут
@@ -10229,7 +10249,7 @@ function drgOld(d, g) {   // древний: днём на горе, ночью 
     p.dt = (p.dt || 0) - g; if (p.dt <= 0) { p.dt = .09; DRGB.push({ x: gx, y: gy, r: T.aoe * .7, life: 2.4, dps: drgDmg(d) * .12 }); sootAdd(gx, gy, 1.1); }
     drgBurnHit(gx, gy, T.aoe, drgDmg(d), p.id);
     if (drgFly(d, p.bx, p.by, T.spd, g, .3)) { d.pass = null; d.cd = 20; } return; }
-  const rc = Math.hypot(d.x, d.y), R = RF + 5;
+  const rc = nr(d.x, d.y), R = RF + 5;
   if (E && d.cd <= 0 && rc < R + 14) {   // где чужих гуще — туда и проход, вдоль стены
     let C = E, bn = 0; for (const m of mons) { if (!hostile(m) || m.hp <= 0 || Math.hypot(m.x, m.y) > mejaR() + 9) continue; let n = 0; for (const q of mons) if (hostile(q) && q.hp > 0 && Math.hypot(q.x - m.x, q.y - m.y) < 3.5) n++; if (n > bn) { bn = n; C = m; } }
     const cl = Math.hypot(C.x, C.y); let ux = cl > 1 ? -C.y / cl : 1, uy = cl > 1 ? C.x / cl : 0; if ((d.x - C.x) * ux + (d.y - C.y) * uy > 0) { ux = -ux; uy = -uy; }
@@ -10728,14 +10748,14 @@ function homePost(a, n) { const iz = bldKeys(['izba', 'camp']); if (iz.length) r
 const gatePost = n => ({ x: (n % 2 ? 1 : -1) * (1 + Math.floor(n / 2) * .85), y: RF - 1.8 - (n % 3) * .55 });
 function holdPost(n) {   // страж: к пролому, если стена была замкнута и её пробили; иначе к воротам
   const gaps = []; for (let i = 0; i < NS; i++) if (!(S.fence[i] > 0) && i !== GATESLOT) gaps.push(i);
-  if (gaps.length && gaps.length <= 4) { const a = slotAng(gaps[n % gaps.length]); return { x: Math.cos(a) * (RF - 1.2), y: Math.sin(a) * (RF - 1.2) }; }
+  if (gaps.length && gaps.length <= 4) { const a = slotAng(gaps[n % gaps.length]); return { x: Math.cos(a) * (RF - 1.2) * wk(a), y: Math.sin(a) * (RF - 1.2) * wk(a) }; }
   return councilPost(n) || gatePost(n);
 }
 function workOf(a) {   // добытчики занимают лесопилки и каменоломни по порядку постройки; подходящие по ремеслу — первыми
   const ws = bldKeys(['sawmill', 'quarry']), gs = S.allies.filter(x => x.job === 'gather' && x.hp > 0 && !x.sick).sort((p, q) => jobFit(q) - jobFit(p)), i = gs.indexOf(a); return i >= 0 && i < ws.length ? ws[i] : null;
 }
-function repairSpot() { let bi = -1, bq = 2; for (let i = 0; i < NS; i++) { const f = S.fence[i]; if (f > 0 && f < FENCE_MAX(i)) { const q = f / FENCE_MAX(i); if (q < bq) { bq = q; bi = i; } } } if (bi < 0) return null; const a = slotAng(bi); return { x: Math.cos(a) * (RF - 1.15), y: Math.sin(a) * (RF - 1.15), i: bi }; }
-function fireSpot() { if (S.fire) for (let i = 0; i < NS; i++) if (S.fire[i] > 0) { const a = slotAng(i); return { x: Math.cos(a) * (RF - 1.15), y: Math.sin(a) * (RF - 1.15), i }; } for (const k in S.bld) if (S.bld[k].fire > 0) { const p = bldFront(k, 0); if (p) { p.k = k; return p; } } return null; }
+function repairSpot() { let bi = -1, bq = 2; for (let i = 0; i < NS; i++) { const f = S.fence[i]; if (f > 0 && f < FENCE_MAX(i)) { const q = f / FENCE_MAX(i); if (q < bq) { bq = q; bi = i; } } } if (bi < 0) return null; const a = slotAng(bi); return { x: Math.cos(a) * (RF - 1.15) * wk(a), y: Math.sin(a) * (RF - 1.15) * wk(a), i: bi }; }
+function fireSpot() { if (S.fire) for (let i = 0; i < NS; i++) if (S.fire[i] > 0) { const a = slotAng(i); return { x: Math.cos(a) * (RF - 1.15) * wk(a), y: Math.sin(a) * (RF - 1.15) * wk(a), i }; } for (const k in S.bld) if (S.bld[k].fire > 0) { const p = bldFront(k, 0); if (p) { p.k = k; return p; } } return null; }
 function bsFree(a, n) {   /* свободен днём — может на стройку: лучник на отдыхе, мастер без починки, добытчик без лесопилки, знахарь без грядок, ученик и наставник без площадки */
   const j = a.jd || a.job || 'guard'; if (a.dog || a.wnd || a.hide) return false;   /* по дневному занятию: лучник без навыка днём ходит стражем — но он не страж, и на стройку годится */
   if (j === 'archer') return true; if (j === 'master') return !repairSpot(); if (j === 'gather') return !workOf(a);
@@ -10774,7 +10794,7 @@ function jobWork(a, g, night) {   // работа на месте, когда в
     if (night) return; a.bt = (a.bt || 0) - g * jobK(a); if (a.bt > 0) return;
     a.bt = 4; const w = repairSpot(), half = countW('workshop') > 0;
     if (w && Math.hypot(w.x - a.x, w.y - a.y) < 2.4) { const free = half && (a.rn = (a.rn || 0) + 1) % 2 === 0; if (free || S.inv.wood > 0) { if (!free) S.inv.wood--; S.fence[w.i] = FENCE_MAX(w.i); floatTxt(a.x, a.y - .6, 'чинит стену', '#d8c48a'); gainXp(1); } }
-    else if (!w && S.roof < roofMax() && S.inv.wood > 0 && Math.hypot(a.x, a.y) < RF) { S.inv.wood--; S.roof = Math.min(roofMax(), S.roof + 3); floatTxt(a.x, a.y - .6, 'чинит крышу', '#d8c48a'); gainXp(1); }
+    else if (!w && S.roof < roofMax() && S.inv.wood > 0 && nr(a.x, a.y) < RF) { S.inv.wood--; S.roof = Math.min(roofMax(), S.roof + 3); floatTxt(a.x, a.y - .6, 'чинит крышу', '#d8c48a'); gainXp(1); }
   } else if (isPupil(a.job) && !night) sklPupil(a, g);
   else if (a.job === 'gather' && !night) { a.bt = (a.bt || 0) - g; if (a.bt <= 0) { a.bt = rnd(5, 9); const k = workOf(a); if (k && Math.hypot(a.x - a.post.x, a.y - a.post.y) < 1.2) { const saw = S.bld[k].type === 'sawmill'; a.sw = .2; burst(a.x, a.y - .2, saw ? '#d8b070' : '#9a9a94', 5, 1.2, .05, .4); } } }
 }
@@ -11132,7 +11152,7 @@ function startWave() {   // разломы открыты; волна идёт �
   const seen = pl.told; pl.told = 1; S.riftT = S.t; sleeping = false; shake = Math.max(shake, .7); auThing('wall', S.hero.x, S.hero.y);
   toast(`[Разлом в барьере: ${pl.dirs.map(d => compassOf(d.a)).join(', ')}]`); if (!seen) think('rift0', 'Треснуло. Был бы дозорный — знал бы со вчера, где.', true);
 }
-function logBreach(bi) { sootAdd(Math.cos(slotAng(bi)) * RF, Math.sin(slotAng(bi)) * RF + .3, 1.1); const L = S.nlog; if (!L) return; L.breach++; const c = compassOf(slotAng(bi)); L.br[c] = (L.br[c] || 0) + 1; }
+function logBreach(bi) { sootAdd(Math.cos(slotAng(bi)) * RF * wk(slotAng(bi)), Math.sin(slotAng(bi)) * RF * wk(slotAng(bi)) + .3, 1.1); const L = S.nlog; if (!L) return; L.breach++; const c = compassOf(slotAng(bi)); L.br[c] = (L.br[c] || 0) + 1; }
 function weakSpan() { let bi = 0, bq = 9; for (let i = 0; i < NS; i++) { const q = S.fence[i] > 0 ? S.fence[i] / FENCE_MAX(i) + (S.tower[i] ? .3 : 0) : -1; if (q < bq) { bq = q; bi = i; } } return bi; }
 function makeBoss(n, x, y) { const kind = BOSS[n][0], sp = SP[kind], nn = S.nights + 1, m = makeMon(kind, x, y, sp.ai === 'gus' ? 8 : sp.lv ? sp.lv[1] : 8); m.boss = n + 1; m.inv = 1; m.wv = 'ram'; m.home = n === 2 ? { x: 0, y: RF - 2 } : { x: 0, y: 0 }; m.hp = m.maxhp = Math.round(m.maxhp * (kind === 'adult' ? 8 : 2.5) + 40 + nn * 5); m.dmgK = 1.3; m.persist = 1; if (n === 4) m.shieldB = 1; return m; }
 const BOSS_T = 525;   // 02:00 по игровым часам (день начинается в 05:00, час — 25 единиц): вожак волны выходит из разлома
@@ -11168,14 +11188,14 @@ function waveStep(g) {
   if (boss) cineStart([{ m: boss, x: boss.x, y: boss.y, T: 2.6, cap: `Вожак · ${BOSS[boss.boss - 1][1]}` }]);
 }
 function wvStep(m, g) {   // особые повадки тварей волны и приёмы вожаков
-  const r = Math.hypot(m.x, m.y);
+  const r = nr(m.x, m.y);
   if (m.rage > 0) m.rage -= g;
   if (m.torch && r < RF - .8) torchStep(m, g);
   if (m.wv === 'run') {   // бегун обходит стену снаружи до самого слабого пролёта и ломится там
     if (r > RF - .3) { m.rt = (m.rt || 0) - g; if (m.rt <= 0 || m.ws == null) { m.rt = 4; m.ws = weakSpan(); }
       const a = slotAng(m.ws), am = Math.atan2(m.y, m.x), da = ((a - am + Math.PI) % TAU + TAU) % TAU - Math.PI;
-      if (Math.abs(da) > Math.PI / NS * .55) { const st = Math.sign(da) * Math.min(Math.abs(da), .4), rr = (RF + 2.6) / Math.cos(st); m.via = { x: Math.cos(am + st) * rr, y: Math.sin(am + st) * rr }; }   // по дуге целимся по касательной, чтобы не сползать к стене
-      else m.via = { x: Math.cos(a) * (RF - 1.5), y: Math.sin(a) * (RF - 1.5) };
+      if (Math.abs(da) > Math.PI / NS * .55) { const st = Math.sign(da) * Math.min(Math.abs(da), .4), rr = (RF + 2.6) / Math.cos(st); m.via = { x: Math.cos(am + st) * rr * wk(am + st), y: Math.sin(am + st) * rr * wk(am + st) }; }   // по дуге целимся по касательной, чтобы не сползать к стене
+      else m.via = { x: Math.cos(a) * (RF - 1.5) * wk(a), y: Math.sin(a) * (RF - 1.5) * wk(a) };
     } else m.via = null; }
   if (!m.boss) return; m.bt = (m.bt || 5) - g;
   if (m.boss === 3 && r < RF - .8) m.home = { x: 0, y: 0 };
@@ -11187,15 +11207,15 @@ function wvStep(m, g) {   // особые повадки тварей волны
 }
 function wvWall(m, bi, g) {   // у стены: подкоп, лаз, поджог. true — тварь занята этим и стену не грызёт
   const lv = S.wall[bi] || 1;
-  if ((m.wv === 'dig' || m.wv === 'climb') && lv < 4) { m.dg = (m.dg || 0) + g; if (m.dg > (m.wv === 'dig' ? 2.2 : 1.6)) { m.dg = 0; const rr = Math.hypot(m.x, m.y) || 1, k = (RF - 1.3) / rr; burst(m.x, m.y, '#5a4a36', 10, 1.8, .08, .5); m.x *= k; m.y *= k; floatTxt(m.x, m.y - .5, m.wv === 'dig' ? 'подкоп' : 'перелез', '#d8c48a'); burst(m.x, m.y, '#5a4a36', 10, 1.8, .08, .5); logBreach(bi); } return true; }
+  if ((m.wv === 'dig' || m.wv === 'climb') && lv < 4) { m.dg = (m.dg || 0) + g; if (m.dg > (m.wv === 'dig' ? 2.2 : 1.6)) { m.dg = 0; const rr = nr(m.x, m.y) || 1, k = (RF - 1.3) / rr; burst(m.x, m.y, '#5a4a36', 10, 1.8, .08, .5); m.x *= k; m.y *= k; floatTxt(m.x, m.y - .5, m.wv === 'dig' ? 'подкоп' : 'перелез', '#d8c48a'); burst(m.x, m.y, '#5a4a36', 10, 1.8, .08, .5); logBreach(bi); } return true; }
   if (m.torch && lv < 4) { if (!S.fire) S.fire = []; if (!(S.fire[bi] > 0)) { S.fire[bi] = lv >= 3 ? 6 : 10; if (!S.fireTold) { S.fireTold = 1; toast('[Стена горит] Камень не горит.'); } } }
   if (m.boss === 3 && isGateO(bi) && !m.rammed) { m.rammed = 1; S.fence[bi] = Math.max(0, S.fence[bi] - 45); shake = Math.max(shake, .8); toast('[Таран в ворота]'); burst(m.x, m.y, '#8a6a40', 24, 3, .1, .7); }
   return false;
 }
 function fireStep(g) {   // горящие пролёты
-  if (!S.fire) return; const yw = countW('ywell') > 0; for (let i = 0; i < NS; i++) { if (!(S.fire[i] > 0)) continue; if (yw && S.fire[i] > 3) S.fire[i] = 3; S.fire[i] -= g; if (S.fire[i] <= 0) { sootAdd(Math.cos(slotAng(i)) * RF, Math.sin(slotAng(i)) * RF + .3, 1.3); (S.sootW || (S.sootW = {}))[i] = S.day + S.t / DAY; } if (!(S.fence[i] > 0) || (S.wall[i] || 1) >= 4) { S.fire[i] = 0; continue; }
+  if (!S.fire) return; const yw = countW('ywell') > 0; for (let i = 0; i < NS; i++) { if (!(S.fire[i] > 0)) continue; if (yw && S.fire[i] > 3) S.fire[i] = 3; S.fire[i] -= g; if (S.fire[i] <= 0) { sootAdd(Math.cos(slotAng(i)) * RF * wk(slotAng(i)), Math.sin(slotAng(i)) * RF * wk(slotAng(i)) + .3, 1.3); (S.sootW || (S.sootW = {}))[i] = S.day + S.t / DAY; } if (!(S.fence[i] > 0) || (S.wall[i] || 1) >= 4) { S.fire[i] = 0; continue; }
     S.fence[i] = Math.max(0, S.fence[i] - 4 * g); if (!S.fence[i]) { toast('[Ограда: прогорела]'); S.wall[i] = 1; if (S.tower[i]) { S.tower[i] = 0; toast('[Вышка рухнула]'); } logBreach(i); }
-    if (Math.random() < g * 16) { const a = slotAng(i) + rnd(-1, 1) * Math.PI / NS; parts.push({ x: Math.cos(a) * RF, y: Math.sin(a) * RF - rnd(.3, 1.4), vx: rnd(-.2, .2), vy: -rnd(.6, 1.4), life: .7, max: .7, col: Math.random() < .5 ? '#ffb050' : '#ff7a30', size: .08, g: 0, glow: 1 }); } }
+    if (Math.random() < g * 16) { const a = slotAng(i) + rnd(-1, 1) * Math.PI / NS; parts.push({ x: Math.cos(a) * RF * wk(a), y: Math.sin(a) * RF * wk(a) - rnd(.3, 1.4), vx: rnd(-.2, .2), vy: -rnd(.6, 1.4), life: .7, max: .7, col: Math.random() < .5 ? '#ffb050' : '#ff7a30', size: .08, g: 0, glow: 1 }); } }
 }
 function waveDawn() {   // утро после волны: награда и летопись
   const L = S.nlog; S.nlog = null; S.wq = []; S.fire = []; S.fireTold = 0; const pl = S.plan; S.plan = pl && pl.day >= S.day ? pl : null; S.riftT = 0; if (!L) return null;
@@ -11248,7 +11268,7 @@ const cornerSlot = i => [1, 3, 5, 7].some(q => { let c = Math.round(q * NS / 8) 
 const twrSlot = i => !isGateO(i) && (i % 2 === 1 || !!S.tower[i]);   // площадки под башни — через один пролёт (и угловые); старые вышки остаются где стоят
 function wallWalk(a, g) {   // лучник на широкой стене сам переходит по верху к тому пролёту, перед которым враг
   if (a.mode !== 'tower' || S.tower[a.tw] || !wideSpan(a.tw)) return; if (simTime < (a.wwN || 0)) return; a.wwN = simTime + .9;
-  let E = null, bd = 1e9; for (const m of mons) { if (m.dead || !hostile(m)) continue; const r = Math.hypot(m.x, m.y); if (r < RF - 1 || r > RF + 16) continue; const d = Math.hypot(m.x - a.x, m.y - a.y); if (d < bd) { bd = d; E = m; } } if (!E) return;
+  let E = null, bd = 1e9; for (const m of mons) { if (m.dead || !hostile(m)) continue; const r = nr(m.x, m.y); if (r < RF - 1 || r > RF + 16) continue; const d = Math.hypot(m.x - a.x, m.y - a.y); if (d < bd) { bd = d; E = m; } } if (!E) return;
   const t = slotOf(E.x, E.y); if (t === a.tw) return; let d = ((t - a.tw) % NS + NS) % NS; const dir = d <= NS / 2 ? 1 : -1, nx = ((a.tw + dir) % NS + NS) % NS;
   if (!wideSpan(nx) || S.tower[nx] || twrMen(nx) > 0) return; a.tw = nx; }
 const twrMaxL = i => { const L = S.wall[i] || 1; return L >= 4 ? 3 : L >= 3 ? 2 : L >= 2 ? 1 : 0; };   // башня не выше своей стены: частокол — I, брёвна — II, камень — III
@@ -11278,15 +11298,15 @@ function drawShots() {
 }
 function twrMove(a, g) {   // у своей башни стрелять не в кого, а есть свободная заметно ближе к врагу — перебегает туда
   a.rlT = (a.rlT || 0) - g; if (a.rlT > 0) return; a.rlT = 1.5 + Math.random() * .6;
-  const th = []; for (const m of mons) { if (m.dead || m.hp <= 0 || m.st === 'hide' || m.st === 'lurk' || SP[m.kind].ai === 'flee' || (SP[m.kind].ai === 'drift' && !m.angry) || (SP[m.kind].apex && m.st === 'idle')) continue; if (m.camp && S.camp && (S.camp.truce || S.camp.parley)) continue; if (!(m.inv || hostile(m)) || Math.hypot(m.x, m.y) > RF + 26) continue; th.push(m); }
-  if (!th.length) return; const near = i => { const A = slotAng(i), x = Math.cos(A) * RF, y = Math.sin(A) * RF; let d = 1e9; for (const m of th) d = Math.min(d, Math.hypot(m.x - x, m.y - y)); return d; };
+  const th = []; for (const m of mons) { if (m.dead || m.hp <= 0 || m.st === 'hide' || m.st === 'lurk' || SP[m.kind].ai === 'flee' || (SP[m.kind].ai === 'drift' && !m.angry) || (SP[m.kind].apex && m.st === 'idle')) continue; if (m.camp && S.camp && (S.camp.truce || S.camp.parley)) continue; if (!(m.inv || hostile(m)) || nr(m.x, m.y) > RF + 26) continue; th.push(m); }
+  if (!th.length) return; const near = i => { const A = slotAng(i), x = Math.cos(A) * RF * wk(A), y = Math.sin(A) * RF * wk(A); let d = 1e9; for (const m of th) d = Math.min(d, Math.hypot(m.x - x, m.y - y)); return d; };
   const cur = near(a.tw); let best = -1, bd = cur - 4;
   for (let i = 0; i < NS; i++) { if (i === a.tw || !postOk(i) || twrMen(i) >= twrCap(i) || (S.wj && S.wj[i])) continue; if (S.allies.some(x => x !== a && x.hp > 0 && x.job === 'archer' && x.tw === i && x.mode === 'tower')) continue; const d = near(i); if (d < bd && d < cur * .8) { bd = d; best = i; } }
   if (best >= 0) { a.tw = best; a.jt = 0; }
 }
 function towerStep(a, g) {   // житель на вышке (или на боевом ходу стены): стреляет тем, чем вооружена вышка
   const i = a.tw, T = twr(i), ang = slotAng(i), second = T && T.t === 'bast' && S.allies.find(x => x.mode === 'tower' && x.tw === i && x.hp > 0) !== a, off = T && T.t === 'bast' ? (second ? .45 : -.45) : 0;
-  const tx = Math.cos(ang) * RF - Math.sin(ang) * off, ty = Math.sin(ang) * RF + Math.cos(ang) * off, dd = Math.hypot(tx - a.x, ty - a.y);
+  const tx = Math.cos(ang) * RF * wk(ang) - Math.sin(ang) * off, ty = Math.sin(ang) * RF * wk(ang) + Math.cos(ang) * off, dd = Math.hypot(tx - a.x, ty - a.y);
   if (dd > .2) {   // бежит к своей башне: по двору — в обход построек, у самой стены — напрямик; на бегу стреляет по ближайшему
     let wx = tx, wy = ty; if (dd > 1.6) { const kq = (RF - 1.15) / RF, nw = navTo(a, tx * kq, ty * kq); if (nw) { wx = nw[0]; wy = nw[1]; } }
     const wd = Math.hypot(wx - a.x, wy - a.y) || .01, sp = Math.min((dd > 3 ? 3.7 : 3.2) * g, wd); a.x += (wx - a.x) / wd * sp; a.y += (wy - a.y) / wd * sp; a.moving = true; a.walk += g;
@@ -11319,7 +11339,7 @@ function openWall(i) {   // пролёт внешней стены: стена, 
   if (L < 2) add(gate ? 'Ворота вместо калитки, частокол' : 'Частокол', 'Прочность 48 вместо 24. На частокол можно ставить вышку.', costOf({ wood: 2, stone: 1 }), H >= 2, H >= 2 ? '' : 'с Хаты (дом ур. 2)', () => { wallJob(i, 2); workXp(1, 'wallp'); });
   if (L === 2) add('Бревенчатая стена', 'Прочность 120 вместо 48.', costOf({ wood: 4 }), full && H >= 5, !full ? 'сначала замкнуть ограду целиком' : H < 5 ? 'с Усадьбы (дом ур. 5)' : '', () => { wallJob(i, 3); workXp(2, 'wall2'); });
   if (L === 3) add('Каменная стена', 'Прочность 240. Сначала разбирают брёвна, потом кладут камень: пока идёт кладка, пролёт открыт.', costOf({ stone: 6, wood: 2 }), H >= 6, H >= 6 ? '' : 'с Острога (дом ур. 6)', () => { wallJob(i, 4); workXp(4, 'wall3'); });
-  if (wideSpan(i) && !S.hw && Math.hypot(S.hero.x, S.hero.y) < RF) add('Подняться на стену', 'По широкой стене можно ходить вдоль всей крепости. Сверху бьёт только лук, арбалет и праща; достать тебя могут только летуны и стрелки. Спуститься — кнопкой действия.', {}, true, '', () => { closeModal(); hwUp(); }, 'wall');
+  if (wideSpan(i) && !S.hw && nr(S.hero.x, S.hero.y) < RF) add('Подняться на стену', 'По широкой стене можно ходить вдоль всей крепости. Сверху бьёт только лук, арбалет и праща; достать тебя могут только летуны и стрелки. Спуститься — кнопкой действия.', {}, true, '', () => { closeModal(); hwUp(); }, 'wall');
   if (L === 5) add('Широкая каменная стена', 'Прочность 600. Вдвое толще, по верху можно ходить. Обычные твари ей не вредят — идут к воротам и проломам; ломают только крупные. Через неё не бьют в ближнем бою: только стрелки сверху.', costOf({ stone: 20, wood: 6 }), H >= 9, H >= 9 ? '' : 'с Хором (дом ур. 9)', () => { wallJob(i, 6); workXp(6, 'wall6'); });
   if (L === 6 && !gate) add('Крепостная стена', 'Прочность 900 вместо 600. Выше и толще, с белокаменным поясом; ночью фонари на стене светят на 4 шага в поле. Лучники на ней бьют на 15% сильнее.', costOf({ stone: 30, wood: 8 }), H >= 11, H >= 11 ? '' : 'с Цитадели (дом ур. 11)', () => { wallJob(i, 7); workXp(7, 'wall7'); });
   if (L === 4) add('Зубцы и боевой ход', 'Прочность 360. Стрелок может встать прямо на стену, без вышки.', costOf({ stone: 10, wood: 4 }), H >= 8, H >= 8 ? '' : 'с Детинца (дом ур. 8)', () => { wallJob(i, 5); workXp(5, 'wall4'); });
@@ -11331,7 +11351,7 @@ function openWall(i) {   // пролёт внешней стены: стена, 
     if (T.l === 2 && W0.br) W0.br.forEach((b, n) => add(`${W0.n} III: ${b[0]}`, b[1] + ' Выбор навсегда.', costOf(W0.c[2]), mx >= 3, mx >= 3 ? '' : 'башня не выше стены: нужна каменная стена на этом пролёте', () => { T.l = 3; T.b = n + 1; workXp(8, 'tower3_' + T.t); }, 'tower'));
     const c0 = W0.c[0]; opts.push({ t: 'Снести вышку', d: `Вернётся: ${costTxt({ wood: Math.floor((c0.wood || 0) / 2), stone: Math.floor((c0.stone || 0) / 2) }) || 'ничего'}.`, c: {}, ok: true, why: '', g: 'tower', fn: () => { S.inv.wood += Math.floor((c0.wood || 0) / 2); S.inv.stone += Math.floor((c0.stone || 0) / 2); twrFit(i, () => { S.tower[i] = 0; }); } }); }
   if (!gate && S.spk && !S.spk[i]) add('Колья наружу', 'Заострённые брёвна торчат из стены. Кто стоит вплотную снаружи, каждую секунду теряет 4 здоровья, у каменной стены — 6. Летунов не задевает.', costOf(SPKC), L >= 2, L >= 2 ? '' : 'нужен частокол или крепче', () => { S.spk[i] = 1; workXp(2, 'spk'); }, 'wall');
-  if (!S.moat[i]) add(gate ? 'Ров перед воротами' : 'Ров перед пролётом', 'Твари вязнут во рву на 2 секунды, крупные — вдвое дольше; ты и жители идёте по нему вдвое медленнее.' + (gate ? ' Через ров сразу ставится деревянный мост.' : ''), costOf(MOATC), H >= 6, H >= 6 ? '' : 'с Острога (дом ур. 6)', () => { S.moat[i] = 1; yardV++; if (gate) brgGet(i); workXp(2, 'moat'); }, 'wall');
+  if (!S.moat[i] && !wSec(i)) add(gate ? 'Ров перед воротами' : 'Ров перед пролётом', 'Твари вязнут во рву на 2 секунды, крупные — вдвое дольше; ты и жители идёте по нему вдвое медленнее.' + (gate ? ' Через ров сразу ставится деревянный мост.' : ''), costOf(MOATC), H >= 6, H >= 6 ? '' : 'с Острога (дом ур. 6)', () => { S.moat[i] = 1; yardV++; if (gate) brgGet(i); workXp(2, 'moat'); }, 'wall');
   if (S.moat[i] === 1) add('Широкий ров', 'Втрое шире. Твари вязнут на 6 секунд, крупные — на 8; ты и жители идёте по нему вчетверо медленнее. Кольца укреплений отодвигаются за ров.', costOf(MOATC2), H >= 8, H >= 8 ? '' : 'с Детинца (дом ур. 8)', () => { S.moat[i] = 2; yardV++; solV++; workXp(3, 'moat2'); }, 'wall');
   if (gate && S.moat[i]) { const b = brgGet(i), cs = costOf({ stone: S.moat[i] === 2 ? 24 : 12 });
     if (b && b.t === 1 && b.hp <= 0) add('Починить мост', 'Деревянный мост сломан: все идут вброд.', costOf({ wood: 4 }), true, '', () => { b.hp = BRG_HP; }, 'wall');
@@ -11344,7 +11364,7 @@ function openWall(i) {   // пролёт внешней стены: стена, 
     const tw = grp('tower'), wl = grp('wall');
     return (bl ? `<div class="invh">Башня на этой площадке</div><div class="mini">Башня встаёт в стену и делает пролёт на четверть прочнее. Выше своей стены она не растёт: на частоколе — I уровень, на брёвнах — II, на камне — III.</div><div class="bgrid">${bl}</div>` : !gate && !T ? '<div class="mini" style="margin-top:8px">Площадки под башни — на соседних пролётах, через один. Здесь только стена.</div>' : '') + (tw ? `<div class="invh">Башня</div>${tw}` : '') + (wl ? `<div class="invh">${gate ? 'Ворота' : 'Стена'}</div>${wl}` : '') + (opts.length ? '' : '<div class="mini">Здесь больше нечего строить.</div>') + '<div id="bsheet"></div>'; })()}`);
   $('mbox').querySelectorAll('[data-twb]').forEach(b => b.onclick = () => { const k = +b.dataset.twb, o = opts[k], e = $('bsheet'); e.innerHTML = `<div class="bsh">${twrImg(o.tw)}<div><b>${o.t}</b><div class="d">${o.d}</div></div></div><div class="cost">${costChips(o.c)}</div>${o.why ? `<div class="why">${capF(o.why)}.</div>` : `<button class="btn" data-o="${k}" ${o.ok ? '' : 'disabled'}>${o.ok ? 'Строить' : 'Не хватает ресурсов'}</button>`}`; e.classList.add('on'); $('mbox').querySelectorAll('.bcard').forEach(c => c.classList.toggle('on', c === b)); bindO(e); });
-  const bindO = root => root.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const o = opts[+b.dataset.o]; if (!o.ok) return; pay(o.c); o.fn(); burst(Math.cos(slotAng(i)) * RF, Math.sin(slotAng(i)) * RF, '#8a6a40', 14, 1.6, .08, .6); closeModal(); });
+  const bindO = root => root.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const o = opts[+b.dataset.o]; if (!o.ok) return; pay(o.c); o.fn(); burst(Math.cos(slotAng(i)) * RF * wk(slotAng(i)), Math.sin(slotAng(i)) * RF * wk(slotAng(i)), '#8a6a40', 14, 1.6, .08, .6); closeModal(); });
   bindO($('mbox'));
 }
 // ---- ловушки в поле: яма, сигнальный костёр, смоляной жёлоб, камень-оберег ----
@@ -12141,6 +12161,25 @@ function wallArc(g, lvl, R, a0, a1, dmg, seed) {
     if (dmg >= 1) for (let i = 0; i < 2; i++) { const a = b0 + rn() * (b1 - b0), cr = bx(.05, .5 + rn() * .5, .02, MT.black, Math.cos(a) * (R + t / 2 + .04), .3 + rn() * .5, Math.sin(a) * (R + t / 2 + .04)); cr.rotation.y = -a + Math.PI / 2; cr.rotation.z = (rn() - .5) * .6; cr.castShadow = false; g.add(cr); }
   }
 }
+// 10.97: у Цитадели западный кусок кольца — прямая вдоль берега реки (x = −WCX). Прямую рисуем дугой огромного круга с серединой далеко на востоке: та же модель стены, те же куски
+const WCB = 2400, WCBS = () => Math.acos(Math.min(1, WCX / RF));   // радиус «прямой»; полуугол сектора хорды от запада
+function wallSplit(R, a0, a1) {   // [a0,a1] → куски: [b0, b1, хорда?]
+  if (R !== RF || !isCit()) return [[a0, a1, 0]]; const bs = WCBS(), out = []; let c0 = Math.PI - bs, c1 = Math.PI + bs;
+  for (let s = -1; s <= 1; s++) { const k0 = c0 + s * TAU, k1 = c1 + s * TAU, u0 = Math.max(a0, k0), u1 = Math.min(a1, k1); if (u1 > u0 + 1e-9) out.push([u0, u1, 1]); }
+  if (!out.length) return [[a0, a1, 0]]; out.sort((p, q) => p[0] - q[0]); const res = []; let cur = a0;
+  for (const p of out) { if (p[0] > cur + 1e-9) res.push([cur, p[0], 0]); res.push(p); cur = p[1]; } if (a1 > cur + 1e-9) res.push([cur, a1, 0]); return res;
+}
+const chordY = b => -WCX * Math.tan(b), chordPhi = b => Math.PI - Math.asin(chordY(b) / WCB);   // точка хорды на луче b; её угол на большом круге
+function wallPath(g, lvl, R, a0, a1, dmg, seed) {   // как wallArc, но у Цитадели на западе — по хорде
+  for (const [b0, b1, ch] of wallSplit(R, a0, a1)) { if (!ch) { wallArc(g, lvl, R, b0, b1, dmg, seed); continue; }
+    const sub = new V3.Group(); wallArc(sub, lvl, WCB, chordPhi(b0), chordPhi(b1), dmg, seed); sub.position.x = WCB - WCX; g.add(sub); }
+}
+function pathBox(R, a0, a1, t, h, pad) {   // рамка куска стены (дуги и хорды)
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const [b0, b1, ch] of wallSplit(R, a0, a1)) { if (!ch) { const q = arcBox(R, b0, b1, t, h, 0); x0 = Math.min(x0, q.x0); x1 = Math.max(x1, q.x1); z0 = Math.min(z0, q.z0); z1 = Math.max(z1, q.z1); continue; }
+    for (const b of [b0, b1]) { const y = chordY(b); x0 = Math.min(x0, -WCX - t); x1 = Math.max(x1, -WCX + t); z0 = Math.min(z0, y - t); z1 = Math.max(z1, y + t); } }
+  pad = pad || 0; return { x0: x0 - pad, x1: x1 + pad, z0: z0 - pad, z1: z1 + pad, h };
+}
 function arcBox(R, a0, a1, t, h, pad) {   // рамка дуги: по углам и по осям, которые дуга пересекает
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const as = [a0, a1]; for (let k = Math.ceil(a0 / (Math.PI / 2)); k * Math.PI / 2 < a1; k++) as.push(k * Math.PI / 2);
   for (const a of as) for (const r of [R - t, R + t]) { const x = Math.cos(a) * r, z = Math.sin(a) * r; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
@@ -12603,6 +12642,142 @@ const CITP = { k: '', P: null };
 function citKey() { const k = SEA.on ? SEA.k : -1; return (k === 2 && SEA.w > .5 ? 's' : k === 0 ? 'i' : '-') + (citBridgeUp() ? 'u' : 'd') + (S.gfire ? 'f' : '0') + (mndLf() ? 'h' + mndLf() : ''); }   // h — замок на холме: мост на подъёме   // зима — снег (когда зима в силе), лето — плющ
 function citBridgeUp() { return !!(S.bridgeUp); }
 function citPart(k) { const key = citKey(); if (CITP.k !== key || !CITP.P || !CITP.P[k]) { CITP.P = citParts({ snow: key[0] === 's', ivy: key[0] === 'i', bridgeUp: key[1] === 'u', lit: key[2] === 'f', hill: key[3] === 'h' ? +key.slice(4) : 0 }); CITP.k = key; } const g = CITP.P[k]; CITP.P[k] = null; return g; }
+// ---- 10.97: речные ворота Цитадели (из проработки «Речные ворота», вариант 2). Начало координат модели — середина проёма в стене на хорде (x = −WCX, y = RVD.y); запад — к −x, юг — к +z ----
+const VY = RVY_H;   // уровень проезда: ворота на цоколе, мост и предмостье на одной высоте над водой
+function vM() { const M = citMats(); return Object.assign({}, M, { st: MT.stone, stL: MT.stoneL, stD: MT.stoneD || MT.stone, pl: MT.planksD, plL: MT.planks, wood: MT.woodD, woodL: MT.woodL, iron: MT.iron, blk: MT.black, rope: MT.rope || MT.woodD, sack: MT.sack || MT.planks, canvas: MT.canvas || MT.planks, shingle: MT.shingle, cu: citRoof(), cuD: citRoof(1) }); }
+function vRod(g, A, B, r, mat) { const L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]), m = cyl(r, r, L, 6, mat, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2); m.lookAt(new V3.Vector3(B[0], B[1], B[2])); m.rotateX(Math.PI / 2); g.add(m); return m; }
+function vBanner(g, x, y, z, ry, w, h) { const b = new V3.Mesh(new V3.PlaneGeometry(w || .55, h || 1.9), citMats().arms); b.position.set(x, y, z); b.rotation.y = ry || 0; b.castShadow = true; g.add(b); g.add(bx((w || .55) + .14, .05, .05, MT.iron, x, y + (h || 1.9) / 2 + .02, z + .02)); }
+function vLantern(g, x, y, z, h) {   // кованый фонарь на столбе: светится ночью
+  h = h || 1.3; g.add(cyl(.045, .06, h, 7, MT.iron, x, y + h / 2, z)); g.add(cyl(.09, .09, .06, 8, MT.iron, x, y + h + .02, z));
+  g.add(bx(.22, .28, .22, MT.iron, x, y + h + .05, z)); for (const [dx, dz, ry] of [[0, .112, 0], [0, -.112, Math.PI], [.112, 0, Math.PI / 2], [-.112, 0, -Math.PI / 2]]) g.add(plane(.15, .2, MT.winN, x + dx, y + h + .19, z + dz, ry));
+  g.add(cone(.17, .16, 4, MT.iron, x, y + h + .33, z)); (g.userData.fire = g.userData.fire || []).push([x, y + h + .19, z, .9]);
+}
+function vBarrel(g, x, y, z, ry) { const b = new V3.Group(); b.add(cyl(.2, .2, .5, 12, MT.planks, 0, .25, 0)); b.add(cyl(.22, .22, .05, 12, MT.iron, 0, .1, 0)); b.add(cyl(.22, .22, .05, 12, MT.iron, 0, .4, 0)); b.position.set(x, y, z); if (ry) { b.rotation.z = Math.PI / 2; b.rotation.y = ry; b.position.y += .2; } g.add(b); }
+function vCrate(g, x, y, z, s, ry) { const c = bx(.5 * s, .45 * s, .5 * s, MT.planksD, x, y, z); c.rotation.y = ry || 0; g.add(c); const t = bx(.52 * s, .06 * s, .1 * s, MT.woodL, x, y + .2 * s, z); t.rotation.y = ry || 0; g.add(t); }
+function vBartizan(g, x, z, y0, r) {   // навесная башенка на углу: каменная воронка-кронштейн, барабан с бойницами, медный колпак со шпилем
+  const M = vM(), c = cone(r * .95, .9, 16, M.granD, x, 0, z); c.rotation.x = Math.PI; c.position.y = y0 - .45; g.add(c);
+  g.add(cyl(r, r, 2.0, 18, M.gran, x, y0 + 1.0, z)); g.add(cyl(r + .05, r + .05, .14, 18, M.band, x, y0 + .3, z)); g.add(cyl(r + .06, r + .06, .16, 18, M.band, x, y0 + 2.0, z));
+  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + .78; slit(g, x + Math.cos(a) * (r + .01), y0 + 1.1, z + Math.sin(a) * (r + .01), Math.PI / 2 - a, .4); }
+  g.add(cone(r + .2, r * 2.6, 16, M.cu, x, y0 + 2.08, z)); citSpire(g, x, y0 + 2.08 + r * 2.6, z, .55);
+}
+function vArchFace(x0, x1, yb, yt, arches, depth, mat) {   // стена с арками (экструзия): контур идёт по низу и обходит арки сверху; arches — [центр, полупролёт, пята] по возрастанию x
+  const s = new V3.Shape(); s.moveTo(x0, yb);
+  for (const [c, r, ys] of arches) { s.lineTo(c - r, yb); s.lineTo(c - r, ys); s.absarc(c, ys, r, Math.PI, 0, true); s.lineTo(c + r, yb); }
+  s.lineTo(x1, yb); s.lineTo(x1, yt); s.lineTo(x0, yt); s.lineTo(x0, yb);
+  const geo = new V3.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 16 }); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2.4, uv.getY(i) / 2.0);
+  return sh(new V3.Mesh(geo, mat));
+}
+function vGatehouse(g) {
+  const M = vM(), x0 = -3.8, x1 = 0.0, z0 = -2.3, z1 = 2.3, cx = (x0 + x1) / 2, H = 7.0, w = x1 - x0, d = z1 - z0;   /* башня выдвинута в реку: стена берега примыкает к её восточному углу */
+  // цоколь со скосом в воду, корпус, пояса
+  g.add(bx(w + .7, 1.0, d + .7, M.granD, cx - .1, -.6, 0)); g.add(bx(w + .5, .5, d + .5, M.granD, cx - .05, .4, 0)); g.add(bx(w + .56, .14, d + .56, M.band, cx - .05, .9, 0));
+  g.add(bx(w, H - .9, d, M.gran, cx, .9, 0)); for (const y of [2.7, 5.0]) g.add(bx(w + .1, .2, d + .1, M.band, cx, y, 0)); g.add(plane(w, 2.2, M.grime, cx, 2.0, z1 + .03, 0));
+  // южный фасад: бойницы внизу, высокие окна, знамёна, гербовая доска
+  for (const x of [x0 + .7, x1 - .7]) slit(g, x, 1.9, z1 + .012, 0, .6);
+  for (const x of [cx - .55, cx + .55]) citWin(g, x, 3.8, z1 + .012, 0, .46, 1.1);
+  for (const x of [x0 + .38, x1 - .38]) vBanner(g, x, 3.6, z1 + .06, 0, .5, 1.7);
+  g.add(bx(1.5, 1.7, .14, M.white, cx, 5.25, z1 + .05)); g.add(plane(1.18, 1.38, M.shield, cx, 6.1, z1 + .13, 0)); for (const x of [x0 + .5, x1 - .5]) slit(g, x, 6.0, z1 + .012, 0, .45);
+  // западная (речная) сторона: арка проезда, решётка; восточная — арка в город
+  for (const [xx, ry] of [[x0 - .012, -Math.PI / 2], [x1 + .012, Math.PI / 2]]) { g.add(plane(2.7, 3.2, M.white, xx, VY + 1.5, 0, ry)); g.add(plane(2.1, 2.7, M.blk, xx + Math.sin(ry) * .01, VY + 1.3, 0, ry)); }
+  g.add(plane(2.0, 1.3, M.grate, x0 - .03, VY + 2.0, 0, -Math.PI / 2));
+  // навесной бой по всем сторонам, медная вальмовая кровля со слуховыми окнами, гребень, шпиль
+  citMach(g, x0, z1, x1, z1, 0, 1, H + .15); citMach(g, x0, z0, x1, z0, 0, -1, H + .15); citMach(g, x0, z0, x0, z1, -1, 0, H + .15); citMach(g, x1, z0, x1, z1, 1, 0, H + .15);
+  g.add(bx(w + .2, .1, d + .2, M.flag, cx, H + .5, 0));
+  g.add(pyramid(w * .92, 3.6, M.cu, cx, H + .55, 0, d * .92));
+  for (const x of [cx - .7, cx + .7]) { const D = new V3.Group(); D.add(bx(.46, .55, .5, M.white, 0, 0, 0)); D.add(pyramid(.56, .45, M.cuD, 0, .55, 0, .5)); D.add(plane(.26, .34, M.winC, 0, .28, .26)); D.position.set(x, H + 1.35, 1.0); g.add(D); }
+  citSpire(g, cx, H + 4.15, 0, 1.0); citFlag(g, cx, H + 5.6, 0, 1.5);
+  vBartizan(g, x0 - .1, z1 + .1, 4.9, .55); vBartizan(g, x1 + .1, z1 + .1, 4.9, .55);
+  // подъёмный пролёт: стрелы-журавли из стены над аркой, цепи к концу пролёта
+  const xe = -5.65;   // конец подъёмного пролёта (у первого быка)
+  for (const s of [-1, 1]) { const zs = s * .95, A = [x0 - .05, VY + 3.75, zs], B = [xe - .25, VY + 4.7, zs]; vRod(g, A, B, .09, M.wood); vRod(g, [B[0] + .05, B[1] - .05, zs], [xe + .05, VY + .1, zs], .03, M.iron); g.add(bx(.3, .3, .3, M.iron, B[0], B[1] - .15, zs)); }
+  return g;
+}
+function vBridge(g) {   // каменный мост на быках: арки с южной и северной стороны, своды, волнорезы, парапеты с белым кантом, фонари, ниша со зверем
+  const M = vM(), half = 1.35, th = .3, ys = .05, piers = [[-5.65, -6.35], [-7.95, -8.65], [-10.25, -10.95]], xa = -5.65, xb = -12.55;   // быки: [восточный край, западный]
+  const arches = [[-11.75, .8, ys], [-9.45, .8, ys], [-7.15, .8, ys]];
+  for (const s of [-1, 1]) { const f = vArchFace(xb, xa, -.12, VY - .05, arches, th, M.gran); f.position.z = s > 0 ? half - th : -half; g.add(f); }
+  const vm = M.granD.clone(); vm.side = V3.DoubleSide; vm.color = new V3.Color(0x3a3a40);   /* своды в тени — тёмные, чтобы арки читались */
+  for (const [c, r] of arches) for (const s of [-1, 1]) { const rg = new V3.Mesh(new V3.RingGeometry(r, r + .16, 20, 1, 0, Math.PI), M.white); rg.position.set(c, ys, s * (half + .006)); if (s < 0) rg.rotation.y = Math.PI; g.add(rg); }   /* белые арочные камни */
+  for (const [c, r] of arches) { const v = new V3.Mesh(new V3.CylinderGeometry(r, r, 2 * half - .02, 16, 1, true, Math.PI / 2, Math.PI), vm); v.rotation.x = Math.PI / 2; v.position.set(c, ys, 0); g.add(sh(v)); }
+  for (const [e, w0] of piers) { const c = (e + w0) / 2, pw = e - w0; g.add(bx(pw, ys + .12, 2 * half, M.gran, c, -.12, 0));
+    for (const s of [-1, 1]) { const cw = bx(pw * .72, .8, pw * .72, M.gran, c, -.12, s * (half + .02)); cw.rotation.y = Math.PI / 4; g.add(cw); g.add(pyramid(pw * 1.02, .45, M.granD, c, .68, s * (half + .02), pw * 1.02).rotateY(0)); const cap = g.children[g.children.length - 1]; cap.rotation.y = Math.PI / 4;
+      const fo = new V3.Mesh(new V3.RingGeometry(.0, 1, 20, 1, 0, Math.PI), new V3.MeshBasicMaterial({ color: 0xe8f4f6, transparent: true, opacity: .28, depthWrite: false })); fo.rotation.x = -Math.PI / 2; fo.scale.set(.75, .45, 1); fo.position.set(c, .03, s * (half + .45)); if (s < 0) fo.rotation.z = Math.PI; g.add(fo); } }
+  // настил: камень, мостовая, бордюр, парапеты с белым кантом
+  g.add(bx(xa - xb, .25, 2 * half, M.granD, (xa + xb) / 2, VY - .3, 0)); { const pv = M.flag.clone(); pv.userData = { tile: [1.1, 1.1] }; g.add(bx(xa - xb, .04, 2 * half - .5, pv, (xa + xb) / 2, VY - .05, 0)); }
+  for (const s of [-1, 1]) { g.add(bx(xa - xb, .5, .26, M.gran, (xa + xb) / 2, VY - .05, s * (half - .13))); g.add(bx(xa - xb + .1, .1, .34, M.band, (xa + xb) / 2, VY + .45, s * (half - .13))); g.add(bx(xa - xb, .14, .1, M.granD, (xa + xb) / 2, VY - .05, s * (half - .3))); }
+  // над средним быком — выступ-ниша на южной стороне: каменный зверь и фонари
+  const c2 = (piers[1][0] + piers[1][1]) / 2; g.add(bx(1.2, .3, .6, M.gran, c2, VY - .3, half + .2)); g.add(bx(1.3, .1, .7, M.band, c2, VY - .02, half + .2)); beast3(g, c2, half + .25, 0);
+  for (const [e, w0] of piers) for (const s of [-1, 1]) vLantern(g, (e + w0) / 2 + (s > 0 && e === piers[1][0] ? .55 : 0), VY + .45, s * (half - .13), 1.0);
+  // подъёмный пролёт: доски на железе, по краям брусья
+  const xe = -5.65, x0 = -3.85; g.add(bx(x0 - xe, .18, 2.2, M.planksI, (x0 + xe) / 2, VY - .18, 0)); for (const s of [-1, 1]) g.add(bx(x0 - xe, .14, .12, M.wood, (x0 + xe) / 2, VY, s * 1.06));
+
+  // флагштоки со знамёнами на крайних быках
+  for (const [e, w0] of [piers[0], piers[2]]) { const x = (e + w0) / 2; g.add(cyl(.035, .035, 2.4, 6, MT.dark || M.wood, x, VY + 1.65, half + .02)); vBanner(g, x + .3, VY + 1.9, half + .03, 0, .5, 1.3); }
+}
+function vBridgehead(g) {   // предмостное укрепление: проездная башня, две круглые башенки, крылья стен к воде
+  const M = vM(), x0 = -15.7, x1 = -12.55, cx = (x0 + x1) / 2, d = 3.2, H = 5.0;
+  g.add(bx(x1 - x0 + .5, VY + .7, d + .5, M.granD, cx, -.6, 0)); g.add(bx(x1 - x0, H, d, M.gran, cx, VY, 0)); for (const y of [VY + 2.0, VY + H - .2]) g.add(bx(x1 - x0 + .08, .2, d + .08, M.band, cx, y, 0));
+  g.add(plane(x1 - x0, 2.0, M.grime, cx, VY + 1.0, d / 2 + .03, 0));
+  citWin(g, cx, VY + 3.0, d / 2 + .012, 0, .42, .9); vBanner(g, cx - .95, VY + 2.9, d / 2 + .05, 0, .45, 1.5); vBanner(g, cx + .95, VY + 2.9, d / 2 + .05, 0, .45, 1.5); slit(g, cx, VY + 1.3, d / 2 + .012, 0, .55);
+  for (const [xx, ry] of [[x0 - .012, -Math.PI / 2], [x1 + .012, Math.PI / 2]]) { g.add(plane(2.3, 2.9, M.white, xx, VY + 1.35, 0, ry)); g.add(plane(1.8, 2.45, M.blk, xx + Math.sin(ry) * .01, VY + 1.2, 0, ry)); }
+  citMach(g, x0, d / 2, x1, d / 2, 0, 1, VY + H + .15); citMach(g, x0, -d / 2, x1, -d / 2, 0, -1, VY + H + .15); citCren(g, x0, -d / 2, x0, d / 2, VY + H, M.gran, .5); citCren(g, x1, -d / 2, x1, d / 2, VY + H, M.gran, .5);
+  g.add(pyramid((x1 - x0) * .9, 2.4, M.cu, cx, VY + H + .55, 0, d * .9)); citSpire(g, cx, VY + H + 2.95, 0, .8); g.add(plane(1.0, 1.15, M.shield, cx, VY + 4.2, d / 2 + .13, 0)); g.add(bx(1.25, 1.4, .12, M.white, cx, VY + 3.5, d / 2 + .05));
+  for (const s of [-1, 1]) { citRound(g, x0 + .15, s * 2.0, .85, VY + 3.9, { rh: 1.9, nw: 4, wa: .3, seg: 14, sp: .6, flag: s > 0, belts: [VY + 1.8] });
+    g.add(bx(.7, VY + 2.2, 2.6, M.gran, x0 + .3, -.6, s * 3.9)); citCren(g, x0 + .3, s * 2.7, x0 + .3, s * 5.1, VY + 1.6, M.gran, .45); }
+  for (let k = 0; k < 4; k++) g.add(bx(.45, VY - k * .26, 2.4, M.stL, x0 - .3 - k * .45, -.6, 0));   // ступени вниз, на западный берег
+  for (const s of [-1, 1]) vLantern(g, x0 - .2, VY - .6 + .05, s * 1.35, 1.3);
+}
+function vQuays(g) {   // набережные у ворот: гранитная стенка, мостовая, тумбы, сходы, деревянные мостки, кран, бочки и ящики, лодки и баржа
+  const M = vM(), xq = -1.45;
+  for (const [za, zb] of [[2.95, 10.5], [-10.5, -6.9]]) { const zc = (za + zb) / 2, L = zb - za;
+    g.add(bx(.7, .95, L, M.granD, xq + .35, -.5, zc)); g.add(bx(.85, .1, L, M.band, xq + .42, .45, zc)); 
+    for (let z = za + .6; z < zb - .3; z += 1.6) { g.add(cyl(.11, .13, .36, 9, M.granD, xq + .25, .63, z)); g.add(ball(.11, M.granD, xq + .25, .83, z, .6)); } }
+  for (let k = 0; k < 5; k++) g.add(bx(.36, .46 - k * .1, 1.1, M.stL, xq - .2 - k * .36, -.5, 4.4));   // сход к воде
+  // мостки на сваях
+  const zp = 6.6, x0 = xq - .1, x1 = xq - 3.0; for (let i = 0; i < 4; i++) for (const s of [-1, 1]) g.add(cyl(.07, .08, 1.0, 7, MT.barkD, x0 - .3 - i * .85, -.1, zp + s * .45));
+  for (let k = 0; k < 8; k++) g.add(bx(x0 - x1, .05, .11, k % 3 === 1 ? M.wood : k % 2 ? MT.wood : M.woodL, (x0 + x1) / 2, .3, zp - .44 + .06 + k * .123));
+  vLantern(g, x1 + .2, .35, zp - .4, 1.1);
+  // кран-журавль на набережной: столб, укосина, верёвка, ящик
+  const kx = xq + 1.0, kz = 8.8; g.add(cyl(.12, .14, 2.6, 8, M.wood, kx, .42 + 1.3, kz)); const jb = bx(2.4, .14, .14, M.wood, kx - 1.0, 2.6, kz); jb.rotation.z = .28; g.add(jb);
+  const st = bx(1.2, .1, .1, M.wood, kx - .45, 1.75, kz); st.rotation.z = -.75; g.add(st); g.add(cyl(.012, .012, 1.3, 4, M.rope, kx - 2.05, 2.0, kz)); vCrate(g, kx - 2.05, 1.2, kz, .9, .3);
+  { const wl = cyl(.22, .22, .2, 12, M.wood, kx + .15, .9, kz); wl.rotation.x = Math.PI / 2; g.add(wl); }
+  // бочки, ящики, мешки
+  for (const [x, z] of [[xq + 1.3, 3.4], [xq + 1.75, 3.55], [xq + 1.5, 3.9]]) vBarrel(g, x, .44, z); vBarrel(g, xq + 1.55, .44, 4.55, .6);
+  vCrate(g, xq + 1.2, .44, 5.2, 1, .2); vCrate(g, xq + 1.8, .44, 5.3, .9, -.3); vCrate(g, xq + 1.45, .87, 5.25, .8, .5);
+  for (const [x, z] of [[xq + 1.1, 7.4], [xq + 1.45, 7.55]]) { g.add(ball(.24, M.sack, x, .62, z, .7)); }
+  // лодки и баржа
+  const hm = new V3.MeshLambertMaterial({ map: texHull(), side: V3.DoubleSide });
+  const boat = (x, z, ry, L, W) => { const B = new V3.Group(); B.add(hull3(L || 2.3, W || .95, .36, hm)); B.add(bx(.18, .04, (W || .95) * .75, M.pl, -.4, -.04, 0)); B.add(bx(.18, .04, (W || .95) * .75, M.pl, .35, -.04, 0)); B.position.set(x, .12, z); B.rotation.y = ry; g.add(B); return B; };
+  boat(xq - 2.0, zp + 1.05, .05); boat(xq - 2.2, 3.5, -.12); boat(-8.6, 5.4, .5);
+  const bg = boat(xq - 2.3, -8.6, .02, 3.6, 1.35); bg.add(cyl(.05, .06, 3.2, 7, M.wood, .3, 1.6, 0)); { const yd = cyl(.035, .035, 1.6, 6, M.wood, .3, 2.6, 0); yd.rotation.x = Math.PI / 2; bg.add(yd); const sl = cyl(.14, .14, 1.5, 10, MT.canvas || MT.sack || M.white, .3, 2.45, 0); sl.rotation.x = Math.PI / 2; bg.add(sl); } for (const x of [-.8, -.4]) vBarrel(bg, x, .05, .1);
+  // кувшинки и камыш у берегов
+  const rn = rngS(131); for (let i = 0; i < 26; i++) { const z = (rn() - .5) * 22, x = -.6 - rn() * 1.3 - (Math.abs(z) < 3 ? 99 : 0); if (x < -50) continue; const lp = new V3.Mesh(new V3.CircleGeometry(.16 + rn() * .1, 10, .3, 5.9), M.lily); lp.rotation.x = -Math.PI / 2; lp.rotation.z = rn() * 6; lp.position.set(x - 1.5, .04, z); g.add(lp); }
+}
+function vGate(part) { const g = new V3.Group();
+  if (part === 'g') { vGatehouse(g); g.add(cyl(2.05, 2.25, .9, 32, citMats().granD, -2.3, -.15, -4.6)); citRound(g, -2.3, -4.6, 1.7, 10.4, { rh: 4.4, nw: 8, wa: .2, flag: true, belts: [3.4, 6.9] }); }
+  if (part === 'b') vBridge(g); if (part === 'h') vBridgehead(g);
+  if (part === 'qs' || part === 'qn') { const q = new V3.Group(); vQuays(q); const keep = o => { o.updateMatrixWorld && 0; }; for (const c of [...q.children]) { const b = new V3.Box3().setFromObject(c), zc = (b.min.z + b.max.z) / 2; if ((part === 'qs') === (zc > 0)) g.add(c); } if (q.userData.fire) g.userData.fire = q.userData.fire.filter(f => (part === 'qs') === (f[2] > 0)); }
+  return g; }
+function vChan() {   // канал от реки ко рву: гранитные стенки, белый кант, вода; горбатый мостик; шлюз с воротом у рва
+  const g = new V3.Group(), M = vM(), x0 = -29.6, x1 = -18.75, w = x1 - x0, cx = (x0 + x1) / 2, z = -5.3, hw = .95;
+  const wt = new V3.Mesh(new V3.PlaneGeometry(w, 2 * hw), M.water); wt.rotation.x = -Math.PI / 2; wt.position.set(cx, .03, z); wt.receiveShadow = true; g.add(wt);
+  for (const s of [-1, 1]) { g.add(bx(w, .42, .3, M.gran, cx, -.2, z + s * (hw + .15))); g.add(bx(w, .08, .4, M.band, cx, .22, z + s * (hw + .15))); }
+  const xb = -25.5; for (let k = -3; k <= 3; k++) { const t = k / 3.5, y = .5 + (1 - t * t) * .35; g.add(bx(.4, .14, 1.0, M.gran, xb + k * .4, y - .1, z - .0).rotateZ(-t * .35)); }   // горбатый мостик
+  for (const s of [-1, 1]) for (let k = -3; k <= 3; k++) { const t = k / 3.5, y = .5 + (1 - t * t) * .35; g.add(bx(.42, .26, .1, M.white, xb + k * .4, y + .02, z + s * .52)); }
+  const xs = -20.4; for (const s of [-1, 1]) g.add(bx(.4, 1.5, .4, M.gran, xs, -.2, z + s * (hw + .2))); g.add(bx(.36, .2, 2 * hw + .8, M.gran, xs, 1.3, z));
+  g.add(bx(.12, .95, 2 * hw, M.planksI, xs - .1, .35, z)); const wh = new V3.Mesh(new V3.TorusGeometry(.34, .05, 6, 18), M.wood); wh.position.set(xs + .05, 1.75, z); wh.rotation.y = Math.PI / 2; g.add(wh);
+  for (let i = 0; i < 4; i++) { const sp = bx(.03, .64, .03, M.wood, xs + .05, 1.43, z); sp.rotation.x = i * Math.PI / 4; g.add(sp); }
+  return g;
+}
+const RVK = 'rv1', RVG = { hw: 2.3 };   // полуширина проёма под воротную башню
+function rvItems(it, lvl, cons) {   // воротная башня с водяной башней — часть пролёта WGS (нет пролёта — нет и башни)
+  rvSync(); const X = -WCX, Y = RVD.y; it.push({ id: 'rvG', k: 'RV|g|' + RVK, x: X, y: Y, sy: Y + 2.45, mk: () => vGate('g'), cons, rv: 1 });
+}
+function rvWorld(it) {   // мост, предмостье, набережные с пристанью, канал ко рву — стоят всегда, пока есть Цитадель
+  rvSync(); if (!RVD.on) return; const X = -WCX, Y = RVD.y;
+  for (const [p, sy] of [['qn', -2.8], ['b', -1.5], ['h', 3.1], ['qs', 10.6]]) it.push({ id: 'rv' + p, k: 'RV|' + p + '|' + RVK, x: X, y: Y, sy: Y + sy, mk: () => vGate(p), rv: 1 });
+  it.push({ id: 'rvC', k: 'RV|c|' + RVK, x: -24, y: Y, sy: -96, mk: () => { const g = vChan(); g.position.x = 24; const w = new V3.Group(); w.add(g); return w; }, rv: 1 });
+}
 // ---- сцена: что стоит на земле и в каком порядке это рисовать ----
 const M3S = { sig: null, items: [], ready: false, off: false, al: {}, last: {}, lights: [], ents: [], inside: false, night: 0, dt: 0, shv: 0, lw: 0, mdl: new Map() };
 const BM3 = { camp: camp3, izba: izba3, garden: garden3, bench: bench3, kennel: kennel3, forge: forge3, barn: barn3, fire: fire3, spikes: spikes3, pit: pit3, beacon: beacon3, tar: tar3, ward: ward3,
@@ -12622,23 +12797,24 @@ function m3Sig() {
   for (const k in S.bld) t += k + S.bld[k].lvl + bldSt(S.bld[k]) + (S.bld[k].ruin ? 'x' : ''); return t;
 }
 function m3SpanJob(base, lvl, R, rg, wd, dmg, i) {   // пролёт стены: модель одна, снимается кусками (чтобы люди вставали между кусками по глубине) и одной общей тенью
-  const g = new V3.Group(); rg.forEach(([r0, r1], n) => wallArc(g, lvl, R, r0, r1, dmg, i * 3.7 + n + R)); const Wl = WALL3[lvl];
-  const all = arcBox(R, rg[0][0], rg[rg.length - 1][1], Wl.t + .25, Wl.h, .1), c = m3Open(g, all);
+  const g = new V3.Group(); rg.forEach(([r0, r1], n) => wallPath(g, lvl, R, r0, r1, dmg, i * 3.7 + n + R)); const Wl = WALL3[lvl];
+  const all = pathBox(R, rg[0][0], rg[rg.length - 1][1], Wl.t + .25, Wl.h, .1), c = m3Open(g, all);
   wd.forEach(([b0, b1, first, last], j) => { const clip = [], e = .32 / R; if (!first) clip.push(new V3.Plane(new V3.Vector3(-Math.sin(b0), 0, Math.cos(b0)), 0)); if (!last) clip.push(new V3.Plane(new V3.Vector3(Math.sin(b1), 0, -Math.cos(b1)), 0));
-    const bx = arcBox(R, b0 - (first ? e : 0), b1 + (last ? e : 0), Wl.t + .25, Wl.h, .04), sp = m3Model(c, bx, clip); sp.wb = [bx, clip]; if (M3S.ready) sp.rlq = 1; else m3LightPass(c, sp, bx, clip);
+    const bx = pathBox(R, b0 - (first ? e : 0), b1 + (last ? e : 0), Wl.t + .25, Wl.h, .04), sp = m3Model(c, bx, clip); sp.wb = [bx, clip]; if (M3S.ready) sp.rlq = 1; else m3LightPass(c, sp, bx, clip);
     M3.cache.set(base + '|' + j, sp); });
   M3.cache.set(base + '|s', { sh: m3ShadowPass(c, all), t: M3.frame }); m3Close(c); return null;
 }
 function m3Ring(it, R, N, F, Wl, T, fmax, pre, op) {   // пролёты одного кольца: куски стены, общая тень пролёта, ворота, вышки; строящиеся — в лесах
   const WJ = pre === '' ? (S.wj || {}) : {};
-  const span = (i, lvl, dmg, tag, cons) => { const A = Math.PI / 2 + i * TAU / N, a0 = A - Math.PI / N, a1 = A + Math.PI / N, ng = pre === '' && i !== GATESLOT && isGateO(i), base = `W${pre}|${R}|${N}|${i}|${lvl}|${dmg}` + (ng ? '|n' : '');
+  const span = (i, lvl, dmg, tag, cons) => { const A = Math.PI / 2 + i * TAU / N, a0 = A - Math.PI / N, a1 = A + Math.PI / N, rv = pre === '' && i === WGS(), ng = pre === '' && i !== GATESLOT && !rv && isGateO(i), base = `W${pre}|${R}|${N}|${i}|${lvl}|${dmg}` + (ng ? '|n' : rv ? '|r' : '') + (R === RF && isCit() ? '|c' + WCX : '');
     let rg = [[a0, a1]];
     if (ng) { const ga = GATE3[lvl] / R, opn = gateOpenN(); rg = ga < Math.PI / N - .03 ? [[a0, A - ga], [A + ga, a1]] : []; it.push({ id: 'gateN' + tag, k: 'G|' + lvl + '|' + opn, x: 0, y: -R, sy: -R + (lvl >= 3 ? .58 : .16), mk: () => gate3(lvl, opn), gate: 1, cons }); }   // северные ворота: та же модель лицом к зрителю — проезд и створки видны изнутри двора
+    if (rv) { const ga = RVG.hw / (R * wk(A)); rg = [[a0, A - ga], [A + ga, a1]].filter(([p, q]) => q - p > .004); rvItems(it, lvl, cons); }   // башня шире пролёта — стена соседей упирается в неё   // речные ворота: проём под воротную башню
     if (i === GATESLOT) { const ga = GATE3[lvl] / R; rg = ga < Math.PI / N - .03 ? [[a0, A - ga], [A + ga, a1]] : []; it.push({ id: 'gate' + pre + tag, k: 'G|' + lvl + '|' + op, x: 0, y: R, sy: R + (lvl >= 3 ? .58 : .16), mk: () => gate3(lvl, op), gate: 1, cons }); }
     const wd = []; for (const [r0, r1] of rg) { const n = Math.max(1, Math.round(R * (r1 - r0) / .8)); for (let j = 0; j < n; j++) wd.push([r0 + j / n * (r1 - r0), r0 + (j + 1) / n * (r1 - r0), j === 0, j === n - 1]); }
     if (wd.length) { const job = () => m3SpanJob(base, lvl, R, rg, wd, dmg, i);
-      wd.forEach((w, j) => { const bm = (w[0] + w[1]) / 2; it.push({ id: 'W' + pre + tag + i + '_' + j, k: base + '|' + j, x: 0, y: 0, sy: Math.sin(bm) * R, job, jk: base, wedge: 1, slot: i, ring: pre, cons }); });
-      it.push({ id: 'Ws' + pre + tag + i, k: base + '|s', x: 0, y: 0, job, jk: base, shOnly: 1, cons, shmk: () => { const g = new V3.Group(); rg.forEach(([r0, r1], n) => wallArc(g, lvl, R, r0, r1, dmg, i * 3.7 + n + R)); const Wq = WALL3[lvl]; return { obj: g, box: arcBox(R, rg[0][0], rg[rg.length - 1][1], Wq.t + .25, Wq.h, .1) }; } }); }
+      wd.forEach((w, j) => { const bm = (w[0] + w[1]) / 2; it.push({ id: 'W' + pre + tag + i + '_' + j, k: base + '|' + j, x: 0, y: 0, sy: Math.sin(bm) * R * (R === RF ? wk(bm) : 1), job, jk: base, wedge: 1, slot: i, ring: pre, cons }); });
+      it.push({ id: 'Ws' + pre + tag + i, k: base + '|s', x: 0, y: 0, job, jk: base, shOnly: 1, cons, shmk: () => { const g = new V3.Group(); rg.forEach(([r0, r1], n) => wallPath(g, lvl, R, r0, r1, dmg, i * 3.7 + n + R)); const Wq = WALL3[lvl]; return { obj: g, box: pathBox(R, rg[0][0], rg[rg.length - 1][1], Wq.t + .25, Wq.h, .1) }; } }); }
   };
   for (let i = 0; i < N; i++) {
     const j = WJ[i], A = Math.PI / 2 + i * TAU / N, w3 = v => v >= 7 ? 6 : clamp(v || 1, 1, 5), lvl = w3(Wl[i]), q = F[i] / fmax(i), dmg = q < .4 ? 2 : q < .8 ? 1 : 0;
@@ -12647,13 +12823,14 @@ function m3Ring(it, R, N, F, Wl, T, fmax, pre, op) {   // пролёты одн�
       if (!dis) span(i, w3(j.to), 0, 'n', 'w' + i); }
     else if (F[i] > 0) span(i, lvl, dmg, '', null);
     const tj = WJ['t' + i];
-    if (T && i !== GATESLOT && !(pre === '' && isGateO(i)) && F[i] > 0 && (T[i] || (tj && tj.t >= 0))) { const W0 = T[i] ? twr(i) : { t: tj.tw, l: 1, b: 0 }, st = lvl >= 4, cp = { t: W0.t, l: W0.l, b: W0.b }; it.push({ id: 'T' + i, k: `T|${cp.t}|${cp.l}|${cp.b}|${st ? 1 : 0}|${i}|${N}`, x: Math.cos(A) * R, y: Math.sin(A) * R, sy: Math.sin(A) * R + (cp.t === 'bast' ? 1.2 : .7), mk: () => towerT(cp, st, A), tower: i, cons: T[i] ? null : 'wt' + i }); }
+    if (T && i !== GATESLOT && !(pre === '' && isGateO(i)) && F[i] > 0 && (T[i] || (tj && tj.t >= 0))) { const W0 = T[i] ? twr(i) : { t: tj.tw, l: 1, b: 0 }, st = lvl >= 4, cp = { t: W0.t, l: W0.l, b: W0.b }; const wq = R === RF ? wk(A) : 1; it.push({ id: 'T' + i, k: `T|${cp.t}|${cp.l}|${cp.b}|${st ? 1 : 0}|${i}|${N}`, x: Math.cos(A) * R * wq, y: Math.sin(A) * R * wq, sy: Math.sin(A) * R * wq + (cp.t === 'bast' ? 1.2 : .7), mk: () => towerT(cp, st, A), tower: i, cons: T[i] ? null : 'wt' + i }); }
   }
 }
 function m3Build() {
   const it = [], L = clamp(S.heart || 1, 1, HMAX), dm = roofOk() ? 0 : 1, R = RF;
   if (L >= 11) { const ck = citKey(); for (const [k, sy, fl, hs] of [['M', -99, 1, 0], ['Y', -98, 1, 1], ['N', -CITG.C, 0, 1], ['W', CITG.C, 0, 1], ['E', CITG.C, 0, 1], ['S', CITG.H + 2.6, 0, 1], ['B', CITG.MS + 4.6, 0, 0]])   // цитадель по частям: ров и двор — плоско, под всеми; крылья — по своей кромке
       it.push({ id: 'cit' + k, k: 'C|' + k + '|' + ck, x: 0, y: 0, sy, mk: () => citPart(k), house: hs || undefined, flat: fl || undefined, citp: k, lift: k === 'M' || k === 'B' ? 0 : 1 }); }   // замок — на холме, ров и барбакан — внизу
+  if (L >= 11) rvWorld(it);   // 10.97: речные ворота — мост, предмостье, пристань, канал ко рву
   else it.push({ id: 'house', k: 'H|' + L + '|' + dm, x: 0, y: 0, sy: HUT - .02, mk: () => houseFull(L, dm), house: 1, lift: 1 });   // дом растёт с уровнем
   if (S.hj) { const NL = S.hj.L;   /* новый дом строится вокруг старого; Цитадель — по частям, каждая в своё окно стройки (ров и барбакан — по готовности: они за старой стеной) */
     if (NL >= 11) { const ck = citKey(); for (const [k, sy, fl, ph] of [['Y', -98, 1, [.02, .12]], ['S', CITG.H + 2.6, 0, [.08, .35]], ['W', CITG.C, 0, [.25, .55]], ['E', CITG.C, 0, [.25, .55]], ['N', -CITG.C, 0, [.45, .97]]]) it.push({ id: 'cnew' + k, k: 'C|' + k + '|' + ck, x: 0, y: 0, sy, mk: () => citPart(k), flat: fl || undefined, citp: k, cons: 'hnew', ph, hnew: 1, lift: 1 }); }
@@ -12800,7 +12977,7 @@ function m3DrawItem(e) {
   if (u.fire && lit > .4 && Math.random() < g * 5) for (const p of u.fire) parts.push({ x: it.x + p[0] + rnd(-.05, .05), y: it.y + p[1], vx: rnd(-.2, .2), vy: -rnd(.4, .9), life: .5, max: .5, col: '#ffb050', size: .03, g: 0, glow: 1 });
 }
 function towerLift(a) {   // житель на вышке стоит наверху: на сколько клеток поднять его на экране
-  if (a.mode !== 'tower' || !postOk(a.tw)) return 0; const A = slotAng(a.tw); if (Math.hypot(Math.cos(A) * RF - a.x, Math.sin(A) * RF - a.y) > .7) return 0;
+  if (a.mode !== 'tower' || !postOk(a.tw)) return 0; const A = slotAng(a.tw); if (Math.hypot(Math.cos(A) * RF * wk(A) - a.x, Math.sin(A) * RF * wk(A) - a.y) > .7) return 0;
   if (!S.tower[a.tw]) return 1.95 * KZ; const s = M3.cache.get(M3S.last['T' + a.tw]); return s && s.ud && s.ud.h ? s.ud.h * KZ : 0;
 }
 // <<< M3
