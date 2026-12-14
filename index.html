@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.94</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.95</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -5247,7 +5247,7 @@ function glrLmPut(w, h, vcol) {   // карта света — на весь к�
 }
 function glrSweep() {   // картинки, которые давно не рисовались, — из видеопамяти вон (понадобятся — загрузятся снова); закреплённые (плитки гор) живут по своим правилам
   GLR.swF = FRAME; const age = GLR.mem > 90e6 ? 60 : GLR.mem > 60e6 ? 240 : 600;   // чем теснее в видеопамяти, тем быстрее отпускаем то, что не на экране
-  for (const t of GLR.texs) if (!t.pin && t.u < FRAME - age) glrTexFree(t);
+  for (const t of GLR.texs) if (!t.pin && t.u < FRAME - (t.m3k ? 7200 : age)) glrTexFree(t);   /* снимок постройки, что живёт только в видеопамяти, держим дольше: иначе город переснимается на ходу (10.94: 30 к/с и вылет) */
 }
 function glrTexFree(t) { if (!t || t.dead) return; t.dead = 1; if (t.m3k) { const k = t.m3k; t.m3k = null; m3GpuLost(k); }   /* снимок постройки жил только в видеопамяти — переснимется */ if (t.gen === GLR.gen && GLR.gl && !GLR.gl.isContextLost()) GLR.gl.deleteTexture(t.t); if (GLR.texs.delete(t)) GLR.mem -= t.bytes; }
 function glrQuad(t, x0, y0, x1, y1, x2, y2, x3, y3, u0, v0, u1, v1, col, layer, depth, blend, col2) {   // четыре угла (по часовой от левого верхнего), в точках экрана как у 2D-холста; col2 — цвет двух последних углов (переход). Порядок — как вызвали (layer и depth оставлены для совместимости)
@@ -11470,7 +11470,7 @@ function m3GpuDrop(all) {   // all — новый рендер больше не
 function m3GpuLost(k) { const s = M3.cache.get(k); if (s && s.gpu) { try { m3Free(s); } catch (e) { } M3.cache.delete(k); M3G.re++; } }   // текстуру выгнали из видеопамяти — снимок переснимется, когда понадобится
 function m3NeedCpu(it, s) { if (!s || !s.gpu) return false; M3G.keep.add(it.k); m3GpuLost(it.k); return true; }   // копоть, износ: нужна обычная копия — переснять и больше не освобождать
 function m3GpuText() { return M3G.n ? `Снимки построек только в видеопамяти: ${M3G.n} (${Math.round(M3G.mb)} МБ освобождено), переснято ${M3G.re}.` : ''; }
-function m3Free(s) { for (const c of [s, s.sh, s.gl, s.so, s.ld, s.lb]) if (c && c.cv) { if (c.cv.close) c.cv.close(); else c.cv.width = c.cv.height = 0; c.cv = null; } }
+function m3Free(s) { for (const c of [s, s.sh, s.gl, s.so, s.ld, s.lb]) if (c && c.cv) { if (c.gpu && c.cv.__glr && !c.cv.__glr.dead) { const t = c.cv.__glr; t.m3k = null; glrTexFree(t); }   /* только в видеопамяти — там и освободить */ if (c.cv.close) c.cv.close(); else c.cv.width = c.cv.height = 0; c.cv = null; } }
 function m3Open(obj, B) {   // поставить модель в сцену, навести свет, собрать точки дыма и огня
   const sc = M3.scene; sc.add(obj); obj.updateMatrixWorld(true);
   if (!B) { const b = new V3.Box3().setFromObject(obj); B = { x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, h: Math.max(.1, b.max.y) }; }
