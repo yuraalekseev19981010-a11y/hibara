@@ -440,7 +440,7 @@ button.stwrow{width:100%;background:none;border:0;border-top:1px solid rgba(150,
 </div>
 <div id="modal" class="ov"><div id="mbox" class="sys"></div></div>
 <div id="start" class="ov">
-  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.97</div>
+  <div id="ver" style="position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;color:#7d8b99;pointer-events:none">версия 10.98</div>
   <h1>Хибара<br>на краю мира</h1>
   <div class="sub">прототип · карман, звери, Врата</div>
   <div class="help sys" style="text-align:center">Смерть откатывает мир к утру.<br>Знание остаётся.</div>
@@ -5181,28 +5181,35 @@ function glrTex(src, now) {   // картинка → текстура (одна
   const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height; if (!w || !h) return null;
   if (GLR.upF !== FRAME) { GLR.upF = FRAME; GLR.upA = 0; }
   const B = now === 2 ? Infinity : now ? 1e6 : 5e5, left = B - GLR.upA, gl = GLR.gl; if (left <= 0) { GLR.upW = (GLR.upW || 0) + 1; return null; }
-  let p = src.__glrP; if (p && (p.gen !== GLR.gen || p.w !== w || p.h !== h)) { try { if (p.gen === GLR.gen) gl.deleteTexture(p.t); } catch (e) { } p = src.__glrP = null; }
-  if (!p && w * h <= left) {   // целиком, как раньше
-    GLR.upA += w * h; const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx);
-    if (!bmp) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  // 10.98: снимок постройки, снятый для старого рендера чётче (115 точек на клетку), заливаем уменьшенным до чёткости нового (90) — без пересъёмки всего мира при переключении.
+  // Размер текстуры меньше, но t.w/t.h остаются как у снимка: участки картинки в drawImage считаются в его точках
+  let up = src, uw = w, uh = h; const k = src.__m3S && GLR.want ? m3Dens() / src.__m3S : 1;
+  if (k < .95) { let c = src.__glrS; if (!c) { c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); src.__glrS = c; GLR.dn = (GLR.dn || 0) + 1; }
+    up = c; uw = c.width; uh = c.height; }
+  const upBmp = up === src && bmp;
+  let p = src.__glrP; if (p && (p.gen !== GLR.gen || p.w !== uw || p.h !== uh)) { try { if (p.gen === GLR.gen) gl.deleteTexture(p.t); } catch (e) { } p = src.__glrP = null; }
+  if (!p && uw * uh <= left) {   // целиком, как раньше
+    GLR.upA += uw * uh; const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx);
+    if (!upBmp) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, up);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    return glrTexDone(src, tx, w, h, bmp); }
-  if (!TER.v2) { if (GLR.upA > 0) return null; GLR.upA += w * h; const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx); if (!bmp) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); return glrTexDone(src, tx, w, h, bmp); }
-  if (!p) { const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); p = src.__glrP = { t: tx, gen: GLR.gen, w, h, y: 0 }; GLR.upS = (GLR.upS || 0) + 1; }
+    return glrTexDone(src, tx, w, h, upBmp, uw * uh * 4); }
+  if (!TER.v2) { if (GLR.upA > 0) return null; GLR.upA += uw * uh; const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx); if (!upBmp) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, up); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); return glrTexDone(src, tx, w, h, upBmp, uw * uh * 4); }
+  if (!p) { const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, uw, uh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); p = src.__glrP = { t: tx, gen: GLR.gen, w: uw, h: uh, y: 0 }; GLR.upS = (GLR.upS || 0) + 1; }
   else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, p.t); }
-  const rows = Math.min(h - p.y, Math.max(16, Math.floor(left / w)));   // крупная: следующая полоса строк
-  if (!bmp) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, p.y);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, p.y, w, rows, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  const rows = Math.min(uh - p.y, Math.max(16, Math.floor(left / uw)));   // крупная: следующая полоса строк
+  if (!upBmp) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, p.y);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, p.y, uw, rows, gl.RGBA, gl.UNSIGNED_BYTE, up);
   gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  GLR.upA += w * rows; p.y += rows;
-  if (p.y < h) { gl.bindTexture(gl.TEXTURE_2D, TER.tex); return null; }
-  src.__glrP = null; return glrTexDone(src, p.t, w, h, bmp);
+  GLR.upA += uw * rows; p.y += rows;
+  if (p.y < uh) { gl.bindTexture(gl.TEXTURE_2D, TER.tex); return null; }
+  src.__glrP = null; return glrTexDone(src, p.t, w, h, upBmp, uw * uh * 4);
 }
-function glrTexDone(src, tx, w, h, bmp) {
+function glrTexDone(src, tx, w, h, bmp, bytes) {   // w, h — размер исходной картинки (по нему считаются участки); bytes — сколько на самом деле в видеопамяти
+  if (src.__glrS) { src.__glrS.width = src.__glrS.height = 0; src.__glrS = null; }
   const gl = GLR.gl; for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
   gl.bindTexture(gl.TEXTURE_2D, TER.tex);
-  const t = { t: tx, gen: GLR.gen, w, h, pm: bmp ? GLR.bmpPm : 1, u: FRAME, bytes: w * h * 4, dead: 0 }; try { src.__glr = t; } catch (e) { }
+  const t = { t: tx, gen: GLR.gen, w, h, pm: bmp ? GLR.bmpPm : 1, u: FRAME, bytes: bytes || w * h * 4, dead: 0, dn: bytes && bytes !== w * h * 4 ? 1 : 0 }; try { src.__glr = t; } catch (e) { }
   GLR.texs.add(t); GLR.mem += t.bytes; GLR.ups = (GLR.ups || 0) + 1; return t;
 }
 function glrAtOn() { return !GLR.noAt && !GLR.atBad && GLR.live === FRAME && !!cx && cx === GLR.x; }   // можно ли сейчас печь картинки прямо в видеопамяти
@@ -5355,7 +5362,7 @@ function glrFault(e, where) {   // новый рендер подвёл: вык�
 }
 function glrSet(on) {   // переключатель «Рендер: новый / старый»
   if (!on) m3GpuDrop(true);   /* старому рендеру снимки нужны в обычной памяти */
-  GLR.want = !!on; if (M3.ok && M3.S !== m3Dens()) setTimeout(gfxReshoot, 0);   /* у нового рендера на «Максимальной» снимки мельче (90 точек на клетку) — переснять */ GLR.fail = ''; GLR.badGl = null; GLR.boot = ''; GLR.slow = 0; GLR.g0 = 0; glrProbeSet(-1);   /* glrProbeSet(-1) заодно ставит способ глубины и обновления из glrCfg() */ if (!on) glrHook(false); try { localStorage.setItem('hibara_r3', on ? '1' : '0'); } catch (e) { } glrGuard(false); if (on) glrLog('включён в меню');
+  GLR.want = !!on; if (M3.ok) M3.S = m3Dens();   /* 10.98: мир не переснимаем — новые снимки идут с новой чёткостью, старые новый рендер заливает уменьшенными (glrTex) */   /* у нового рендера на «Максимальной» снимки мельче (90 точек на клетку) — переснять */ GLR.fail = ''; GLR.badGl = null; GLR.boot = ''; GLR.slow = 0; GLR.g0 = 0; glrProbeSet(-1);   /* glrProbeSet(-1) заодно ставит способ глубины и обновления из glrCfg() */ if (!on) glrHook(false); try { localStorage.setItem('hibara_r3', on ? '1' : '0'); } catch (e) { } glrGuard(false); if (on) glrLog('включён в меню');
 }
 function glrName() { return !GLR.want ? 'старый' : GLR.fail ? 'старый (новый не запустился)' : 'новый (проба)'; }
 function glrWhy() { return GLR.fail || GLR.boot || ''; }
@@ -5378,8 +5385,8 @@ function glrHook(on) {   // следим, какие вспомогательн�
 function glrTexUp(t, src) {   // обновить уже загруженную картинку (холст перерисовали)
   const gl = GLR.gl, w = src.width, h = src.height; if (!gl || !w || !h) return;
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  if (w === t.w && h === t.h) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
-  else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); GLR.mem += w * h * 4 - t.bytes; t.w = w; t.h = h; t.bytes = w * h * 4; }
+  if (w === t.w && h === t.h && !t.dn) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); GLR.mem += w * h * 4 - t.bytes; t.w = w; t.h = h; t.bytes = w * h * 4; t.dn = 0; }   /* уменьшенную (10.98) — заново в полный размер */
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindTexture(gl.TEXTURE_2D, TER.tex);
   if (GLR.reF !== FRAME) { GLR.reF = FRAME; GLR.reA = 0; GLR.reN = 0; } GLR.reA += w * h; GLR.reN++;
 }
@@ -11467,7 +11474,8 @@ function m3Snap(X0, Y0, X1, Y1, px) {   // снимок рамки в 2D-хол�
 const m3Cap = (X0, Y0, X1, Y1, p, lim) => { const a = (X1 - X0) * (Y1 - Y0); return a * p * p > lim ? Math.max(8, Math.floor(Math.sqrt(lim / a))) : p; };   // точек на клетку — не больше, чем влезает в lim точек
 function m3Grab(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(M3.r.domElement, 0, 0); return c; }
 function m3Bm(o) {   // снимок → ImageBitmap: такие картинки дешевле рисовать каждый кадр; холст после этого освобождается
-  if (window.createImageBitmap && !M3.noBm) createImageBitmap(o.cv).then(b => { const c = o.cv; if (!c || !c.getContext) { b.close(); return; } o.cv = b; c.width = c.height = 0; }).catch(() => { M3.noBm = true; });
+  try { o.cv.__m3S = o.S; } catch (e) { }   /* 10.98: с какой чёткостью снято — новый рендер заливает крупные снимки уменьшенными */
+  if (window.createImageBitmap && !M3.noBm) createImageBitmap(o.cv).then(b => { const c = o.cv; if (!c || !c.getContext) { b.close(); return; } try { b.__m3S = o.S; } catch (e) { } o.cv = b; c.width = c.height = 0; }).catch(() => { M3.noBm = true; });
   return o;
 }
 // ---- 10.94: новый рендер — картинка постройки, уже лежащая в видеопамяти, обычной копии не держит (журнал: вылет на 846 МБ, из них картинки 402, видеопамять 237 — те же снимки дважды).
@@ -13231,13 +13239,14 @@ function jrText() {
   const now = Date.now(), min = JR.list.filter(e => now - e.at < 60000), ver = ($('ver') && $('ver').textContent) || '';
   let mem = ''; try { const m = memNow(); mem = `Память под картинки: ${Math.round(m.all)} МБ (холсты ${Math.round(m.cv)}, картинки ${Math.round(m.bm)}, земля в видеопамяти ${Math.round(m.gl)}), пик ${Math.round(Math.max(GMEM.peak, m.all))}. Больше всего: ${m.top.join(', ')}.${m3GpuText() ? ' ' + m3GpuText() : ''}`; } catch (e) { }
   const ago = at => { const a = Math.round((now - at) / 1000); return a < 90 ? a + ' с' : Math.round(a / 60) + ' мин'; };
-  const rd = `Рендер: ${glrName()}${GLR.live >= FRAME - 2 ? ` — весь мир рисует видеокарта: треугольников за кадр ${GLR.last}, вызовов ${GLR.dc}, картинок в видеопамяти ${GLR.texs.size} (${Math.round(GLR.mem / 1048576)} МБ; полосами ${GLR.upS || 0}, отложено ${GLR.upW || 0}), ${glrCfgText()}${GLR.x && GLR.x.miss ? ', пропущено фигур ' + GLR.x.miss : ''}` : GLR.want ? ' — сейчас кадр по-старому' + (GLR.fail ? ' (' + GLR.fail + ')' : '') : GLR.boot ? ' — ' + GLR.boot + (GLR.bootLog ? '; ' + glrLogText(GLR.bootLog) : '') : ''}.`;
+  const rd = `Рендер: ${glrName()}${GLR.live >= FRAME - 2 ? ` — весь мир рисует видеокарта: треугольников за кадр ${GLR.last}, вызовов ${GLR.dc}, картинок в видеопамяти ${GLR.texs.size} (${Math.round(GLR.mem / 1048576)} МБ; полосами ${GLR.upS || 0}, отложено ${GLR.upW || 0}, уменьшено ${GLR.dn || 0}), ${glrCfgText()}${GLR.x && GLR.x.miss ? ', пропущено фигур ' + GLR.x.miss : ''}` : GLR.want ? ' — сейчас кадр по-старому' + (GLR.fail ? ' (' + GLR.fail + ')' : '') : GLR.boot ? ' — ' + GLR.boot + (GLR.bootLog ? '; ' + glrLogText(GLR.bootLog) : '') : ''}.`;
   const gl = `Объём: земля ${TER.vis ? (TER.gl && !TER.gl.isContextLost() ? 'работает' : 'не работает') : 'выключена'} (сбросов WebGL ${TER.err || 0}), постройки ${M3S.off ? 'выключены' : M3.ok && !m3IsLost() ? 'работают' : 'не работают'}.`;
   const ev = JR.ev.length ? ['События графики:'].concat(JR.ev.slice(-20).map(e => `${e.t}${e.n > 1 ? ' ×' + e.n : ''} — ${e.w}, ${ago(e.at)} назад`)) : ['События графики: нет.'];
   return [`${ver} · графика ${QN[QMODE]} · рельеф ${TER.vis ? 'объёмный' : 'плоский'} · ${PERF.fps} к/с`, rd, gl, mem, `Земля рисуется ${GC.cv.cpu ? 'процессором' : 'видеокартой'}: кусков ${GCS.n}, в среднем ${(GCS.ms / Math.max(1, GCS.n)).toFixed(1)} мс.${wearText() ? ' ' + wearText() : ''}`, `Заливка земли в видеопамять: ${tupName()}${TUP.res ? ' (замер: ' + TUP.res + ')' : ''}; заливок ${TUP.n}, в среднем ${(TUP.ms / Math.max(1, TUP.n)).toFixed(1)} мс;${tupCopyText() ? ' ' + tupCopyText() + ';' : ''} целиком ${TUP.full}${TUP.full ? ', в среднем ' + (TUP.fms / TUP.full).toFixed(0) + ' мс' : ''}; новая земля во вторую текстуру: кусков ${TUP.gbn}${TUP.gbn ? ', в среднем ' + (TUP.gbms / TUP.gbn).toFixed(1) + ' мс' : ''}, подмен ${TUP.swp}.${tupLiveText() ? ' На ходу: ' + tupLiveText() + '.' : ''}${TUP.sw ? ' Переключения: ' + TUP.sw + '.' : ''}`, `За минуту рывков: ${min.length} (кадр дольше 24 мс). Всего с запуска: ${JR.list.length}.`].concat(ev, ['Самые долгие:'], JR.top.map(jrLine)).join('\n');
 }
-// ---- проверка скорости: 9 режимов по ~2,6 с — сколько кадров в каждом. Показывает, что тормозит именно на этом устройстве
+// ---- проверка скорости: режимы по 4–12 с (прогрев, пока доливка не утихнет, потом 1,8 с замера) — сколько кадров в каждом. Показывает, что тормозит именно на этом устройстве
 const PT = { on: false, i: 0, t: 0, fr: [], js: [], res: [], keep: null, el: null, noDeco: false, noMonDraw: false, noMonAI: false };
+const PTBUSY = ['видеопамять: новые картинки', 'рельеф: заливка в видеопамять', 'рельеф: новая подложка', 'постройки: снимки'];
 const PT_STEPS = [
   ['всё как есть', () => {}],
   ['рендер: новый', () => { GLR.want = true; GLR.fail = ''; }],
@@ -13270,21 +13279,23 @@ function ptRestore() { const k = PT.keep; GLR.want = k.glr; PT.noDeco = false; P
 function ptNext() {
   PT.i++; if (PT.i > 0) ptRestore(); PERF.cool = 99;
   if (PT.i >= PT_STEPS.length) { PT.on = false; try { if (PT.wl) PT.wl.release(); } catch (e) { } PT.wl = null; PERF.cool = 4; PT.el.remove(); for (let i = mons.length - 1; i >= 0; i--) if (mons[i].ptT) mons.splice(i, 1); openPt(); return; }
-  PT_STEPS[PT.i][1](); PT.t = 0; PT.fr = []; PT.js = []; PT.sec = null; glrLog('проверка скорости'); PT.el.textContent = `Проверка скорости ${PT.i + 1}/${PT_STEPS.length}: ${PT_STEPS[PT.i][0]}. Не трогайте экран.`;
+  PT_STEPS[PT.i][1](); PT.t = 0; PT.fr = []; PT.js = []; PT.sec = null; PT.mT = null; PT.q = 0; glrLog('проверка скорости'); PT.el.textContent = `Проверка скорости ${PT.i + 1}/${PT_STEPS.length}: ${PT_STEPS[PT.i][0]}. Не трогайте экран.`;
 }
 function ptTick(gap, js) {
   if (GLR.live === FRAME) PT.glrN = (PT.glrN || 0) + 1; else if (GLR.fail) PT.glrWhy = GLR.fail;
   for (const m of mons) if (m.ptT) { m.cd = 99; m.hp = m.maxhp; }   // толпа не бьёт и не гибнет
   PT.t += gap; if (PT.t < 2200) return;   // первые 2,2 с — привыкание: после смены рендера или чёткости картинки заливаются заново, это не должно попадать в замер
-  PT.fr.push(gap); PT.js.push(js); { const P = JR.prevSec; if (P) { const A = PT.sec || (PT.sec = {}); for (const k in P) A[k] = (A[k] || 0) + P[k]; } } if (PT.t < 4000) return;   // на что ушло время игры в этом шаге (разделы журнала рывков)
+  // 10.98: и дальше ждём, пока доливка не утихнет (0,6 с без новых картинок, заливки рельефа, новой подложки и снимков построек), но не дольше 10 с — иначе в замер попадает прогрев, а не сам режим
+  if (PT.mT == null) { const P = JR.prevSec || {}, busy = PTBUSY.some(k => (P[k] || 0) > .8); PT.q = busy ? 0 : (PT.q || 0) + gap; if (PT.q < 600 && PT.t < 10000) return; PT.mT = PT.t; PT.wu = PT.t; }
+  PT.fr.push(gap); PT.js.push(js); { const P = JR.prevSec; if (P) { const A = PT.sec || (PT.sec = {}); for (const k in P) A[k] = (A[k] || 0) + P[k]; } } if (PT.t < PT.mT + 1800) return;   // на что ушло время игры в этом шаге (разделы журнала рывков)
   const f = PT.fr.slice().sort((a, b) => a - b), n = f.length, avg = f.reduce((a, b) => a + b, 0) / n, ja = PT.js.reduce((a, b) => a + b, 0) / n;
   const A = PT.sec || {}, top = Object.keys(A).map(k => [k, A[k] / n]).filter(q => q[1] >= .3).sort((a, b) => b[1] - a[1]).slice(0, 3).map(q => q[0] + ' ' + q[1].toFixed(1)).join(', '); PT.sec = null;
-  PT.res.push([PT_STEPS[PT.i][0], Math.round(1000 / avg), avg, f[Math.floor(n * .95)] || avg, ja, top]); ptNext();
+  PT.res.push([PT_STEPS[PT.i][0], Math.round(1000 / avg), avg, f[Math.floor(n * .95)] || avg, ja, top, PT.wu]); ptNext();
 }
 function ptText() {
   const ver = ($('ver') && $('ver').textContent) || '', ua = (navigator.userAgent.match(/(iPhone|iPad|Android)[^;)]*/) || [''])[0], h = S.hero;
   return [`${ver} · ${ua} · экран ${W}×${H} ×${DPR} · графика ${QN[QMODE]}, чёткость ${PT.keep ? +PT.keep.RS.toFixed(2) : RS}× · рельеф ${PT.keep && PT.keep.vis ? 'объёмный' : 'плоский'} · ${S.t >= NIGHT ? 'ночь' : S.t >= EVENING ? 'вечер' : 'день'} · построек ${Object.keys(S.bld).length}, людей ${S.allies.length}, тварей ${mons.length}`]
-    .concat(PT.res.map(r => `${r[0]}: ${r[1]} к/с (кадр ${r[2].toFixed(1)} мс, медленные ${r[3].toFixed(0)} мс; игра ${r[4].toFixed(1)} мс${r[5] ? ': ' + r[5] : ''})`), [`Рендер в игре: ${PT.keep && PT.keep.glr ? 'новый' : 'старый'}. Новый во время проверки: ${PT.glrN ? 'работал (' + PT.glrN + ' кадров; ' + glrCfgText() + ')' : 'не запустился' + (PT.glrWhy ? ' — ' + PT.glrWhy : '')}.`]).join('\n');
+    .concat(PT.res.map(r => `${r[0]}: ${r[1]} к/с (кадр ${r[2].toFixed(1)} мс, медленные ${r[3].toFixed(0)} мс; игра ${r[4].toFixed(1)} мс${r[5] ? ': ' + r[5] : ''}${r[6] > 2900 ? `; прогрев ${(r[6] / 1000).toFixed(1)} с${r[6] >= 10000 ? ' — не утих' : ''}` : ''})`), [`Рендер в игре: ${PT.keep && PT.keep.glr ? 'новый' : 'старый'}. Новый во время проверки: ${PT.glrN ? 'работал (' + PT.glrN + ' кадров; ' + glrCfgText() + ')' : 'не запустился' + (PT.glrWhy ? ' — ' + PT.glrWhy : '')}.`]).join('\n');
 }
 function openPt() {
   openModal(`<h3>Проверка скорости</h3><div class="mini" style="line-height:1.45">Чем больше к/с, тем плавнее. «Игра» — сколько кадра заняла сама игра, остальное — видеокарта и браузер. Нажмите «Скопировать» и пришлите текст в чат.</div>
